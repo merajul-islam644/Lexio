@@ -368,11 +368,13 @@ export async function createReview(userId: string, timeZone: string, srs: AppSet
   const word = input.word;
   const today = todayInTZ(timeZone);
   const { intervalDays, streak } = nextReview(rating, word.srsStreak || 0, srs);
+  const nextDate = addDaysStr(today, intervalDays);
   await data.reviews.create({
     wordId,
     rating,
-    reviewedAt: today,
-    nextReviewAt: addDaysStr(today, intervalDays),
+    // Gateway DateTime fields require full ISO timestamps, not date-only strings.
+    reviewedAt: `${today}T00:00:00.000Z`,
+    nextReviewAt: `${nextDate}T00:00:00.000Z`,
   });
   const updated: LearningWord = { ...word, srsStreak: streak, updatedAt: new Date().toISOString() };
   await data.words.update(wordId, { srsStreak: streak });

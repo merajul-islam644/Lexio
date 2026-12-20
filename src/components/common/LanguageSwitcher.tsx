@@ -10,6 +10,8 @@ import { LangMark } from '@/components/ui/badge';
 
 export function LanguageSwitcher() {
   const languages = useAppStore((s) => s.languages);
+  // One entry per language code even if the store ever holds duplicate rows.
+  const uniqueLanguages = languages.filter((l, i) => languages.findIndex((x) => x.languageCode === l.languageCode) === i);
   const activeLanguageCode = useAppStore((s) => s.activeLanguageCode);
   const switchLanguage = useAppStore((s) => s.switchLanguage);
   const lang = getLanguage(activeLanguageCode);
@@ -33,7 +35,7 @@ export function LanguageSwitcher() {
           Learning languages
         </p>
         <div role="menu">
-          {languages.map((rec) => {
+          {uniqueLanguages.map((rec) => {
             const entry = getLanguage(rec.languageCode);
             if (!entry) return null;
             const isActive = rec.languageCode === activeLanguageCode;
@@ -72,6 +74,8 @@ export function LanguageSwitcher() {
 function AddLanguageItem() {
   const [open, setOpen] = useState(false);
   const languages = useAppStore((s) => s.languages);
+  // One entry per language code even if the store ever holds duplicate rows.
+  const uniqueLanguages = languages.filter((l, i) => languages.findIndex((x) => x.languageCode === l.languageCode) === i);
   const addLanguage = useAppStore((s) => s.addLanguage);
   const switchLanguage = useAppStore((s) => s.switchLanguage);
   const options = LANGUAGE_CATALOG.filter((l) => !languages.some((m) => m.languageCode === l.code));

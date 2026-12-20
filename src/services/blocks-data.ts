@@ -131,8 +131,8 @@ export function mapReview(r: BlockRow, userId: string): WordReview {
     id: sys.id(r), userId,
     wordId: String(r.wordId ?? ''),
     rating: (r.rating as WordReview['rating']) ?? 'good',
-    reviewedAt: String(r.reviewedAt ?? ''),
-    nextReviewAt: String(r.nextReviewAt ?? ''),
+    reviewedAt: String(r.reviewedAt ?? '').slice(0, 10),
+    nextReviewAt: String(r.nextReviewAt ?? '').slice(0, 10),
     createdAt: sys.created(r),
   };
 }

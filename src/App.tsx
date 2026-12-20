@@ -13,7 +13,6 @@ import LevelPage from '@/pages/LevelPage';
 import LetterPage from '@/pages/LetterPage';
 import ReviewPage from '@/pages/ReviewPage';
 import SearchPage from '@/pages/SearchPage';
-import NotificationsPage from '@/pages/NotificationsPage';
 import SettingsPage from '@/pages/SettingsPage';
 import WelcomePage from '@/pages/WelcomePage';
 import LoginPage from '@/pages/LoginPage';
@@ -106,7 +105,6 @@ function MainApp() {
             <Route path="/language/:language/:level/:letter" element={<LetterPage />} />
             <Route path="/review" element={<ReviewPage />} />
             <Route path="/search" element={<SearchPage />} />
-            <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
             <Route path="/settings/:tab" element={<SettingsPage />} />
             <Route path="*" element={<NotFoundPage />} />

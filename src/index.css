@@ -42,56 +42,56 @@
 
 :root {
   color-scheme: light;
-  --app: #F7F8FA;
+  --app: #F8FAFC;
   --surface: #FFFFFF;
-  --surface2: #F1F3F6;
-  --surface-hover: #F6F7FA;
-  --fg: #17202A;
+  --surface2: #F1F3F5;
+  --surface-hover: #FBFCFD;
+  --fg: #172033;
   --fg2: #667085;
   --fg3: #98A2B3;
-  --line: #E5E7EB;
+  --line: #E4E7EC;
   --line2: #D0D5DD;
-  --accent: #5B5CE2;
-  --accent-strong: #4748C6;
-  --accent-soft: #EEEFFD;
-  --accent-softer: #F6F6FE;
+  --accent: #0F9D8A;
+  --accent-strong: #0B7E6E;
+  --accent-soft: #E7F7F3;
+  --accent-softer: #F2FBF9;
   --on-accent: #FFFFFF;
-  --success: #16845B;
-  --success-strong: #0F6A48;
-  --success-soft: #E6F4EE;
-  --warning: #B7791F;
-  --warning-strong: #8A5A10;
-  --warning-soft: #FAF1DF;
-  --danger: #D64545;
-  --danger-strong: #B03333;
-  --danger-soft: #FBEDED;
+  --success: #027A48;
+  --success-strong: #02633A;
+  --success-soft: #E9F7F0;
+  --warning: #B54708;
+  --warning-strong: #8A4A06;
+  --warning-soft: #FFF6EC;
+  --danger: #D92D20;
+  --danger-strong: #B02A1A;
+  --danger-soft: #FEF0EF;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --app: #101218;
-  --surface: #181B24;
-  --surface2: #222633;
-  --surface-hover: #262B3A;
-  --fg: #F3F4F6;
-  --fg2: #A5ADBB;
+  --app: #0E1520;
+  --surface: #172130;
+  --surface2: #26334A;
+  --surface-hover: #1E2B3E;
+  --fg: #E6ECF4;
+  --fg2: #97A3B6;
   --fg3: #6B7484;
-  --line: #303644;
+  --line: #2B3950;
   --line2: #3D4454;
-  --accent: #8989FF;
-  --accent-strong: #A5A5FF;
-  --accent-soft: #26264A;
-  --accent-softer: #1D1D3A;
-  --on-accent: #10121F;
-  --success: #42B883;
+  --accent: #17B39D;
+  --accent-strong: #2CC4AE;
+  --accent-soft: #10312C;
+  --accent-softer: #0C241F;
+  --on-accent: #0E1520;
+  --success: #46C08A;
   --success-strong: #6BD0A4;
-  --success-soft: #16342A;
-  --warning: #E5B45B;
+  --success-soft: #14301F;
+  --warning: #E8A33D;
   --warning-strong: #F0C87E;
-  --warning-soft: #3A2F16;
-  --danger: #F07878;
-  --danger-strong: #F6A3A3;
-  --danger-soft: #3D2020;
+  --warning-soft: #33260F;
+  --danger: #F1665A;
+  --danger-strong: #F99C93;
+  --danger-soft: #3A1D1B;
 }
 
 @layer base {

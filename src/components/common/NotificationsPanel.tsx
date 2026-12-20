@@ -37,11 +37,9 @@ export function NotificationsPanel() {
       <PopoverContent className="flex max-h-[70vh] w-[min(360px,calc(100vw-32px))] flex-col p-0">
         <div className="flex items-center justify-between border-b border-line px-2.5 py-2">
           <h3 className="text-[14.5px] font-semibold">Notifications</h3>
-          {unread > 0 ? (
-            <Button variant="ghost" size="xs" onClick={() => void markAll()}>
-              Mark all as read
-            </Button>
-          ) : null}
+          <Button variant="ghost" size="xs" onClick={() => void markAll()} disabled={unread === 0}>
+            Mark all as read
+          </Button>
         </div>
         <div className="overflow-y-auto p-1.5">
           {notifications.length === 0 ? (
@@ -69,11 +67,6 @@ export function NotificationsPanel() {
               </div>
             </div>
           ))}
-        </div>
-        <div className="border-t border-line p-2 text-center">
-          <Link to="/notifications" className="inline-block rounded-btn px-2 py-1 text-[13px] font-medium no-underline hover:bg-surface2">
-            View all notifications
-          </Link>
         </div>
       </PopoverContent>
     </Popover>

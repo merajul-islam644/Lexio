@@ -162,6 +162,7 @@ export default function Overview() {
         />
       </div>
 
+      <div className="flex flex-col gap-4">
       <Card>
           <Card>
             <CardHeader>
@@ -316,6 +317,7 @@ export default function Overview() {
             )}
           </Card>
       </Card>
+      </div>
     </section>
   );
 }

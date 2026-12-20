@@ -162,8 +162,7 @@ export default function Overview() {
         />
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)] items-start gap-4 max-lg:grid-cols-1">
-        <div className="flex min-w-0 flex-col gap-4">
+      <Card>
           <Card>
             <CardHeader>
               <CardTitle>Today’s learning</CardTitle>
@@ -204,7 +203,10 @@ export default function Overview() {
               </>
             )}
           </Card>
+      </Card>
 
+      <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)] items-start gap-4 max-lg:grid-cols-1">
+        <div className="flex min-w-0 flex-col gap-4">
           <Card>
             <CardHeader>
               <CardTitle>Vocabulary by level</CardTitle>
@@ -244,7 +246,6 @@ export default function Overview() {
               Personal vocabulary progress — word counts, not an official CEFR assessment.
             </p>
           </Card>
-
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 max-lg:order-first">
@@ -284,7 +285,10 @@ export default function Overview() {
               </div>
             )}
           </Card>
+        </div>
+      </div>
 
+      <Card>
           <Card>
             <CardHeader>
               <CardTitle>Recent activity</CardTitle>
@@ -311,8 +315,7 @@ export default function Overview() {
               </div>
             )}
           </Card>
-        </div>
-      </div>
+      </Card>
     </section>
   );
 }

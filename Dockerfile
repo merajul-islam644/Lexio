@@ -15,4 +15,5 @@ RUN npm run build
 # Serve the static bundle (HashRouter needs no SPA fallback)
 FROM nginx:alpine
 COPY --from=build /app/dist /usr/share/nginx/html
-EXPOSE 80
+RUN printf 'server {\n  listen 80 default_server;\n  listen 8080 default_server;\n  root /usr/share/nginx/html;\n  index index.html;\n  location / { try_files $uri $uri/ =404; }\n}\n' > /etc/nginx/conf.d/default.conf
+EXPOSE 80 8080

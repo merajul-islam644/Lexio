@@ -1,0 +1,32 @@
+{
+  "schemaName": "UserProfile",
+  "collectionName": "UserProfiles",
+  "schemaType": 1,
+  "fields": [
+    {
+      "name": "displayName",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "email",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "avatarUrl",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "timeZone",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "preferredSupportLanguage",
+      "type": "String",
+      "isArray": false
+    }
+  ]
+}

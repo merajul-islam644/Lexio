@@ -1,0 +1,106 @@
+import { NavLink } from 'react-router-dom';
+import { BookOpen, RotateCcw, X } from 'lucide-react';
+import { CEFR_LEVELS, getLanguage } from '@/config/languages';
+import { useAppStore } from '@/store/useAppStore';
+import { useLevelSummaries } from '@/hooks/useLetterCounts';
+import { formatDateLong, todayInTZ } from '@/utils/dates';
+import { cn } from '@/utils/cn';
+
+const rowClasses =
+  'flex min-h-[38px] w-full items-center gap-2.5 rounded-btn px-2.5 py-2 text-[13.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg';
+const activeRowClasses = 'bg-accent-soft text-accent-strong font-semibold hover:bg-accent-soft hover:text-accent-strong';
+const levelTagClasses = 'inline-flex h-[22px] min-w-8 shrink-0 items-center justify-center rounded-md bg-surface2 px-1.5 text-[11px] font-bold tracking-wide text-fg2';
+
+export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const words = useAppStore((s) => s.words);
+  const activeLanguageCode = useAppStore((s) => s.activeLanguageCode);
+  const profile = useAppStore((s) => s.profile);
+  const storagePersistent = useAppStore((s) => s.storagePersistent);
+  const active = getLanguage(activeLanguageCode);
+  const summaries = useLevelSummaries(words, activeLanguageCode ?? '');
+  const today = profile ? formatDateLong(todayInTZ(profile.timeZone), profile.preferredSupportLanguage) : '';
+
+  return (
+    <aside
+      aria-label="Primary navigation"
+      className={cn(
+        'fixed inset-y-0 left-0 z-[60] flex w-[264px] flex-col border-r border-line bg-surface transition-transform duration-200 ease-out',
+        'max-lg:-translate-x-[104%] max-lg:shadow-float',
+        open && 'max-lg:translate-x-0',
+      )}
+    >
+      <div className="flex min-h-16 items-center justify-between border-b border-line py-2.5 pl-[18px] pr-3.5">
+        <NavLink to="/overview" aria-label="Lexio — Overview" className="flex items-center gap-2.5 font-bold no-underline">
+          <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-accent text-on-accent">
+            <BookOpen className="h-[18px] w-[18px]" />
+          </span>
+          <span className="text-[16.5px] tracking-tight">Lexio</span>
+        </NavLink>
+        <button
+          type="button"
+          aria-label="Close navigation"
+          onClick={onClose}
+          className="flex h-[38px] w-[38px] items-center justify-center rounded-btn text-fg2 hover:bg-surface2 hover:text-fg lg:hidden"
+        >
+          <X className="h-[18px] w-[18px]" />
+        </button>
+      </div>
+
+      <nav aria-label="CEFR levels" className="flex-1 overflow-y-auto px-2.5 pb-4 pt-3">
+        <NavLink to="/overview" className={({ isActive }) => cn(rowClasses, isActive && activeRowClasses)}>
+          <span className="flex text-fg3 [&_svg]:h-[17px] [&_svg]:w-[17px]"><HomeIcon /></span>
+          <span className="min-w-0 flex-1 truncate">Overview</span>
+        </NavLink>
+
+        <p className="pb-1.5 pl-2.5 pt-3.5 text-[11px] font-bold uppercase tracking-[0.06em] text-fg3">
+          CEFR levels
+        </p>
+
+        <div className="flex flex-col gap-0.5">
+          {CEFR_LEVELS.map((level) => {
+            const summary = summaries[level.id];
+            return (
+              <NavLink
+                key={level.id}
+                to={`/language/${active?.code ?? 'en'}/${level.id}`}
+                className={({ isActive }) => cn(rowClasses, isActive && activeRowClasses)}
+              >
+                {({ isActive }) => (
+                  <>
+                    <span className={cn(levelTagClasses, isActive && 'bg-surface text-accent-strong')}>{level.id}</span>
+                    <span className="min-w-0 flex-1 truncate">{level.label}</span>
+                    <span className={cn('rounded-full bg-surface2 px-2 py-px text-[11.5px] font-semibold tabular-nums', isActive && 'bg-surface text-accent-strong')}>
+                      {summary.total}
+                    </span>
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
+        </div>
+      </nav>
+
+      <div className="flex flex-col gap-2 border-t border-line p-2.5">
+        {today ? <p className="px-2.5 py-1 text-xs text-fg2">{today}</p> : null}
+        <NavLink to="/review" className={({ isActive }) => cn(rowClasses, 'text-fg2', isActive && activeRowClasses)}>
+          <span className="flex text-fg3 [&_svg]:h-[17px] [&_svg]:w-[17px]"><RotateCcw /></span>
+          <span className="flex-1">Review queue</span>
+        </NavLink>
+        {!storagePersistent ? (
+          <p role="note" className="rounded-btn bg-warning-soft px-2.5 py-2 text-[11.5px] text-warning-strong">
+            Private browsing blocks saving — data will not persist.
+          </p>
+        ) : null}
+      </div>
+    </aside>
+  );
+}
+
+function HomeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[17px] w-[17px]">
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <path d="M9 22V12h6v10" />
+    </svg>
+  );
+}

@@ -1,0 +1,22 @@
+{
+  "schemaName": "LearningLanguage",
+  "collectionName": "LearningLanguages",
+  "schemaType": 1,
+  "fields": [
+    {
+      "name": "languageCode",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "languageName",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "isActive",
+      "type": "Boolean",
+      "isArray": false
+    }
+  ]
+}

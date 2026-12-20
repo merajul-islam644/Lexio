@@ -1,0 +1,27 @@
+{
+  "schemaName": "ActivityEntry",
+  "collectionName": "ActivityEntries",
+  "schemaType": 1,
+  "fields": [
+    {
+      "name": "type",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "wordId",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "detail",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "at",
+      "type": "DateTime",
+      "isArray": false
+    }
+  ]
+}

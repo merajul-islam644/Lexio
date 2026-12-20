@@ -1,0 +1,269 @@
+/**
+ * Blocks Data Gateway access layer — the server-side counterpart of the
+ * StorageAdapter seam. One row per entity collection; owner-only RLS
+ * (CreatedBy == UserId policies deployed with the schema) means the gateway
+ * already isolates every read/write to the signed-in user, so no userId
+ * filter is needed here.
+ *
+ * Row mapping (system fields are platform-managed, never sent on writes):
+ *   app id        <-> ItemId
+ *   createdAt     <-> CreatedDate
+ *   updatedAt     <-> LastUpdatedDate
+ *   userId        <-> CreatedBy (read-only)
+ */
+import { blocksClient } from '@/lib/blocks/client';
+import type {
+  ActivityEntry, AppNotification, AppSettings, CefrLevel, LearningLanguageRecord,
+  LearningWord, UserProfile, WordReview,
+} from '@/types';
+
+type BlockRow = Record<string, unknown> & { ItemId?: string };
+
+const words = blocksClient.data.collection<BlockRow>('LearningWord', { fields: ['languageCode','cefrLevel','letterKey','word','meaning','exampleSentence','sentenceTranslation','difficulty','learningStatus','notes','learningDate','isFrequentlyForgotten','srsStreak'] });
+const reviews = blocksClient.data.collection<BlockRow>('WordReview', { fields: ['wordId','rating','reviewedAt','nextReviewAt'] });
+const languages = blocksClient.data.collection<BlockRow>('LearningLanguage', { fields: ['languageCode','languageName','isActive'] });
+const profiles = blocksClient.data.collection<BlockRow>('UserProfile', { fields: ['displayName','email','avatarUrl','timeZone','preferredSupportLanguage'] });
+const notifications = blocksClient.data.collection<BlockRow>('AppNotification', { fields: ['type','title','message','key','isRead'] });
+const activity = blocksClient.data.collection<BlockRow>('ActivityEntry', { fields: ['type','wordId','detail','at'] });
+let settingsItemId: string | undefined;
+const settings = blocksClient.data.collection<BlockRow>('AppSettings', { fields: ['theme','dailyGoal','srsJson','levelTargetsJson','expandedLevels','expandedDatesJson','studyTimeJson'] });
+
+const sys = {
+  id: (r: BlockRow) => r.ItemId ?? '',
+  created: (r: BlockRow) => String(r.CreatedDate ?? new Date().toISOString()),
+  updated: (r: BlockRow) => String(r.LastUpdatedDate ?? new Date().toISOString()),
+  createdBy: (r: BlockRow) => String(r.CreatedBy ?? ''),
+};
+
+/** Strips system fields so a write never tries to set platform-managed values. */
+function userFields(r: BlockRow): Record<string, unknown> {
+  const { ItemId: _i, CreatedDate: _c, CreatedBy: _u, LastUpdatedDate: _lu, LastUpdatedBy: _lub,
+    Language: _l, OrganizationId: _o, Tags: _t, ...rest } = r;
+  return rest;
+}
+
+async function listAll(col: ReturnType<typeof blocksClient.data.collection<BlockRow>>): Promise<BlockRow[]> {
+  const out: BlockRow[] = [];
+  let page = 1;
+  for (;;) {
+    const items = itemsOf(await col.list({ pageNo: page, pageSize: 100 }));
+    out.push(...items);
+    if (items.length < 100) return out;
+    page += 1;
+  }
+}
+
+function one(rows: BlockRow[]): BlockRow | null { return rows[0] ?? null; }
+
+/** The SDK returns the GraphQL envelope (`{ data: { insertX: { itemId } } }`) — dig the itemId out. */
+function unwrap(res: unknown): { itemId?: string } {
+  const r = res as { itemId?: string; data?: Record<string, { itemId?: string }> } | null;
+  if (r?.itemId) return { itemId: r.itemId };
+  const first = r?.data ? Object.values(r.data)[0] : undefined;
+  return { itemId: first?.itemId };
+}
+
+/** list() may return `{items}` directly or the `{ data: { getX: { items } } }` envelope. */
+function itemsOf(res: unknown): BlockRow[] {
+  const r = res as { items?: BlockRow[]; data?: Record<string, { items?: BlockRow[] }> } | null;
+  if (Array.isArray(r?.items)) return r.items;
+  const inner = r?.data ? Object.values(r.data)[0] : undefined;
+  return Array.isArray(inner?.items) ? inner.items : [];
+}
+
+/** get() may return the row directly or the `{ data: { getX: row } }` envelope. */
+function rowOf(res: unknown): BlockRow | null {
+  const r = res as { data?: Record<string, BlockRow>; ItemId?: string } | null;
+  if (!r) return null;
+  if (r.ItemId) return r;
+  return (r.data ? Object.values(r.data)[0] : undefined) as BlockRow | undefined ?? null;
+}
+
+// ------------------------------------------------------------ mappers
+
+export function mapProfile(r: BlockRow): UserProfile & { userId: string } {
+  return {
+    id: sys.id(r),
+    userId: sys.createdBy(r),
+    displayName: String(r.displayName ?? ''),
+    email: String(r.email ?? ''),
+    avatarUrl: (r.avatarUrl as string | null) ?? null,
+    timeZone: String(r.timeZone ?? 'UTC'),
+    preferredSupportLanguage: String(r.preferredSupportLanguage ?? 'en'),
+    createdAt: sys.created(r),
+    updatedAt: sys.updated(r),
+  };
+}
+
+export function mapLanguage(r: BlockRow, userId: string): LearningLanguageRecord {
+  return {
+    id: sys.id(r), userId,
+    languageCode: String(r.languageCode ?? ''),
+    languageName: String(r.languageName ?? ''),
+    isActive: Boolean(r.isActive),
+    createdAt: sys.created(r),
+  };
+}
+
+export function mapWord(r: BlockRow, userId: string): LearningWord {
+  return {
+    id: sys.id(r), userId,
+    languageCode: String(r.languageCode ?? ''),
+    cefrLevel: String(r.cefrLevel ?? 'A1') as LearningWord['cefrLevel'],
+    letterKey: String(r.letterKey ?? ''),
+    word: String(r.word ?? ''),
+    meaning: String(r.meaning ?? ''),
+    exampleSentence: String(r.exampleSentence ?? ''),
+    sentenceTranslation: String(r.sentenceTranslation ?? ''),
+    difficulty: (r.difficulty as LearningWord['difficulty']) ?? 'easy',
+    isFrequentlyForgotten: Boolean(r.isFrequentlyForgotten),
+    learningStatus: (r.learningStatus as LearningWord['learningStatus']) ?? 'not_learned',
+    notes: String(r.notes ?? ''),
+    learningDate: String(r.learningDate ?? ''),
+    srsStreak: Number(r.srsStreak ?? 0),
+    createdAt: sys.created(r),
+    updatedAt: sys.updated(r),
+  };
+}
+
+export function mapReview(r: BlockRow, userId: string): WordReview {
+  return {
+    id: sys.id(r), userId,
+    wordId: String(r.wordId ?? ''),
+    rating: (r.rating as WordReview['rating']) ?? 'good',
+    reviewedAt: String(r.reviewedAt ?? ''),
+    nextReviewAt: String(r.nextReviewAt ?? ''),
+    createdAt: sys.created(r),
+  };
+}
+
+export function mapNotification(r: BlockRow, userId: string): AppNotification {
+  return {
+    id: sys.id(r), userId,
+    type: (r.type as AppNotification['type']) ?? 'system',
+    title: String(r.title ?? ''),
+    message: String(r.message ?? ''),
+    key: (r.key as string | null) ?? null,
+    isRead: Boolean(r.isRead),
+    createdAt: sys.created(r),
+  };
+}
+
+export function mapActivity(r: BlockRow, userId: string): ActivityEntry {
+  return {
+    id: sys.id(r), userId,
+    type: (r.type as ActivityEntry['type']) ?? 'system',
+    wordId: (r.wordId as string | null) ?? null,
+    detail: String(r.detail ?? ''),
+    at: String(r.at ?? sys.created(r)),
+  };
+}
+
+export function mapSettings(r: BlockRow): AppSettings | null {
+  if (!r || !r.ItemId) return null;
+  const parse = <T,>(v: unknown, fallback: T): T => {
+    try { return v == null ? fallback : (typeof v === 'string' ? JSON.parse(v) : v) as T; }
+    catch { return fallback; }
+  };
+  return {
+    theme: (r.theme as AppSettings['theme']) ?? 'system',
+    dailyGoal: Number(r.dailyGoal ?? 20),
+    levelTargets: parse(r.levelTargetsJson, {}),
+    srs: parse(r.srsJson, { again: 1, hard: 3, good: 7, easy: 14, multiplier: 1.5, maxInterval: 180 }),
+    expandedLevels: parse<CefrLevel[]>(r.expandedLevels, []),
+    expandedDates: parse(r.expandedDatesJson, {}),
+    studyTime: parse(r.studyTimeJson, {}),
+    updatedAt: sys.updated(r),
+  };
+}
+
+// ------------------------------------------------------------ read/write surface
+
+export const data = {
+  words: {
+    list: async (userId: string) => (await listAll(words)).map((r) => mapWord(r, userId)),
+    getById: async (userId: string, itemId: string): Promise<LearningWord | null> => {
+      const r = rowOf(await words.get(itemId));
+      return r ? mapWord(r, userId) : null;
+    },
+    get: async (userId: string, id: string) => {
+      const r = one(await listAll(words).then((rows) => rows.filter((x) => x.ItemId === id)));
+      return r ? mapWord(r, userId) : null;
+    },
+    create: async (w: Omit<LearningWord, 'id' | 'userId' | 'createdAt' | 'updatedAt'>) =>
+      unwrap(await words.create(userFields({ ...w } as BlockRow))),
+    update: async (id: string, patch: Partial<LearningWord>) =>
+      words.update(id, userFields(patch as BlockRow)),
+    delete: async (id: string) => words.delete(id),
+  },
+  reviews: {
+    list: async (userId: string) => (await listAll(reviews)).map((r) => mapReview(r, userId)),
+    create: async (v: Omit<WordReview, 'id' | 'userId' | 'createdAt'>) =>
+      unwrap(await reviews.create(userFields({ ...v } as BlockRow))),
+    delete: async (id: string) => reviews.delete(id),
+  },
+  languages: {
+    list: async (userId: string) => (await listAll(languages)).map((r) => mapLanguage(r, userId)),
+    create: async (l: Omit<LearningLanguageRecord, 'id' | 'userId' | 'createdAt'>) =>
+      unwrap(await languages.create(userFields({ ...l } as BlockRow))),
+    update: async (id: string, patch: Partial<LearningLanguageRecord>) =>
+      languages.update(id, userFields(patch as BlockRow)),
+    delete: async (id: string) => languages.delete(id),
+  },
+  profiles: {
+    /** The caller's own profile row (RLS-scoped); null when none exists yet. */
+    get: async (): Promise<(UserProfile & { userId: string }) | null> => {
+      const r = one(await listAll(profiles));
+      return r ? mapProfile(r) : null;
+    },
+    getById: async (itemId: string): Promise<(UserProfile & { userId: string }) | null> => {
+      const r = rowOf(await profiles.get(itemId));
+      return r ? mapProfile(r) : null;
+    },
+    create: async (p: Omit<UserProfile, 'id' | 'createdAt' | 'updatedAt'>) =>
+      unwrap(await profiles.create(userFields({ ...p } as BlockRow))),
+    update: async (id: string, patch: Partial<UserProfile>) =>
+      profiles.update(id, userFields(patch as BlockRow)),
+  },
+  notifications: {
+    list: async (userId: string) => (await listAll(notifications)).map((r) => mapNotification(r, userId)),
+    create: async (n: Omit<AppNotification, 'id' | 'userId' | 'createdAt'>) =>
+      unwrap(await notifications.create(userFields({ ...n } as BlockRow))),
+    update: async (id: string, patch: Partial<AppNotification>) =>
+      notifications.update(id, userFields(patch as BlockRow)),
+    delete: async (id: string) => notifications.delete(id),
+  },
+  activity: {
+    list: async (userId: string) => (await listAll(activity)).map((r) => mapActivity(r, userId)),
+    create: async (a: Omit<ActivityEntry, 'id' | 'userId'>) =>
+      unwrap(await activity.create(userFields({ ...a } as BlockRow))),
+    delete: async (id: string) => activity.delete(id),
+  },
+  settings: {
+    get: async (): Promise<AppSettings | null> => mapSettings(one(await listAll(settings)) ?? {}),
+    save: async (s: AppSettings): Promise<AppSettings> => {
+      const payload: Record<string, unknown> = {
+        theme: s.theme,
+        dailyGoal: s.dailyGoal,
+        srsJson: JSON.stringify(s.srs ?? {}),
+        levelTargetsJson: JSON.stringify(s.levelTargets ?? {}),
+        expandedLevels: s.expandedLevels,
+        expandedDatesJson: JSON.stringify(s.expandedDates ?? {}),
+        studyTimeJson: JSON.stringify(s.studyTime ?? {}),
+      };
+      // One settings row per user: cache its ItemId so every later save is an
+      // update (re-listing after create races with read-after-write lag and
+      // used to spawn duplicate rows).
+      if (!settingsItemId) {
+        const existing = one(await listAll(settings));
+        settingsItemId = existing?.ItemId ?? undefined;
+      }
+      const res = (settingsItemId
+        ? await settings.update(settingsItemId, payload)
+        : await settings.create(payload)) as unknown as { itemId?: string } | null;
+      settingsItemId = res?.itemId ?? settingsItemId;
+      const saved = mapSettings({ ...payload, ItemId: settingsItemId });
+      return saved ?? s;
+    },
+  },
+};

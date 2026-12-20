@@ -1,0 +1,108 @@
+/* ==========================================================================
+   Design tokens — single source of truth for color, type, shape, motion.
+   Light values from the design spec; dark values likewise. Derived "soft"
+   tints and "strong" text-safe variants keep WCAG contrast on small text.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg: #F7F8FA;
+  --surface: #FFFFFF;
+  --surface-2: #F1F3F6;
+  --surface-hover: #F6F7FA;
+
+  /* Text */
+  --text: #17202A;
+  --text-2: #667085;
+  --text-3: #98A2B3;
+
+  /* Lines */
+  --border: #E5E7EB;
+  --border-strong: #D0D5DD;
+
+  /* Accent */
+  --accent: #5B5CE2;
+  --accent-strong: #4748C6;
+  --accent-soft: #EEEFFD;
+  --accent-softer: #F6F6FE;
+  --on-accent: #FFFFFF;
+
+  /* Semantic */
+  --success: #16845B;
+  --success-strong: #0F6A48;
+  --success-soft: #E6F4EE;
+  --warning: #B7791F;
+  --warning-strong: #8A5A10;
+  --warning-soft: #FAF1DF;
+  --danger: #D64545;
+  --danger-strong: #B03333;
+  --danger-soft: #FBEDED;
+
+  /* Type */
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+          'Noto Sans', 'Noto Sans Bengali', 'Noto Sans Devanagari', 'Noto Sans Arabic', sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+
+  /* Shape */
+  --radius-lg: 16px;
+  --radius: 12px;
+  --radius-sm: 9px;
+  --radius-xs: 7px;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(23, 32, 42, 0.06);
+  --shadow-md: 0 6px 20px rgba(23, 32, 42, 0.09);
+  --shadow-lg: 0 18px 56px rgba(23, 32, 42, 0.18);
+
+  /* Metrics */
+  --sidebar-w: 264px;
+  --topbar-h: 64px;
+  --content-max: 1280px;
+
+  /* Focus */
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --speed: 160ms;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #101218;
+  --surface: #181B24;
+  --surface-2: #222633;
+  --surface-hover: #262B3A;
+
+  --text: #F3F4F6;
+  --text-2: #A5ADBB;
+  --text-3: #6B7484;
+
+  --border: #303644;
+  --border-strong: #3D4454;
+
+  --accent: #8989FF;
+  --accent-strong: #A5A5FF;
+  --accent-soft: #26264A;
+  --accent-softer: #1D1D3A;
+  --on-accent: #10121F;
+
+  --success: #42B883;
+  --success-strong: #6BD0A4;
+  --success-soft: #16342A;
+  --warning: #E5B45B;
+  --warning-strong: #F0C87E;
+  --warning-soft: #3A2F16;
+  --danger: #F07878;
+  --danger-strong: #F6A3A3;
+  --danger-soft: #3D2020;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 18px 56px rgba(0, 0, 0, 0.6);
+
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}

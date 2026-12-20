@@ -1,0 +1,72 @@
+{
+  "schemaName": "LearningWord",
+  "collectionName": "LearningWords",
+  "schemaType": 1,
+  "fields": [
+    {
+      "name": "languageCode",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "cefrLevel",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "letterKey",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "word",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "meaning",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "exampleSentence",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "sentenceTranslation",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "difficulty",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "learningStatus",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "notes",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "learningDate",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "isFrequentlyForgotten",
+      "type": "Boolean",
+      "isArray": false
+    },
+    {
+      "name": "srsStreak",
+      "type": "Int",
+      "isArray": false
+    }
+  ]
+}

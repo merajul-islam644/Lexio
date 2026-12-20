@@ -1,0 +1,583 @@
+/**
+ * Data service — the only module that knows the persistence schema.
+ * Persistence lives in SELISE Blocks Data (src/services/blocks-data.ts):
+ * every user-owned record sits behind the gateway's owner-only row policies,
+ * so the userId argument remains part of the public signatures but is no
+ * longer used for filtering — the gateway returns only the caller's rows.
+ * The Zustand store calls these functions and owns all reactive state.
+ */
+import { isPersistent } from './storage';
+import { data } from './blocks-data';
+import { todayInTZ, addDaysStr, computeStreak, isValidTimeZone, isValidDateStr, localTimeZone } from '@/utils/dates';
+import { nextReview, SRS_DEFAULTS, buildQueue } from '@/utils/srs';
+import { getLanguage, isCefrLevel, isValidLetter } from '@/config/languages';
+import type {
+  ActivityEntry, ActivityType, AppNotification, AppSettings, CefrLevel,
+  LearningLanguageRecord, LearningWord, NotificationType, OverviewStats,
+  RecallRating, UserProfile, WordFormValues, WordReview,
+} from '@/types';
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  theme: 'system',
+  dailyGoal: 5,
+  levelTargets: {},
+  srs: { ...SRS_DEFAULTS },
+  expandedLevels: [],
+  expandedDates: {},
+  studyTime: {},
+  updatedAt: null,
+};
+
+export class DataError extends Error {}
+
+/** The Data Gateway is read-after-write eventual; give a create a moment to surface. */
+async function settle(ms = 400): Promise<void> {
+  await new Promise((r) => setTimeout(r, ms));
+}
+
+// ---------------------------------------------------------------- session
+// The Blocks hosted-login session (IAM cookie) is the real session; these
+// remain for store compatibility. readSession reports whether a profile row
+// exists for the signed-in user — server truth, not a local flag.
+
+export async function readSession(): Promise<boolean> {
+  return (await data.profiles.get()) !== null;
+}
+
+export async function writeSession(): Promise<void> {
+  // No local session marker anymore — the IAM cookie is the session.
+}
+
+export async function clearSession(): Promise<void> {
+  // Data cleanup is signOutBlocks()'s job (IAM logout); rows are RLS-scoped.
+}
+
+// ---------------------------------------------------------------- profile
+
+export async function readProfile(): Promise<UserProfile | null> {
+  const row = await data.profiles.get();
+  if (!row) return null;
+  const { userId: _ignored, ...profile } = row;
+  return profile;
+}
+
+export async function createProfile(input: {
+  displayName: string;
+  email: string;
+  supportLanguage: string;
+  timeZone?: string;
+}): Promise<UserProfile> {
+  const tz = input.timeZone && isValidTimeZone(input.timeZone) ? input.timeZone : localTimeZone();
+  const created = await data.profiles.create({
+    displayName: (input.displayName || '').trim() || 'Learner',
+    email: (input.email || '').trim(),
+    avatarUrl: null,
+    timeZone: tz,
+    preferredSupportLanguage: input.supportLanguage,
+  }) as unknown as { itemId?: string } | null;
+  let profile: UserProfile | null = null;
+  if (created?.itemId) {
+    profile = await data.profiles.getById(created.itemId);
+    if (!profile) {
+      await settle();
+      profile = await data.profiles.getById(created.itemId);
+    }
+  }
+  if (!profile) throw new DataError('Profile creation did not persist');
+  await createNotification(profile.id, {
+    type: 'system',
+    title: 'Welcome to Lexio',
+    message: 'Your workspace is ready. Start by adding a word today.',
+    key: 'welcome',
+  });
+  return profile;
+}
+
+const PROFILE_FIELDS = ['displayName', 'email', 'avatarUrl', 'timeZone', 'preferredSupportLanguage'] as const;
+
+export async function updateProfile(patch: Partial<UserProfile>): Promise<UserProfile> {
+  const profile = await readProfile();
+  if (!profile) throw new DataError('No profile');
+  const next: UserProfile = { ...profile, updatedAt: new Date().toISOString() };
+  for (const f of PROFILE_FIELDS) {
+    if (f in patch) {
+      if (f === 'timeZone' && patch.timeZone && !isValidTimeZone(patch.timeZone)) {
+        throw new DataError(`"${patch.timeZone}" is not a valid IANA timezone`);
+      }
+      (next as unknown as Record<string, unknown>)[f] = patch[f];
+    }
+  }
+  await data.profiles.update(profile.id, next);
+  return next;
+}
+
+// ---------------------------------------------------------------- settings
+
+/** Last settings object read or written in this tab — the merge base for
+ * partial writes, so a concurrent writer (study tracker) can never resurrect
+ * an older theme over a newer one via a stale server read. */
+let lastKnownSettings: AppSettings | null = null;
+
+export async function readSettings(): Promise<AppSettings> {
+  const s = await data.settings.get();
+  if (!s) {
+    lastKnownSettings = lastKnownSettings ?? DEFAULT_SETTINGS;
+    return lastKnownSettings;
+  }
+  const merged: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    ...s,
+    srs: { ...SRS_DEFAULTS, ...(s.srs ?? {}) },
+    levelTargets: { ...(s.levelTargets ?? {}) },
+    expandedDates: { ...(s.expandedDates ?? {}) },
+    studyTime: { ...(s.studyTime ?? {}) },
+  };
+  lastKnownSettings = merged;
+  return merged;
+}
+
+export async function writeSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
+  const current = lastKnownSettings ?? (await readSettings());
+  const next: AppSettings = { ...current, ...patch, updatedAt: new Date().toISOString() };
+  const saved = await data.settings.save(next);
+  lastKnownSettings = saved;
+  return saved;
+}
+
+/** Silent (no UI event) — called by the study-time tracker. */
+export async function addStudySeconds(seconds: number, todayStr: string): Promise<AppSettings> {
+  if (!seconds) return readSettings();
+  const s = await readSettings();
+  const studyTime = { ...s.studyTime, [todayStr]: (s.studyTime[todayStr] || 0) + seconds };
+  return writeSettings({ studyTime });
+}
+
+// --------------------------------------------------------------- languages
+
+export async function readLanguages(userId: string): Promise<LearningLanguageRecord[]> {
+  return (await data.languages.list(userId))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export async function addLanguage(userId: string, code: string): Promise<LearningLanguageRecord[]> {
+  const config = getLanguage(code);
+  if (!config) throw new DataError(`Unknown language "${code}"`);
+  const mine = await readLanguages(userId);
+  if (mine.some((l) => l.languageCode === code)) return mine;
+  await data.languages.create({
+    languageCode: code,
+    languageName: config.name,
+    isActive: mine.length === 0,
+  });
+  return readLanguages(userId);
+}
+
+export async function setActiveLanguage(userId: string, code: string): Promise<LearningLanguageRecord[]> {
+  const mine = await readLanguages(userId);
+  if (!mine.some((l) => l.languageCode === code)) {
+    throw new DataError(`Language "${code}" is not set up for this account`);
+  }
+  for (const l of mine) {
+    const active = l.languageCode === code;
+    if (l.isActive !== active) await data.languages.update(l.id, { isActive: active });
+  }
+  return readLanguages(userId);
+}
+
+// -------------------------------------------------------------------- words
+
+function normalize(s: string | undefined): string {
+  return (s ?? '').toString().trim();
+}
+
+export interface WordFilter {
+  language?: string;
+  level?: CefrLevel;
+  letter?: string;
+  status?: string;
+  difficulty?: string;
+  forgotten?: boolean;
+  q?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export async function readWords(userId: string, filter: WordFilter = {}): Promise<LearningWord[]> {
+  let words = await data.words.list(userId);
+  if (filter.language) words = words.filter((w) => w.languageCode === filter.language);
+  if (filter.level) words = words.filter((w) => w.cefrLevel === filter.level);
+  if (filter.letter) words = words.filter((w) => w.letterKey === filter.letter);
+  if (filter.status) words = words.filter((w) => w.learningStatus === filter.status);
+  if (filter.difficulty) words = words.filter((w) => w.difficulty === filter.difficulty);
+  if (typeof filter.forgotten === 'boolean') words = words.filter((w) => w.isFrequentlyForgotten === filter.forgotten);
+  if (filter.dateFrom && isValidDateStr(filter.dateFrom)) words = words.filter((w) => w.learningDate >= filter.dateFrom!);
+  if (filter.dateTo && isValidDateStr(filter.dateTo)) words = words.filter((w) => w.learningDate <= filter.dateTo!);
+  if (filter.q) {
+    const q = filter.q.toLowerCase();
+    words = words.filter((w) =>
+      [w.word, w.meaning, w.exampleSentence, w.notes].some((f) => (f || '').toLowerCase().includes(q)));
+  }
+  return words.sort((a, b) =>
+    b.learningDate.localeCompare(a.learningDate) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+}
+
+export async function getWord(userId: string, id: string): Promise<LearningWord | null> {
+  return data.words.get(userId, id);
+}
+
+export async function findDuplicate(input: {
+  userId: string;
+  languageCode: string;
+  cefrLevel: string;
+  letterKey: string;
+  word: string;
+  excludeId?: string;
+}): Promise<LearningWord | null> {
+  const needle = normalize(input.word).toLowerCase();
+  if (!needle) return null;
+  const words = await data.words.list(input.userId);
+  return words.find((w) =>
+    w.languageCode === input.languageCode &&
+    w.cefrLevel === input.cefrLevel &&
+    w.letterKey === input.letterKey &&
+    w.id !== input.excludeId &&
+    w.word.toLowerCase() === needle) ?? null;
+}
+
+export async function createWord(userId: string, timeZone: string, input: WordFormValues & {
+  languageCode: string;
+  learningDate?: string;
+}): Promise<LearningWord> {
+  const lang = getLanguage(input.languageCode);
+  if (!lang) throw new DataError('Unknown learning language');
+  if (!isCefrLevel(input.cefrLevel)) throw new DataError('Invalid CEFR level');
+  if (!isValidLetter(lang, input.letterKey)) {
+    throw new DataError(`"${input.letterKey}" is not in the ${lang.name} alphabet`);
+  }
+  if (!normalize(input.word)) throw new DataError('The word is required');
+  if (!normalize(input.meaning)) throw new DataError('The meaning is required');
+
+  const created = await data.words.create({
+    languageCode: input.languageCode,
+    cefrLevel: input.cefrLevel,
+    letterKey: input.letterKey,
+    word: normalize(input.word),
+    meaning: normalize(input.meaning),
+    exampleSentence: normalize(input.exampleSentence),
+    sentenceTranslation: normalize(input.sentenceTranslation),
+    difficulty: input.difficulty,
+    isFrequentlyForgotten: input.isFrequentlyForgotten,
+    learningStatus: input.learningStatus,
+    notes: normalize(input.notes),
+    learningDate: input.learningDate && isValidDateStr(input.learningDate) ? input.learningDate : todayInTZ(timeZone),
+    srsStreak: 0,
+  }) as unknown as { itemId?: string } | null;
+  let createdWord: LearningWord | null = null;
+  if (created?.itemId) {
+    createdWord = await data.words.getById(userId, created.itemId);
+    if (!createdWord) {
+      await settle();
+      createdWord = await data.words.getById(userId, created.itemId);
+    }
+  }
+  if (!createdWord) throw new DataError('Word creation did not persist');
+  await logActivity(userId, { type: 'word_added', wordId: createdWord.id, detail: createdWord.word });
+  return createdWord;
+}
+
+export async function updateWord(userId: string, id: string, patch: Partial<LearningWord>): Promise<LearningWord> {
+  const prev = await getWord(userId, id);
+  if (!prev) throw new DataError('Word not found');
+  const next: LearningWord = { ...prev, updatedAt: new Date().toISOString() };
+
+  if (patch.word !== undefined) next.word = normalize(patch.word) || prev.word;
+  if (patch.meaning !== undefined) next.meaning = normalize(patch.meaning) || prev.meaning;
+  for (const f of ['exampleSentence', 'sentenceTranslation', 'notes'] as const) {
+    if (patch[f] !== undefined) next[f] = normalize(patch[f]);
+  }
+  if (patch.difficulty) next.difficulty = patch.difficulty;
+  if (patch.learningStatus) next.learningStatus = patch.learningStatus;
+  if (patch.isFrequentlyForgotten !== undefined) next.isFrequentlyForgotten = Boolean(patch.isFrequentlyForgotten);
+  // The learning date is intentionally immutable from ordinary edits.
+  if (patch.learningDate && isValidDateStr(patch.learningDate)) next.learningDate = patch.learningDate;
+  if (patch.srsStreak !== undefined) next.srsStreak = Math.max(0, Math.floor(patch.srsStreak) || 0);
+  if (patch.cefrLevel && patch.cefrLevel !== next.cefrLevel) {
+    if (!isCefrLevel(patch.cefrLevel)) throw new DataError('Invalid CEFR level');
+    next.cefrLevel = patch.cefrLevel;
+  }
+  if (patch.letterKey && patch.letterKey !== next.letterKey) {
+    const lang = getLanguage(next.languageCode);
+    if (!lang || !isValidLetter(lang, patch.letterKey)) {
+      throw new DataError(`"${patch.letterKey}" is not in the ${lang ? lang.name : 'target'} alphabet`);
+    }
+    next.letterKey = patch.letterKey;
+  }
+
+  await data.words.update(id, {
+    languageCode: next.languageCode,
+    cefrLevel: next.cefrLevel,
+    letterKey: next.letterKey,
+    word: next.word,
+    meaning: next.meaning,
+    exampleSentence: next.exampleSentence,
+    sentenceTranslation: next.sentenceTranslation,
+    difficulty: next.difficulty,
+    learningStatus: next.learningStatus,
+    notes: next.notes,
+    learningDate: next.learningDate,
+    isFrequentlyForgotten: next.isFrequentlyForgotten,
+    srsStreak: next.srsStreak,
+  });
+  await logActivity(userId, { type: 'word_updated', wordId: next.id, detail: next.word });
+  return next;
+}
+
+export async function deleteWord(userId: string, id: string): Promise<LearningWord> {
+  const removed = await getWord(userId, id);
+  if (!removed) throw new DataError('Word not found');
+  await data.words.delete(id);
+  for (const r of await data.reviews.list(userId)) {
+    if (r.wordId === id) await data.reviews.delete(r.id);
+  }
+  await logActivity(userId, { type: 'word_deleted', detail: removed.word });
+  return removed;
+}
+
+// ------------------------------------------------------------------ reviews
+
+export async function readReviews(userId: string): Promise<WordReview[]> {
+  return (await data.reviews.list(userId))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function latestReviewMap(reviews: WordReview[]): Map<string, WordReview> {
+  const map = new Map<string, WordReview>();
+  for (const r of reviews) {
+    const prev = map.get(r.wordId);
+    if (!prev || r.createdAt > prev.createdAt) map.set(r.wordId, r);
+  }
+  return map;
+}
+
+export async function createReview(userId: string, timeZone: string, srs: AppSettings['srs'], input: {
+  wordId: string;
+  rating: RecallRating;
+  word: LearningWord;
+}): Promise<{ review: WordReview; word: LearningWord }> {
+  const { wordId, rating } = input;
+  const word = input.word;
+  const today = todayInTZ(timeZone);
+  const { intervalDays, streak } = nextReview(rating, word.srsStreak || 0, srs);
+  await data.reviews.create({
+    wordId,
+    rating,
+    reviewedAt: today,
+    nextReviewAt: addDaysStr(today, intervalDays),
+  });
+  const updated: LearningWord = { ...word, srsStreak: streak, updatedAt: new Date().toISOString() };
+  await data.words.update(wordId, { srsStreak: streak });
+  await logActivity(userId, { type: 'review', wordId, detail: word.word });
+  return { review: { ...updated, wordId, rating, reviewedAt: today, nextReviewAt: addDaysStr(today, intervalDays) } as WordReview, word: updated };
+}
+
+// ------------------------------------------------------------ notifications
+
+export async function readNotifications(userId: string): Promise<AppNotification[]> {
+  return (await data.notifications.list(userId))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function createNotification(userId: string, input: {
+  type: NotificationType;
+  title: string;
+  message: string;
+  key?: string;
+}): Promise<AppNotification | null> {
+  const items = await data.notifications.list(userId);
+  if (input.key && items.some((n) => n.key === input.key)) return null;
+  await data.notifications.create({
+    type: input.type,
+    title: input.title,
+    message: input.message,
+    key: input.key ?? null,
+    isRead: false,
+  });
+  return readNotifications(userId).then((all) => all.find((n) => n.key === input.key) ?? null);
+}
+
+export async function markAllNotificationsRead(userId: string): Promise<AppNotification[]> {
+  const items = await data.notifications.list(userId);
+  for (const n of items) {
+    if (!n.isRead) await data.notifications.update(n.id, { isRead: true });
+  }
+  return readNotifications(userId);
+}
+
+// ----------------------------------------------------------------- activity
+
+export async function logActivity(userId: string, input: {
+  type: ActivityType;
+  wordId?: string | null;
+  detail?: string;
+}): Promise<void> {
+  await data.activity.create({
+    type: input.type,
+    wordId: input.wordId ?? null,
+    detail: input.detail ?? '',
+    at: new Date().toISOString(),
+  });
+}
+
+export async function readActivity(userId: string, limit = 12): Promise<ActivityEntry[]> {
+  const items = await data.activity.list(userId);
+  return items.slice(-limit).reverse();
+}
+
+// ----------------------------------------------------------------- derived
+
+export async function levelStatsFor(userId: string, languageCode: string): Promise<Record<CefrLevel, { words: number; learned: number }>> {
+  const words = await readWords(userId, { language: languageCode });
+  const byLevel = Object.fromEntries(
+    (['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as CefrLevel[]).map((l) => [l, { words: 0, learned: 0 }]),
+  ) as Record<CefrLevel, { words: number; learned: number }>;
+  for (const w of words) {
+    if (!byLevel[w.cefrLevel]) continue;
+    byLevel[w.cefrLevel].words += 1;
+    if (w.learningStatus === 'learned') byLevel[w.cefrLevel].learned += 1;
+  }
+  return byLevel;
+}
+
+export async function overviewStatsFor(
+  userId: string,
+  languageCode: string,
+  timeZone: string,
+  settings: AppSettings,
+): Promise<OverviewStats> {
+  const today = todayInTZ(timeZone);
+  const words = await readWords(userId, { language: languageCode });
+  const reviews = await readReviews(userId);
+  const latest = latestReviewMap(reviews);
+  const queue = buildQueue(words, latest, today);
+
+  const activityDates = new Set<string>();
+  for (const w of words) activityDates.add(w.learningDate);
+  const mine = new Set(words.map((w) => w.id));
+  for (const r of reviews) {
+    if (mine.has(r.wordId) && r.reviewedAt) activityDates.add(r.reviewedAt);
+  }
+  const totalStudy = Object.values(settings.studyTime ?? {}).reduce((s, v) => s + (v || 0), 0);
+
+  return {
+    today,
+    totalWords: words.length,
+    learnedWords: words.filter((w) => w.learningStatus === 'learned').length,
+    wordsToday: words.filter((w) => w.learningDate === today).length,
+    queue,
+    streak: computeStreak(activityDates, today),
+    studyTodaySec: settings.studyTime?.[today] || 0,
+    studyTotalSec: totalStudy,
+    dailyGoal: settings.dailyGoal,
+  };
+}
+
+/** System notifications generated from real data — deduped per day per key. */
+export async function ensureDailyNotifications(userId: string, languageCode: string, timeZone: string, settings: AppSettings): Promise<void> {
+  const stats = await overviewStatsFor(userId, languageCode, timeZone, settings);
+  const dueCount = stats.queue.filter((q) => q.reason === 'due' || q.reason === 'forgotten').length;
+  if (dueCount > 0) {
+    await createNotification(userId, {
+      type: 'review_reminder',
+      title: `${dueCount} word${dueCount === 1 ? '' : 's'} due for review`,
+      message: 'Your review queue has words waiting. A short session keeps them fresh.',
+      key: `due:${languageCode}:${stats.today}`,
+    });
+  }
+  const milestones = [3, 7, 14, 30, 60, 100];
+  if (milestones.includes(stats.streak)) {
+    await createNotification(userId, {
+      type: 'streak',
+      title: `${stats.streak}-day learning streak`,
+      message: `You have learned or reviewed something every day for ${stats.streak} days.`,
+      key: `streak:${stats.streak}:${stats.today}`,
+    });
+  }
+}
+
+// --------------------------------------------------------------- data tools
+
+export async function exportAllData(): Promise<string> {
+  const out = {
+    exportedAt: new Date().toISOString(),
+    collections: {
+      profile: await readProfile(),
+      languages: await data.languages.list(''),
+      words: await data.words.list(''),
+      reviews: await data.reviews.list(''),
+      notifications: await data.notifications.list(''),
+      activity: await data.activity.list(''),
+      settings: await readSettings(),
+    },
+  };
+  return JSON.stringify(out, null, 2);
+}
+
+export async function clearAllData(): Promise<void> {
+  const jobs: Promise<unknown>[] = [];
+  for (const w of await data.words.list('')) jobs.push(data.words.delete(w.id));
+  for (const r of await data.reviews.list('')) jobs.push(data.reviews.delete(r.id));
+  for (const l of await data.languages.list('')) jobs.push(data.languages.delete ? data.languages.delete(l.id) : Promise.resolve());
+  for (const n of await data.notifications.list('')) jobs.push(data.notifications.delete ? data.notifications.delete(n.id) : Promise.resolve());
+  for (const a of await data.activity.list('')) jobs.push(data.activity.delete(a.id));
+  await Promise.all(jobs);
+}
+
+/**
+ * Explicit demo mode (Settings → Learning): realistic German A1 samples
+ * spread over the last three days plus some review history. Never automatic.
+ */
+export async function seedDemoData(userId: string, timeZone: string): Promise<void> {
+  const today = todayInTZ(timeZone);
+  const days = [0, -1, -2].map((d) => addDaysStr(today, d));
+  const mine = await readLanguages(userId);
+  if (!mine.some((l) => l.languageCode === 'de')) await addLanguage(userId, 'de');
+
+  const samples = [
+    { letter: 'A', word: 'der Apfel', meaning: 'apple / আপেল', example: 'Ich esse einen Apfel.', translation: 'I am eating an apple.', difficulty: 'easy', forgotten: false, status: 'learned', day: 0 },
+    { letter: 'A', word: 'die Arbeit', meaning: 'work / কাজ', example: 'Ich gehe zur Arbeit.', translation: 'I am going to work.', difficulty: 'hard', forgotten: true, status: 'learning', day: 0 },
+    { letter: 'B', word: 'die Banana', meaning: 'banana / কলা', example: 'Die Banana ist gelb.', translation: 'The banana is yellow.', difficulty: 'easy', forgotten: false, status: 'not_learned', day: 0 },
+    { letter: 'B', word: 'das Buch', meaning: 'book / বই', example: 'Ich lese ein Buch.', translation: 'I am reading a book.', difficulty: 'medium', forgotten: false, status: 'learning', day: 1 },
+    { letter: 'B', word: 'bitte', meaning: 'please / অনুগ্রহ করে', example: 'Ein Wasser, bitte.', translation: 'A water, please.', difficulty: 'easy', forgotten: false, status: 'learned', day: 1 },
+    { letter: 'D', word: 'danke', meaning: 'thank you / ধন্যবাদ', example: 'Danke für deine Hilfe.', translation: 'Thank you for your help.', difficulty: 'easy', forgotten: false, status: 'learned', day: 1 },
+    { letter: 'H', word: 'das Haus', meaning: 'house / বাড়ি', example: 'Das Haus ist groß.', translation: 'The house is big.', difficulty: 'medium', forgotten: true, status: 'learning', day: 2 },
+    { letter: 'W', word: 'das Wasser', meaning: 'water / জল', example: 'Ich trinke Wasser.', translation: 'I drink water.', difficulty: 'easy', forgotten: false, status: 'not_learned', day: 2 },
+  ] as const;
+
+  for (const s of samples) {
+    const dup = await findDuplicate({
+      userId, languageCode: 'de', cefrLevel: 'A1', letterKey: s.letter, word: s.word,
+    });
+    if (dup) continue;
+    const created = await createWord(userId, timeZone, {
+      languageCode: 'de',
+      cefrLevel: 'A1',
+      letterKey: s.letter,
+      word: s.word,
+      meaning: s.meaning,
+      exampleSentence: s.example,
+      sentenceTranslation: s.translation,
+      difficulty: s.difficulty,
+      isFrequentlyForgotten: s.forgotten,
+      learningStatus: s.status,
+      notes: '',
+      learningDate: days[s.day],
+    });
+    if (s.word === 'bitte' || s.word === 'danke') {
+      const settings = await readSettings();
+      await createReview(userId, timeZone, settings.srs, { wordId: created.id, rating: 'good', word: created });
+    }
+  }
+  await logActivity(userId, { type: 'system', detail: 'Demo data loaded' });
+}
+
+export { isPersistent };

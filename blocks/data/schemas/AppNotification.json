@@ -1,0 +1,32 @@
+{
+  "schemaName": "AppNotification",
+  "collectionName": "AppNotifications",
+  "schemaType": 1,
+  "fields": [
+    {
+      "name": "type",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "title",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "message",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "key",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "isRead",
+      "type": "Boolean",
+      "isArray": false
+    }
+  ]
+}

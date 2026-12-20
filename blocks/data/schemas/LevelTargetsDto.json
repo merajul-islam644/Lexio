@@ -1,0 +1,36 @@
+{
+  "schemaName": "LevelTargetsDto",
+  "schemaType": 2,
+  "fields": [
+    {
+      "name": "a1",
+      "type": "Int",
+      "isArray": false
+    },
+    {
+      "name": "a2",
+      "type": "Int",
+      "isArray": false
+    },
+    {
+      "name": "b1",
+      "type": "Int",
+      "isArray": false
+    },
+    {
+      "name": "b2",
+      "type": "Int",
+      "isArray": false
+    },
+    {
+      "name": "c1",
+      "type": "Int",
+      "isArray": false
+    },
+    {
+      "name": "c2",
+      "type": "Int",
+      "isArray": false
+    }
+  ]
+}

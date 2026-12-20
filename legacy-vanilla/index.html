@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lexio — Personal language learning workspace</title>
+    <meta
+      name="description"
+      content="Organize vocabulary by CEFR level and letter, log daily learning, and review what slips away."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%235B5CE2'/%3E%3Cpath d='M6.5 6h4a2.5 2.5 0 0 1 2.5 2.5V19a2 2 0 0 0-2-2h-4.5z' fill='none' stroke='white' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M17.5 6h-4A2.5 2.5 0 0 0 11 8.5V19a2 2 0 0 1 2-2h4.5z' fill='none' stroke='white' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="theme-color"
+      content="#F7F8FA"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#101218"
+      media="(prefers-color-scheme: dark)"
+    />
+
+    <!-- Apply the saved theme before first paint to avoid a flash -->
+    <script>
+      try {
+        var s = JSON.parse(localStorage.getItem("ll.v1.settings") || "{}");
+        var pref = s.theme || "system";
+        var dark =
+          pref === "dark" ||
+          (pref === "system" &&
+            matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch (e) {
+        document.documentElement.dataset.theme = "light";
+      }
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/layout.css" />
+    <link rel="stylesheet" href="css/pages.css" />
+
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div id="app"></div>
+    <noscript>
+      <p style="padding: 32px; font-family: sans-serif">
+        Lexio needs JavaScript to run. Enable it and reload.
+      </p>
+    </noscript>
+  </body>
+</html>
+
+<!-- **Output:**
+Everything's read. Here's the full picture.
+
+## 📦 Project Lexio — what's already there
+
+| Area | State |
+|---|---|
+| **Project** | **Lexio** · key `Da22d24f1…` · environment **dev** · app domain **https://dbqvyc.slsblx.com** (platform subdomain, verified) · created today (2026-12-20 01:28 UTC) |
+| **App login** | **Not wired at all** — 0 OIDC clients, 0 identity providers, `isOidcEnabled` unset. Nobody can sign in yet |
+| **Users & roles** | 0 users · 0 roles |
+| **Data** | 0 schemas. `data config get` returned an API 404 — *couldn't read it* (likely no data source configured, but that's unconfirmed, not proven absent) |
+| **Services** | Mail: none · Storage: none · Localization: no languages, no modules |
+| **Releases** | Repo not resolved — nothing in this folder links to a Blocks repo, so I didn't query builds |
+
+**Account context:** you're logged in as `testpilot` (CLI project session valid for Lexio), and the account reaches **9 projects** across 7 groups: Lexio *(selected)*, Selise AI, Ludo Game, Blocks Services (dev/prod/stg), Task Mangement System, Testpilot, Smartlearn AI — all others untouched.
+
+**In short: the Blocks project is a blank slate** — created today, nothing provisioned on it yet.
+
+## 🧭 Local repo — what's already there
+
+The folder holds a complete, verified React 18 + TypeScript + Vite implementation of the Lexio design spec (vocabulary by CEFR level, spaced review, search, theming). Two things matter for Blocks:
+
+- [src/services/db.ts](src/services/db.ts) sits behind a `StorageAdapter` seam explicitly built so a server backend can drop in later — README states real auth must be enforced **server-side** once a backend exists (it currently uses a local session flag only).
+- That maps directly to the skill's "existing frontend needs to talk to Blocks" path.
+
+## 🔧 Gap list (what fixes each)
+
+1. **Login**: register a public OIDC client + identity provider + enable OIDC → `blocks-iam-sso-oidc-configuration`
+2. **Users**: create roles and the first user → `blocks-iam-users` (activation needs mail, so mail first)
+3. **Mail**: no config → `blocks-mail`
+4. **Data**: configure a data source, then model schemas → `blocks-data-gateway-configuration`
+5. **Storage**: no config → `blocks-storage-configuration`
+6. **Localization**: no languages/modules → `blocks-localization-configuration`
+7. **Deployment**: never deployed → `blocks-release-deployment`
+
+Per the flow I'm stopping here — the handover summary is the deliverable, and which gap matters first is your call. Given the local app is done and waiting for a backend, the natural candidates are **(1) login** so the app can authenticate, or **(4) data** to replace `localStorage` — or both in that order. What would you like to do? -->

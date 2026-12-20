@@ -1,0 +1,27 @@
+{
+  "schemaName": "WordReview",
+  "collectionName": "WordReviews",
+  "schemaType": 1,
+  "fields": [
+    {
+      "name": "wordId",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "rating",
+      "type": "String",
+      "isArray": false
+    },
+    {
+      "name": "reviewedAt",
+      "type": "DateTime",
+      "isArray": false
+    },
+    {
+      "name": "nextReviewAt",
+      "type": "DateTime",
+      "isArray": false
+    }
+  ]
+}

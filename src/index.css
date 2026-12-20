@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+/* Class-style dark mode driven by the data-theme attribute (set pre-paint
+   in index.html and by the theme switcher). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Design tokens (from the product spec) mapped into Tailwind theme. */
+@theme inline {
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    'Noto Sans', 'Noto Sans Bengali', 'Noto Sans Devanagari', 'Noto Sans Arabic', sans-serif;
+
+  --color-app: var(--app);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface2);
+  --color-surface-hover: var(--surface-hover);
+  --color-fg: var(--fg);
+  --color-fg2: var(--fg2);
+  --color-fg3: var(--fg3);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-softer: var(--accent-softer);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--success);
+  --color-success-strong: var(--success-strong);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-strong: var(--warning-strong);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-strong: var(--danger-strong);
+  --color-danger-soft: var(--danger-soft);
+
+  --radius-card: 16px;
+  --radius-btn: 10px;
+  --shadow-panel: 0 1px 2px rgba(23, 32, 42, 0.06);
+  --shadow-pop: 0 6px 20px rgba(23, 32, 42, 0.09);
+  --shadow-float: 0 18px 56px rgba(23, 32, 42, 0.18);
+}
+
+:root {
+  color-scheme: light;
+  --app: #F7F8FA;
+  --surface: #FFFFFF;
+  --surface2: #F1F3F6;
+  --surface-hover: #F6F7FA;
+  --fg: #17202A;
+  --fg2: #667085;
+  --fg3: #98A2B3;
+  --line: #E5E7EB;
+  --line2: #D0D5DD;
+  --accent: #5B5CE2;
+  --accent-strong: #4748C6;
+  --accent-soft: #EEEFFD;
+  --accent-softer: #F6F6FE;
+  --on-accent: #FFFFFF;
+  --success: #16845B;
+  --success-strong: #0F6A48;
+  --success-soft: #E6F4EE;
+  --warning: #B7791F;
+  --warning-strong: #8A5A10;
+  --warning-soft: #FAF1DF;
+  --danger: #D64545;
+  --danger-strong: #B03333;
+  --danger-soft: #FBEDED;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --app: #101218;
+  --surface: #181B24;
+  --surface2: #222633;
+  --surface-hover: #262B3A;
+  --fg: #F3F4F6;
+  --fg2: #A5ADBB;
+  --fg3: #6B7484;
+  --line: #303644;
+  --line2: #3D4454;
+  --accent: #8989FF;
+  --accent-strong: #A5A5FF;
+  --accent-soft: #26264A;
+  --accent-softer: #1D1D3A;
+  --on-accent: #10121F;
+  --success: #42B883;
+  --success-strong: #6BD0A4;
+  --success-soft: #16342A;
+  --warning: #E5B45B;
+  --warning-strong: #F0C87E;
+  --warning-soft: #3A2F16;
+  --danger: #F07878;
+  --danger-strong: #F6A3A3;
+  --danger-soft: #3D2020;
+}
+
+@layer base {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line2) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--line2);
+    border-radius: 8px;
+    border: 3px solid var(--app);
+  }
+
+  body {
+    @apply bg-app text-fg font-sans text-[15px] leading-relaxed antialiased;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-semibold tracking-tight;
+  }
+
+  kbd {
+    @apply inline-block rounded border border-line bg-surface2 px-1.5 py-0.5 font-mono text-[11px] leading-none text-fg2;
+  }
+
+  mark {
+    @apply rounded-sm bg-warning-soft px-0.5 text-warning-strong;
+  }
+}
+
+@layer utilities {
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-app;
+  }
+
+  .animate-page-in {
+    animation: page-in 200ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+
+  .animate-card-flash {
+    animation: card-flash 2.2s cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+}
+
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes card-flash {
+  0%, 55% { background-color: var(--accent-softer); box-shadow: inset 3px 0 0 var(--accent); }
+  100% { background-color: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

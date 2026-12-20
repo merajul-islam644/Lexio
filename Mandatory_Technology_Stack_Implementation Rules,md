@@ -1,0 +1,64 @@
+## Mandatory Technology Stack & Implementation Rules
+
+**IMPORTANT: React.js is mandatory. Do not build this application using Vanilla JavaScript, raw HTML/CSS/JS, or direct DOM manipulation.**
+
+### Required Technology Stack
+
+- **Frontend:** React.js
+- **Language:** TypeScript (preferred) or JavaScript with JSX
+- **Build Tool:** Vite
+- **Styling:** Tailwind CSS
+- **UI Components:** shadcn/ui or Radix UI
+- **Icons:** Lucide React
+- **Routing:** React Router
+- **State Management:** Zustand or React Context
+- **Date Handling:** date-fns
+- **Forms & Validation:** React Hook Form + Zod
+
+### Mandatory Development Rules
+
+1. Build the entire application using reusable React functional components.
+2. Use React Hooks such as `useState`, `useEffect`, `useMemo`, and custom hooks where appropriate.
+3. Use JSX/TSX for all UI components.
+4. Implement navigation using React Router.
+5. Build reusable components for Sidebar, Topbar, Date Accordion, Word Card, Word Form, and Dashboard.
+6. Manage application state through React state management.
+7. Never manipulate the DOM directly using `document.querySelector`, `innerHTML`, or similar approaches.
+8. Do not generate the entire application inside a single HTML file.
+9. Maintain a clean and scalable folder structure.
+10. Separate components, pages, hooks, services, types, and utilities.
+11. Make every interaction functional, not just visually implemented.
+12. Follow the existing project's architecture if a React application already exists.
+
+### Suggested Project Structure
+
+```text
+src/
+├── components/
+│   ├── layout/
+│   │   ├── Sidebar.tsx
+│   │   ├── Topbar.tsx
+│   │   └── AppLayout.tsx
+│   ├── learning/
+│   │   ├── LetterGrid.tsx
+│   │   ├── DailyAccordion.tsx
+│   │   ├── WordCard.tsx
+│   │   └── WordForm.tsx
+│   └── common/
+├── pages/
+│   ├── Overview.tsx
+│   ├── LevelPage.tsx
+│   ├── LetterPage.tsx
+│   ├── ReviewPage.tsx
+│   └── SettingsPage.tsx
+├── hooks/
+├── services/
+├── store/
+├── types/
+├── utils/
+├── config/
+├── App.tsx
+└── main.tsx
+```
+
+**Final instruction:** Before implementation, inspect the existing repository and identify its current framework. If it is already React-based, continue using the existing React setup. If it is not React-based, migrate to React with Vite before implementing the application. Do not silently fall back to Vanilla JavaScript under any circumstances.

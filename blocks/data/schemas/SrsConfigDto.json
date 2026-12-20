@@ -1,0 +1,36 @@
+{
+  "schemaName": "SrsConfigDto",
+  "schemaType": 2,
+  "fields": [
+    {
+      "name": "again",
+      "type": "Int",
+      "isArray": false
+    },
+    {
+      "name": "hard",
+      "type": "Int",
+      "isArray": false
+    },
+    {
+      "name": "good",
+      "type": "Int",
+      "isArray": false
+    },
+    {
+      "name": "easy",
+      "type": "Int",
+      "isArray": false
+    },
+    {
+      "name": "multiplier",
+      "type": "Float",
+      "isArray": false
+    },
+    {
+      "name": "maxInterval",
+      "type": "Int",
+      "isArray": false
+    }
+  ]
+}

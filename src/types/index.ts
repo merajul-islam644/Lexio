@@ -1,0 +1,160 @@
+/** Domain entities (conceptual model, spec §12). */
+
+export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+export type Difficulty = 'easy' | 'medium' | 'hard';
+export type LearningStatus = 'not_learned' | 'learning' | 'learned';
+export type RecallRating = 'again' | 'hard' | 'good' | 'easy';
+export type ThemePreference = 'light' | 'dark' | 'system';
+export type QueueReason = 'forgotten' | 'due' | 'hard' | 'new';
+export type NotificationType = 'system' | 'review_reminder' | 'streak';
+export type ActivityType = 'word_added' | 'word_updated' | 'word_deleted' | 'word_learned' | 'review' | 'system';
+
+export interface UserProfile {
+  id: string;
+  displayName: string;
+  email: string;
+  avatarUrl: string | null;
+  timeZone: string;
+  preferredSupportLanguage: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LearningLanguageRecord {
+  id: string;
+  userId: string;
+  languageCode: string;
+  languageName: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface LearningWord {
+  id: string;
+  userId: string;
+  languageCode: string;
+  cefrLevel: CefrLevel;
+  letterKey: string;
+  word: string;
+  meaning: string;
+  exampleSentence: string;
+  sentenceTranslation: string;
+  difficulty: Difficulty;
+  isFrequentlyForgotten: boolean;
+  learningStatus: LearningStatus;
+  notes: string;
+  /** Date-only 'YYYY-MM-DD' in the learner's timezone. Immutable on edit. */
+  learningDate: string;
+  srsStreak: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WordReview {
+  id: string;
+  userId: string;
+  wordId: string;
+  rating: RecallRating;
+  reviewedAt: string;
+  nextReviewAt: string;
+  createdAt: string;
+}
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  key: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface ActivityEntry {
+  id: string;
+  userId: string;
+  type: ActivityType;
+  wordId: string | null;
+  detail: string;
+  at: string;
+}
+
+export interface SrsConfig {
+  again: number;
+  hard: number;
+  good: number;
+  easy: number;
+  multiplier: number;
+  maxInterval: number;
+}
+
+export interface AppSettings {
+  theme: ThemePreference;
+  dailyGoal: number;
+  levelTargets: Partial<Record<CefrLevel, number>>;
+  srs: SrsConfig;
+  expandedLevels: CefrLevel[];
+  /** 'lang|level|letter' -> list of expanded date sections. */
+  expandedDates: Record<string, string[]>;
+  /** Date -> seconds actually studied while the tab was visible. */
+  studyTime: Record<string, number>;
+  updatedAt: string | null;
+}
+
+export interface QueueItem {
+  word: LearningWord;
+  reason: QueueReason;
+}
+
+export interface LetterCount {
+  count: number;
+  learned: number;
+}
+
+export interface LevelSummary {
+  total: number;
+  learned: number;
+  letters: Record<string, LetterCount>;
+}
+
+export interface OverviewStats {
+  today: string;
+  totalWords: number;
+  learnedWords: number;
+  wordsToday: number;
+  queue: QueueItem[];
+  streak: number;
+  studyTodaySec: number;
+  studyTotalSec: number;
+  dailyGoal: number;
+}
+
+export interface WordFormValues {
+  word: string;
+  meaning: string;
+  exampleSentence: string;
+  sentenceTranslation: string;
+  difficulty: Difficulty;
+  isFrequentlyForgotten: boolean;
+  learningStatus: LearningStatus;
+  notes: string;
+  cefrLevel: CefrLevel;
+  letterKey: string;
+}
+
+export interface LetterConfig {
+  key: string;
+  display: string;
+}
+
+export interface LanguageCatalogEntry {
+  code: string;
+  name: string;
+  nativeName: string;
+  mark: string;
+  locale: string;
+  dateLocale: string;
+  description: string;
+  alphabet: LetterConfig[];
+}

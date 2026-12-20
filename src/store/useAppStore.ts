@@ -1,0 +1,316 @@
+/**
+ * Application store (Zustand). Owns all persisted-domain state; components
+ * subscribe with selectors. Mutations flow through the data service so
+ * storage stays centralized and userId-scoped.
+ */
+import { create } from 'zustand';
+import * as db from '@/services/db';
+import { signOutBlocks } from '@/lib/blocks/auth';
+import { createLocalStorageAdapter, isPersistent, setAdapter, uid } from '@/services/storage';
+import { localTimeZone, todayInTZ } from '@/utils/dates';
+import type {
+  ActivityEntry, AppNotification, AppSettings, CefrLevel, LearningLanguageRecord,
+  LearningWord, RecallRating, ThemePreference, UserProfile, WordFormValues, WordReview,
+} from '@/types';
+
+setAdapter(createLocalStorageAdapter());
+
+export interface WordFormTarget {
+  languageCode: string;
+  level: CefrLevel;
+  letterKey: string;
+  word?: LearningWord | null;
+}
+
+interface AppState {
+  booted: boolean;
+  profile: UserProfile | null;
+  hasSession: boolean;
+  settings: AppSettings;
+  languages: LearningLanguageRecord[];
+  activeLanguageCode: string | null;
+  words: LearningWord[];
+  reviews: WordReview[];
+  notifications: AppNotification[];
+  activity: ActivityEntry[];
+  storagePersistent: boolean;
+
+  // Word form dialog (UI state)
+  wordForm: (WordFormTarget & { open: boolean }) | null;
+
+  bootstrap(): Promise<void>;
+  createAccount(input: { displayName: string; email: string; supportLanguage: string; firstLanguageCode: string; withDemo: boolean }): Promise<void>;
+  signInExisting(): Promise<void>;
+  signOut(): Promise<void>;
+  updateProfile(patch: Partial<UserProfile>): Promise<void>;
+  updateSettings(patch: Partial<AppSettings>): Promise<void>;
+  applyTheme(theme: ThemePreference): void;
+  toggleLevelGroup(level: CefrLevel): Promise<void>;
+  setLevelGroupExpanded(level: CefrLevel, expanded: boolean): Promise<void>;
+  setDateSectionExpanded(key: string, dateStr: string, expanded: boolean): Promise<void>;
+  addStudySeconds(seconds: number): Promise<void>;
+  addLanguage(code: string): Promise<void>;
+  switchLanguage(code: string): Promise<void>;
+  openWordForm(target: WordFormTarget): void;
+  closeWordForm(): void;
+  saveWord(values: WordFormValues, target: WordFormTarget): Promise<LearningWord>;
+  editWord(id: string, patch: Partial<LearningWord> & Partial<WordFormValues>): Promise<LearningWord>;
+  deleteWord(id: string): Promise<void>;
+  submitReview(word: LearningWord, rating: RecallRating): Promise<void>;
+  markAllNotificationsRead(): Promise<void>;
+  seedDemoData(): Promise<void>;
+  clearAllData(): Promise<void>;
+}
+
+async function loadUserData() {
+  const { readProfile, readSettings, readLanguages, readWords, readReviews, readNotifications, readActivity, ensureDailyNotifications } = await import('@/services/db');
+  const profile = await readProfile();
+  if (!profile) return null;
+  const [settings, languages, words, reviews, notifications, activity] = await Promise.all([
+    db.readSettings(),
+    db.readLanguages(profile.id),
+    db.readWords(profile.id),
+    db.readReviews(profile.id),
+    db.readNotifications(profile.id),
+    db.readActivity(profile.id, 30),
+  ]);
+  const active = languages.find((l) => l.isActive) ?? languages[0] ?? null;
+  if (active) {
+    await ensureDailyNotifications(profile.id, active.languageCode, profile.timeZone, settings).catch(() => {});
+  }
+  return {
+    profile,
+    settings: await db.readSettings(),
+    languages,
+    activeLanguageCode: active?.languageCode ?? null,
+    words,
+    reviews,
+    notifications,
+    activity,
+  };
+}
+
+export const useAppStore = create<AppState>((set, get) => ({
+  booted: false,
+  profile: null,
+  hasSession: false,
+  settings: db.DEFAULT_SETTINGS,
+  languages: [],
+  activeLanguageCode: null,
+  words: [],
+  reviews: [],
+  notifications: [],
+  activity: [],
+  storagePersistent: isPersistent(),
+  wordForm: null,
+
+  async bootstrap() {
+    try {
+      const hasSession = await db.readSession();
+      if (!hasSession) {
+        set({ booted: true, hasSession: false, profile: null });
+        return;
+      }
+      const data = await loadUserData();
+      if (!data) {
+        set({ booted: true, hasSession: false, profile: null });
+        return;
+      }
+      set({ booted: true, hasSession: true, ...data });
+    } catch {
+      // Expired session, offline gateway, any boot failure — never hang on the
+      // loading screen; the auth gate routes to sign-in and booting retries there.
+      set({ booted: true, hasSession: false, profile: null });
+    }
+  },
+
+  async createAccount(input) {
+    const profile = await db.createProfile({
+      displayName: input.displayName,
+      email: input.email,
+      supportLanguage: input.supportLanguage,
+      timeZone: localTimeZone(),
+    });
+    await db.addLanguage(profile.id, input.firstLanguageCode);
+    if (input.withDemo) await db.seedDemoData(profile.id, profile.timeZone);
+    await db.writeSession();
+    const data = await loadUserData();
+    set({ hasSession: true, ...(data ?? { profile: null, hasSession: false }) });
+  },
+
+  async signInExisting() {
+    await db.writeSession();
+    const data = await loadUserData();
+    if (!data) {
+      set({ hasSession: false });
+      return;
+    }
+    set({ hasSession: true, ...data });
+  },
+
+  async signOut() {
+    await signOutBlocks(); // end the IAM session too, best-effort
+    await db.clearSession();
+    set({ hasSession: false, profile: null, words: [], reviews: [], notifications: [], activity: [], languages: [], activeLanguageCode: null });
+  },
+
+  async updateProfile(patch) {
+    const profile = get().profile;
+    if (!profile) return;
+    const next = await db.updateProfile(patch);
+    set({ profile: next });
+  },
+
+  async updateSettings(patch) {
+    const next = await db.writeSettings(patch);
+    set({ settings: next });
+  },
+
+  applyTheme(theme) {
+    const resolved = theme === 'system'
+      ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      : theme;
+    document.documentElement.dataset.theme = resolved;
+    try { localStorage.setItem('ll.theme', resolved); } catch {}
+    void get().updateSettings({ theme });
+  },
+
+  async toggleLevelGroup(level) {
+    const expanded = get().settings.expandedLevels.includes(level);
+    await get().setLevelGroupExpanded(level, !expanded);
+  },
+
+  async setLevelGroupExpanded(level, expanded) {
+    const current = get().settings.expandedLevels;
+    const next = expanded
+      ? Array.from(new Set([...current, level]))
+      : current.filter((l) => l !== level);
+    await get().updateSettings({ expandedLevels: next });
+  },
+
+  async setDateSectionExpanded(key, dateStr, expanded) {
+    const map = { ...get().settings.expandedDates };
+    const list = new Set(map[key] ?? []);
+    if (expanded) list.add(dateStr);
+    else list.delete(dateStr);
+    map[key] = [...list];
+    await get().updateSettings({ expandedDates: map });
+  },
+
+  async addStudySeconds(seconds) {
+    const profile = get().profile;
+    if (!profile || !seconds) return;
+    const next = await db.addStudySeconds(seconds, todayInTZ(profile.timeZone));
+    set({ settings: next });
+  },
+
+  async addLanguage(code) {
+    const profile = get().profile;
+    if (!profile) return;
+    const languages = await db.addLanguage(profile.id, code);
+    const active = languages.find((l) => l.isActive) ?? languages[0] ?? null;
+    set({ languages, activeLanguageCode: active?.languageCode ?? null });
+  },
+
+  async switchLanguage(code) {
+    const profile = get().profile;
+    if (!profile) return;
+    const languages = await db.setActiveLanguage(profile.id, code);
+    set({ languages, activeLanguageCode: code });
+  },
+
+  openWordForm(target) {
+    set({ wordForm: { ...target, open: true } });
+  },
+
+  closeWordForm() {
+    set({ wordForm: null });
+  },
+
+  async saveWord(values, target) {
+    const profile = get().profile;
+    if (!profile) throw new db.DataError('No profile');
+    const word = await db.createWord(profile.id, profile.timeZone, {
+      ...values,
+      languageCode: target.languageCode,
+    });
+    set((s) => ({ words: sortWords([word, ...s.words]) }));
+    // Ensure today's section is open so the new word is visible.
+    const key = `${target.languageCode}|${values.cefrLevel}|${target.letterKey}`;
+    await get().setDateSectionExpanded(key, word.learningDate, true);
+    return word;
+  },
+
+  async editWord(id, patch) {
+    const profile = get().profile;
+    if (!profile) throw new db.DataError('No profile');
+    const updated = await db.updateWord(profile.id, id, patch);
+    set((s) => ({ words: sortWords(s.words.map((w) => (w.id === id ? updated : w))) }));
+    return updated;
+  },
+
+  async deleteWord(id) {
+    const profile = get().profile;
+    if (!profile) return;
+    await db.deleteWord(profile.id, id);
+    set((s) => ({
+      words: s.words.filter((w) => w.id !== id),
+      reviews: s.reviews.filter((r) => r.wordId !== id),
+    }));
+  },
+
+  async submitReview(word, rating) {
+    const profile = get().profile;
+    if (!profile) return;
+    const { review, word: updated } = await db.createReview(profile.id, profile.timeZone, get().settings.srs, {
+      wordId: word.id,
+      rating,
+      word,
+    });
+    set((s) => ({
+      reviews: [...s.reviews, review].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      words: sortWords(s.words.map((w) => (w.id === word.id ? updated : w))),
+    }));
+  },
+
+  async markAllNotificationsRead() {
+    const profile = get().profile;
+    if (!profile) return;
+    const notifications = await db.markAllNotificationsRead(profile.id);
+    set({ notifications });
+  },
+
+  async seedDemoData() {
+    const profile = get().profile;
+    if (!profile) return;
+    await db.seedDemoData(profile.id, profile.timeZone);
+    const words = await db.readWords(profile.id);
+    const languages = await db.readLanguages(profile.id);
+    const activity = await db.readActivity(profile.id, 30);
+    const active = languages.find((l) => l.isActive) ?? languages[0] ?? null;
+    set({ words, languages, activity, activeLanguageCode: active?.languageCode ?? get().activeLanguageCode });
+  },
+
+  async clearAllData() {
+    await db.clearAllData();
+    set({
+      hasSession: false,
+      profile: null,
+      words: [],
+      reviews: [],
+      notifications: [],
+      activity: [],
+      languages: [],
+      activeLanguageCode: null,
+      settings: db.DEFAULT_SETTINGS,
+    });
+  },
+}));
+
+function sortWords(words: LearningWord[]): LearningWord[] {
+  return [...words].sort((a, b) =>
+    b.learningDate.localeCompare(a.learningDate) || b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Convenience uid re-export for callers that create local ephemeral ids. */
+export { uid };

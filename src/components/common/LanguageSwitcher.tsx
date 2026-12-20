@@ -21,7 +21,7 @@ export function LanguageSwitcher() {
         <button
           type="button"
           aria-label="Switch learning language"
-          className="flex items-center gap-2 rounded-btn px-2.5 py-1.5 text-[13.5px] font-semibold transition-colors hover:bg-surface2"
+          className="inline-flex h-[38px] items-center gap-2 rounded-btn border border-line bg-surface px-3 text-[13.5px] font-medium text-fg2 transition-colors hover:bg-surface2 hover:text-fg"
         >
           <LangMark mark={lang?.mark ?? '?'} />
           <span className="hidden md:inline">{lang?.name ?? 'Language'}</span>

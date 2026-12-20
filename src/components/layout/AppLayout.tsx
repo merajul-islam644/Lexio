@@ -6,12 +6,15 @@ import { BottomNav } from './BottomNav';
 import { WordFormDialog } from '@/components/learning/WordFormDialog';
 import { useTheme } from '@/hooks/useTheme';
 import { useStudyTracker } from '@/hooks/useStudyTracker';
+import { useUiStore } from '@/store/useUiStore';
 import { cn } from '@/utils/cn';
 
 export function AppLayout() {
   useTheme();
   useStudyTracker();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const sidebarMinimized = useUiStore((s) => s.sidebarMinimized);
+  const toggleSidebarMinimized = useUiStore((s) => s.toggleSidebarMinimized);
   const location = useLocation();
 
   // Close the mobile drawer on navigation.
@@ -28,7 +31,7 @@ export function AppLayout() {
         Skip to content
       </a>
 
-      <Sidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      <Sidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} minimized={sidebarMinimized} onToggleMinimize={toggleSidebarMinimized} />
       {drawerOpen ? (
         <div
           className="fixed inset-0 z-[55] bg-[rgba(13,16,26,0.4)] backdrop-blur-[1px] lg:hidden"
@@ -37,7 +40,7 @@ export function AppLayout() {
         />
       ) : null}
 
-      <div className="flex min-h-screen flex-col lg:ml-[264px]">
+      <div className={cn('flex min-h-screen flex-col transition-[margin] duration-200', sidebarMinimized ? 'lg:ml-[64px]' : 'lg:ml-[264px]')}>
         <Topbar onOpenDrawer={() => setDrawerOpen(true)} />
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1280px] flex-1 px-4 pb-28 pt-6 outline-none md:px-7 lg:pb-24">
           <Outlet />

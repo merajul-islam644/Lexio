@@ -1,7 +1,8 @@
 import { NavLink } from 'react-router-dom';
-import { BookOpen, RotateCcw, X } from 'lucide-react';
+import { BookOpen, PanelLeft, RotateCcw, X } from 'lucide-react';
 import { CEFR_LEVELS, getLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
+import { useUiStore } from '@/store/useUiStore';
 import { useLevelSummaries } from '@/hooks/useLetterCounts';
 import { formatDateLong, todayInTZ } from '@/utils/dates';
 import { cn } from '@/utils/cn';
@@ -11,7 +12,12 @@ const rowClasses =
 const activeRowClasses = 'bg-accent-soft text-accent-strong font-semibold hover:bg-accent-soft hover:text-accent-strong';
 const levelTagClasses = 'inline-flex h-[22px] min-w-8 shrink-0 items-center justify-center rounded-md bg-surface2 px-1.5 text-[11px] font-bold tracking-wide text-fg2';
 
-export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: {
+  open: boolean;
+  onClose: () => void;
+  minimized?: boolean;
+  onToggleMinimize?: () => void;
+}) {
   const words = useAppStore((s) => s.words);
   const activeLanguageCode = useAppStore((s) => s.activeLanguageCode);
   const profile = useAppStore((s) => s.profile);
@@ -19,6 +25,45 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
   const active = getLanguage(activeLanguageCode);
   const summaries = useLevelSummaries(words, activeLanguageCode ?? '');
   const today = profile ? formatDateLong(todayInTZ(profile.timeZone), profile.preferredSupportLanguage) : '';
+
+  if (minimized) {
+    return (
+      <aside
+        aria-label="Primary navigation (minimized)"
+        className={cn(
+          'fixed inset-y-0 left-0 z-[60] flex w-[64px] flex-col items-center border-r border-line bg-surface transition-[width,transform] duration-200 ease-out',
+          'max-lg:-translate-x-[104%] max-lg:shadow-float',
+          open && 'max-lg:translate-x-0',
+        )}
+      >
+        <div className="flex min-h-16 w-full items-center justify-start border-b border-line px-2 py-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-accent text-on-accent">
+            <BookOpen className="h-[18px] w-[18px]" />
+          </span>
+        </div>
+        <nav aria-label="CEFR levels" className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-3">
+          <NavLink to="/overview" title="Overview" className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
+            <HomeIcon />
+          </NavLink>
+          {CEFR_LEVELS.map((level) => (
+            <NavLink
+              key={level.id}
+              to={`/language/${active?.code ?? 'en'}/${level.id}`}
+              title={`${level.id} ${level.label}`}
+              className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-[10px] font-bold text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}
+            >
+              {level.id}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="flex flex-col items-center border-t border-line py-2.5">
+          <NavLink to="/review" title="Review queue" className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
+            <RotateCcw className="h-[17px] w-[17px]" />
+          </NavLink>
+        </div>
+      </aside>
+    );
+  }
 
   return (
     <aside
@@ -36,14 +81,25 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
           </span>
           <span className="text-[16.5px] tracking-tight">Lexio</span>
         </NavLink>
-        <button
-          type="button"
-          aria-label="Close navigation"
-          onClick={onClose}
-          className="flex h-[38px] w-[38px] items-center justify-center rounded-btn text-fg2 hover:bg-surface2 hover:text-fg lg:hidden"
-        >
-          <X className="h-[18px] w-[18px]" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Close navigation"
+            onClick={onClose}
+            className="flex h-[38px] w-[38px] items-center justify-center rounded-btn text-fg2 hover:bg-surface2 hover:text-fg lg:hidden"
+          >
+            <X className="h-[18px] w-[18px]" />
+          </button>
+          <button
+            type="button"
+            aria-label="Minimize sidebar"
+            title="Minimize sidebar"
+            onClick={onToggleMinimize}
+            className="hidden h-[30px] w-[30px] items-center justify-center rounded-btn text-fg3 hover:bg-surface2 hover:text-fg lg:flex"
+          >
+            <PanelLeft className="h-[18px] w-[18px]" />
+          </button>
+        </div>
       </div>
 
       <nav aria-label="CEFR levels" className="flex-1 overflow-y-auto px-2.5 pb-4 pt-3">
@@ -57,26 +113,23 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
         </p>
 
         <div className="flex flex-col gap-0.5">
-          {CEFR_LEVELS.map((level) => {
-            const summary = summaries[level.id];
-            return (
-              <NavLink
-                key={level.id}
-                to={`/language/${active?.code ?? 'en'}/${level.id}`}
-                className={({ isActive }) => cn(rowClasses, isActive && activeRowClasses)}
-              >
-                {({ isActive }) => (
-                  <>
-                    <span className={cn(levelTagClasses, isActive && 'bg-surface text-accent-strong')}>{level.id}</span>
-                    <span className="min-w-0 flex-1 truncate">{level.label}</span>
-                    <span className={cn('rounded-full bg-surface2 px-2 py-px text-[11.5px] font-semibold tabular-nums', isActive && 'bg-surface text-accent-strong')}>
-                      {summary.total}
-                    </span>
-                  </>
-                )}
-              </NavLink>
-            );
-          })}
+          {CEFR_LEVELS.map((level) => (
+            <NavLink
+              key={level.id}
+              to={`/language/${active?.code ?? 'en'}/${level.id}`}
+              className={({ isActive }) => cn(rowClasses, isActive && activeRowClasses)}
+            >
+              {({ isActive }) => (
+                <>
+                  <span className={cn(levelTagClasses, isActive && 'bg-surface text-accent-strong')}>{level.id}</span>
+                  <span className="min-w-0 flex-1 truncate">{level.label}</span>
+                  <span className={cn('rounded-full bg-surface2 px-2 py-px text-[11.5px] font-semibold tabular-nums', isActive && 'bg-surface text-accent-strong')}>
+                    {summaries[level.id]?.total ?? 0}
+                  </span>
+                </>
+              )}
+            </NavLink>
+          ))}
         </div>
       </nav>
 

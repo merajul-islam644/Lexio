@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  Search,
   ArrowRight, BookOpen, CheckCircle2, Clock, Flame, Pencil, Plus, RotateCcw, Trash2,
 } from 'lucide-react';
 import { getCefrLevel, getLanguage, getSupportLanguage } from '@/config/languages';
@@ -14,6 +15,7 @@ import type { ActivityType, QueueReason } from '@/types';
 import { Badge, LangMark } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, EmptyState, Progress } from '@/components/ui/card';
+import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 
 const ENCOURAGEMENTS = [
   'A few words a day quietly add up.',
@@ -124,6 +126,13 @@ export default function Overview() {
             <LangMark mark={lang.mark} small />
             Learning {lang.name} — {ENCOURAGEMENTS[Math.abs(daysSinceEpoch(today)) % ENCOURAGEMENTS.length]}
           </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Link to="/search" aria-label="Search vocabulary" title="Search words" className="inline-flex h-[38px] items-center gap-2 rounded-btn border border-line bg-surface px-3.5 text-[13.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg">
+            <Search className="h-4 w-4" />
+            Search
+          </Link>
+          <LanguageSwitcher />
         </div>
       </div>
 

@@ -443,5 +443,21 @@
   "settings.targetWords": "শব্দ",
   "settings.deleteAllNote": "আপনার অ্যাকাউন্ট থেকে সব শব্দ, রিভিউ ও সেটিংস মুছে ফেলে। কিছু করার আগে নিশ্চিতকরণ ডায়ালগ জিজ্ঞেস করবে।",
   "settings.setActive": "শেখা শুরু করুন",
-  "settings.switchedToast": "এখন {name} শেখা হচ্ছে"
+  "settings.switchedToast": "এখন {name} শেখা হচ্ছে",
+  "overview.makeMyLesson": "আমার লেসন তৈরি করুন",
+  "overview.makingLesson": "লেসন তৈরি হচ্ছে… ({done}/{total})",
+  "overview.lessonReady": "পাঠ প্রস্তুত — আজ {n}টি নতুন শব্দ",
+  "overview.lessonComplete": "আজকের পাঠ ইতিমধ্যে সম্পূর্ণ",
+  "overview.lessonNone": "AI পাঠ তৈরি করতে পারেনি — আবার চেষ্টা করুন",
+  "overview.lessonStarted": "আজকের পাঠ তৈরি হচ্ছে {n}টি letter page-এ — কয়েক মিনিট লাগতে পারে…",
+  "overview.batchSkipped": "টি letter group বাদ পড়েছে — আবার Make my lesson চালান",
+  "overview.tryAgain": "আবার চেষ্টা করুন",
+  "overview.cancelLesson": "বাতিল করুন",
+  "overview.cancellingLesson": "থামছে — তৈরি হওয়া শব্দগুলো থাকবে।",
+  "overview.lessonCancelled": "পাঠ থামানো হয়েছে — {n}টি শব্দ যোগ হয়েছে। চালিয়ে যেতে যেকোনো সময় “Make my lesson” আবার চালান।",
+  "overview.noWordsForLetter": "এই অক্ষরে কোনো সাধারণ শব্দ পাওয়া যায়নি",
+  "overview.lettersNoWords": "টি অক্ষরে সাধারণ শব্দ পাওয়া যায়নি",
+  "coach.stageInsight": "ইনসাইট",
+  "coach.stageFocus": "পরামর্শ",
+  "coach.generating": "তৈরি হচ্ছে… ({done}/{total})"
 }

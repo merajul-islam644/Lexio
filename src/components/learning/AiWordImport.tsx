@@ -63,7 +63,7 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
   const [source, setSource] = useState('');
   const [topic, setTopic] = useState('');
   const [items, setItems] = useState<Candidate[]>([]);
-  const [checked, setChecked] = useState<Set<number>>(new Set());
+  const [checked, setChecked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
@@ -85,30 +85,11 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
     if (!language) return;
     setErr('');
     setItems([]);
-    setChecked(new Set());
+    setChecked(new Set<string>());
     setBusy(true);
     try {
       const alphabet = language.alphabet.map((l) => l.key).join('');
       const system = `You assemble vocabulary for a ${language.name} learner collecting words under CEFR levels (A1–C2) and alphabet letters. Support language for meanings and translations: ${support.name}.`;
-      let user: string;
-      if (mode === 'paste') {
-        if (!source.trim()) {
-          setErr(t('ai.batchNeedText', 'Paste a text first (a paragraph is plenty).'));
-          return;
-        }
-        user = `Text:\n"""\n${source.trim().slice(0, 4000)}\n"""\nExtract 5–15 vocabulary words from this text that a learner would want to save. For each: word (exactly as it appears in the text), meaning (in ${support.name}), exampleSentence (a different natural sentence in ${language.name}, not from the text), sentenceTranslation (of your example sentence, in ${support.name}), level (A1|A2|B1|B2|C1|C2 — typical level of the word), letter (exactly one character — first letter ignoring articles der/die/das/a/an/le/la, from this alphabet: ${alphabet}). JSON array of objects with keys word, meaning, exampleSentence, sentenceTranslation, level, letter.`;
-      } else if (mode === 'suggest') {
-        const lvl = level ?? 'A1';
-        const let_ = letter ?? '';
-        user = `Suggest 10 useful, common ${language.name} words for the alphabet letter "${let_}" at CEFR level ${lvl}. Real everyday vocabulary a learner at ${lvl} should know. For each: word, meaning (in ${support.name}), exampleSentence (natural sentence in ${language.name}), sentenceTranslation (in ${support.name}), level ("${lvl}"), letter ("${let_}"). JSON array of objects with keys word, meaning, exampleSentence, sentenceTranslation, level, letter.`;
-      } else {
-        const tpc = topic.trim();
-        if (!tpc) {
-          setErr(t('ai.batchNeedTopic', 'Type a topic first — e.g. travel, kitchen, job interview.'));
-          return;
-        }
-        user = `Build a themed vocabulary pack: 12 useful ${language.name} words about "${tpc}" at CEFR level ${level ?? 'A1'}. For each: word, meaning (in ${support.name}), exampleSentence (natural sentence in ${language.name}), sentenceTranslation (in ${support.name}), level ("${level ?? 'A1'}"), letter (one character — first letter ignoring articles, from this alphabet: ${alphabet}). JSON array of objects with keys word, meaning, exampleSentence, sentenceTranslation, level, letter.`;
-      }
       const schema = z.array(z.object({
         word: z.string().min(1),
         meaning: z.string().min(1),
@@ -117,42 +98,91 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
         level: z.string(),
         letter: z.string(),
       }));
-      const raw = await chatJson(schema, [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ], { maxTokens: 2000, temperature: 0.5 });
-      const seen = new Set<string>();
-      const clamped: Candidate[] = [];
-      for (const r of raw) {
-        const word = r.word.trim();
-        const meaning = r.meaning.trim();
-        if (!word || !meaning) continue;
-        const key = word.toLowerCase();
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const aiLetter = language.alphabet.find((l) => l.key.toLowerCase() === r.letter.trim().toLowerCase());
-        let letterKey = aiLetter?.key ?? '';
-        if (!letterKey) {
-          const first = (word.replace(/^[^\p{L}\p{N}]+/u, '')[0] ?? '').toUpperCase();
-          letterKey = language.alphabet.find((l) => l.key.toUpperCase() === first)?.key ?? '';
+      const clamp = (raw: z.infer<typeof schema>) => {
+        const seen = new Set<string>();
+        const clamped: Candidate[] = [];
+        for (const r of raw) {
+          const word = r.word.trim();
+          const meaning = r.meaning.trim();
+          if (!word || !meaning) continue;
+          const key = word.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const aiLetter = language.alphabet.find((l) => l.key.toLowerCase() === r.letter.trim().toLowerCase());
+          let letterKey = aiLetter?.key ?? '';
+          if (!letterKey) {
+            const first = (word.replace(/^[^\p{L}\p{N}]+/u, '')[0] ?? '').toUpperCase();
+            letterKey = language.alphabet.find((l) => l.key.toUpperCase() === first)?.key ?? '';
+          }
+          if (!letterKey) continue;
+          clamped.push({
+            word,
+            meaning,
+            exampleSentence: r.exampleSentence.trim(),
+            sentenceTranslation: r.sentenceTranslation.trim(),
+            level: isCefrLevel(r.level) ? r.level : (level ?? 'A1'),
+            letter: letterKey,
+          });
+          if (clamped.length >= 20) break;
         }
-        if (!letterKey) continue;
-        clamped.push({
-          word,
-          meaning,
-          exampleSentence: r.exampleSentence.trim(),
-          sentenceTranslation: r.sentenceTranslation.trim(),
-          level: isCefrLevel(r.level) ? r.level : (level ?? 'A1'),
-          letter: letterKey,
+        return clamped;
+      };
+      /** Streams: each wave's candidates are appended to the visible list
+       *  the moment the wave lands (word-keyed checks survive appends). */
+      const appendWave = (cands: Candidate[]) => {
+        if (cands.length === 0) return;
+        setItems((prev) => {
+          const known = new Set(prev.map((p) => p.word.toLowerCase()));
+          const add = cands.filter((c) => !known.has(c.word.toLowerCase()));
+          return [...prev, ...add];
         });
-        if (clamped.length >= 20) break;
+        setChecked((prev) => {
+          const next = new Set(prev);
+          cands.forEach((c) => next.add(c.word.toLowerCase()));
+          return next;
+        });
+      };
+      const seen = new Set<string>();
+      const allClamped: Candidate[] = [];
+      const runWave = async (user: string) => {
+        const raw = await chatJson(schema, [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ], { maxTokens: 2000, temperature: 0.5, timeoutMs: 90000 });
+        const cands = clamp(raw).filter((c) => !seen.has(c.word.toLowerCase()));
+        cands.forEach((c) => seen.add(c.word.toLowerCase()));
+        allClamped.push(...cands);
+        appendWave(cands);
+        return cands.length;
+      };
+      if (mode === 'paste') {
+        if (!source.trim()) {
+          setErr(t('ai.batchNeedText', 'Paste a text first (a paragraph is plenty).'));
+          return;
         }
-      if (clamped.length === 0) {
+        await runWave(`Text:\n"""\n${source.trim().slice(0, 4000)}\n"""\nExtract 5–15 vocabulary words from this text that a learner would want to save. For each: word (exactly as it appears in the text), meaning (in ${support.name}), exampleSentence (a different natural sentence in ${language.name}, not from the text), sentenceTranslation (of your example sentence, in ${support.name}), level (A1|A2|B1|B2|C1|C2 — typical level of the word), letter (exactly one character — first letter ignoring articles der/die/das/a/an/le/la, from this alphabet: ${alphabet}). JSON array of objects with keys word, meaning, exampleSentence, sentenceTranslation, level, letter.`);
+      } else if (mode === 'suggest') {
+        const lvl = level ?? 'A1';
+        const let_ = letter ?? '';
+        const first = await runWave(`Suggest 5 useful, common ${language.name} words for the alphabet letter "${let_}" at CEFR level ${lvl}. Real everyday vocabulary a learner at ${lvl} should know. For each: word, meaning (in ${support.name}), exampleSentence (natural sentence in ${language.name}), sentenceTranslation (in ${support.name}), level ("${lvl}"), letter ("${let_}"). JSON array of objects with keys word, meaning, exampleSentence, sentenceTranslation, level, letter.`);
+        if (first > 0) {
+          await runWave(`Suggest 5 MORE useful, common ${language.name} words for the alphabet letter "${let_}" at CEFR level ${lvl} — completely different from these already suggested: ${allClamped.map((c) => c.word).join(', ')}. For each: word, meaning (in ${support.name}), exampleSentence (natural sentence in ${language.name}), sentenceTranslation (in ${support.name}), level ("${lvl}"), letter ("${let_}"). JSON array of objects with keys word, meaning, exampleSentence, sentenceTranslation, level, letter.`);
+        }
+      } else {
+        const tpc = topic.trim();
+        if (!tpc) {
+          setErr(t('ai.batchNeedTopic', 'Type a topic first — e.g. travel, kitchen, job interview.'));
+          return;
+        }
+        const first = await runWave(`Build a themed vocabulary pack: 6 useful ${language.name} words about "${tpc}" at CEFR level ${level ?? 'A1'}. For each: word, meaning (in ${support.name}), exampleSentence (natural sentence in ${language.name}), sentenceTranslation (in ${support.name}), level ("${level ?? 'A1'}"), letter (one character — first letter ignoring articles, from this alphabet: ${alphabet}). JSON array of objects with keys word, meaning, exampleSentence, sentenceTranslation, level, letter.`);
+        await runWave(`Build a themed vocabulary pack about "${tpc}" at CEFR level ${level ?? 'A1'} — 6 MORE useful ${language.name} words, completely different from these already suggested: ${allClamped.map((c) => c.word).join(', ')}. For each: word, meaning (in ${support.name}), exampleSentence (natural sentence in ${language.name}), sentenceTranslation (in ${support.name}), level ("${level ?? 'A1'}"), letter (one character — first letter ignoring articles, from this alphabet: ${alphabet}). JSON array of objects with keys word, meaning, exampleSentence, sentenceTranslation, level, letter.`);
+      }
+      if (allClamped.length === 0) {
         setErr(t('ai.batchEmpty', 'The AI found nothing usable — try a different text or topic.'));
         return;
       }
       // Mark words already in the vocabulary so they cannot be saved twice.
-      for (const c of clamped) {
+      for (const c of allClamped) {
         if (!profile) break;
         const dup = await findDuplicate({
           userId: profile.id,
@@ -165,7 +195,7 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
       }
       // Exact match cannot see article/capitalisation variants ("Apfel" vs
       // "der Apfel") — one AI pass marks those too. Best-effort.
-      const openCandidates = clamped.filter((c) => !c.saved);
+      const openCandidates = allClamped.filter((c) => !c.saved);
       const existingList = words.filter((w) => w.languageCode === languageCode).slice(0, 80);
       if (aiOk && profile && openCandidates.length > 0 && existingList.length > 0) {
         try {
@@ -178,15 +208,15 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
             { maxTokens: 400, temperature: 0 },
           );
           for (const v of res.variants) {
-            const hit = clamped.find((c) => !c.saved && c.word.toLowerCase() === v.trim().toLowerCase());
+            const hit = allClamped.find((c) => !c.saved && c.word.toLowerCase() === v.trim().toLowerCase());
             if (hit) hit.saved = true;
           }
         } catch { /* marking is best-effort; exact filter already ran */ }
       }
-      const fresh = clamped.filter((c) => !c.saved);
-      setItems(clamped);
-      setChecked(new Set(fresh.map((c) => clamped.indexOf(c))));
-      if (clamped.length > 0 && fresh.length === 0) {
+      setItems([...allClamped]); // refresh rows with the saved-flags from marking
+      const fresh = allClamped.filter((c) => !c.saved);
+      setChecked((prev) => new Set([...prev].filter((k) => fresh.some((c) => c.word.toLowerCase() === k))));
+      if (allClamped.length > 0 && fresh.length === 0) {
         setErr(t('ai.batchAllSaved', 'Every suggestion is already in your vocabulary.'));
       }
     } catch (e) {
@@ -202,9 +232,8 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
     setErr('');
     let ok = 0;
     try {
-      for (const i of [...checked].sort((a, b) => a - b)) {
-        const it = items[i];
-        if (!it || it.saved) continue;
+      for (const it of items) {
+        if (!checked.has(it.word.toLowerCase()) || it.saved) continue;
         try {
           await saveWord({
             word: it.word,
@@ -303,7 +332,7 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
                 <button
                   type="button"
                   className="rounded-btn px-2 py-1 text-[12.5px] font-semibold text-fg2 hover:bg-surface2"
-                  onClick={() => setChecked(new Set(items.map((_, i) => i)))}
+                  onClick={() => setChecked(new Set(items.filter((c) => !c.saved).map((c) => c.word.toLowerCase())))}
                 >
                   {t('ai.batchSelectAll', 'Select all')}
                 </button>
@@ -331,10 +360,11 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
                     type="checkbox"
                     className="mt-0.5 h-[18px] w-[18px] shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed"
                     disabled={it.saved}
-                    checked={checked.has(i)}
+                    checked={checked.has(it.word.toLowerCase())}
                     onChange={(e) => {
                       const next = new Set(checked);
-                      if (e.target.checked) next.add(i); else next.delete(i);
+                      const k = it.word.toLowerCase();
+                      if (e.target.checked) next.add(k); else next.delete(k);
                       setChecked(next);
                     }}
                   />

@@ -451,6 +451,22 @@ export const DEFAULT_DICTIONARY: Record<string, string> = {
   "settings.deleteAllNote": "Removes every word, review, and setting from your account. The confirmation dialog asks before it does anything.",
   "settings.setActive": "Start learning",
   "settings.switchedToast": "Now learning {name}",
+  "overview.makeMyLesson": "Make my lesson",
+  "overview.makingLesson": "Making lesson… ({done}/{total})",
+  "overview.lessonReady": "Lesson ready — {n} new words today",
+  "overview.lessonComplete": "Today’s lesson is already complete",
+  "overview.lessonNone": "The AI could not build a lesson — try again",
+  "overview.lessonStarted": "Building today’s lesson for {n} letter pages — a few minutes…",
+  "overview.batchSkipped": "letter groups skipped — run Make my lesson again",
+  "overview.tryAgain": "Try again",
+  "overview.cancelLesson": "Cancel",
+  "overview.cancellingLesson": "Stopping — words already created will stay.",
+  "overview.lessonCancelled": "Lesson stopped — {n} words added. Run “Make my lesson” again to continue.",
+  "overview.noWordsForLetter": "No common words available for this letter",
+  "overview.lettersNoWords": "letters had no common words",
+  "coach.stageInsight": "Insight",
+  "coach.stageFocus": "Suggestions",
+  "coach.generating": "Generating… ({done}/{total})",
 };
 
 /** Blocks Localization modules the app loads at runtime. */

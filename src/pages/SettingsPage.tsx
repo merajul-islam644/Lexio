@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { NavLink, useNavigate, useSearchParams } from 'react-router-dom';
+import { NavLink, useNavigate, useParams } from 'react-router-dom';
 import { Download, LogOut, Moon, Monitor, Plus, Sun, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getLanguage, LANGUAGE_CATALOG, SUPPORT_LANGUAGES } from '@/config/languages';
@@ -17,8 +17,10 @@ import { cn } from '@/utils/cn';
 type Tab = 'profile' | 'learning';
 
 export default function SettingsPage() {
-  const [params] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'learning' ? 'learning' : 'profile';
+  // The tab lives in the route path (/settings/:tab), not the query string —
+  // /settings/learning and /settings/profile are distinct routes.
+  const { tab: tabParam } = useParams();
+  const tab: Tab = tabParam === 'learning' ? 'learning' : 'profile';
   const profile = useAppStore((s) => s.profile);
   const settings = useAppStore((s) => s.settings);
   const languages = useAppStore((s) => s.languages);

@@ -15,14 +15,23 @@ export function fmtDuration(seconds: number): string | null {
   return `${Math.max(1, m)}m`;
 }
 
-export function timeAgo(iso: string): string {
+export interface TimeAgoLabels {
+  justNow?: string;
+  minAgo?: string;
+  hourAgo?: string;
+  yesterday?: string;
+}
+
+export function timeAgo(iso: string, labels?: TimeAgoLabels): string {
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return '';
   const secs = Math.max(0, Math.round((Date.now() - then) / 1000));
-  if (secs < 45) return 'just now';
-  if (secs < 3600) return `${Math.round(secs / 60)}m ago`;
-  if (secs < 86400) return `${Math.round(secs / 3600)}h ago`;
-  if (secs < 172800) return 'yesterday';
+  const min = String(Math.round(secs / 60));
+  const hour = String(Math.round(secs / 3600));
+  if (secs < 45) return labels?.justNow ?? 'just now';
+  if (secs < 3600) return (labels?.minAgo ?? '{n}m ago').split('{n}').join(min);
+  if (secs < 86400) return (labels?.hourAgo ?? '{n}h ago').split('{n}').join(hour);
+  if (secs < 172800) return labels?.yesterday ?? 'yesterday';
   const d = new Date(iso);
   return `${d.getDate()} ${d.toLocaleString('en', { month: 'short' })}`;
 }

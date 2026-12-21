@@ -11,6 +11,7 @@ import { buildQueue, QUEUE_REASONS } from '@/utils/srs';
 import { latestReviewMap } from '@/services/db';
 import { computeStreak, daysSinceEpoch, formatDateLong, greetingKey, hourInTZ, todayInTZ } from '@/utils/dates';
 import { fmt, fmtDuration, timeAgo } from '@/utils/format';
+import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import type { ActivityType, QueueReason } from '@/types';
 import { Badge, LangMark } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,13 +26,13 @@ const ENCOURAGEMENTS = [
   'Write it once, meet it again soon.',
 ];
 
-const ACTIVITY_META: Record<ActivityType, { icon: React.ReactNode; text: (d: string) => string }> = {
-  word_added: { icon: <Plus className="h-3.5 w-3.5" />, text: (d) => `Added “${d}”` },
-  word_updated: { icon: <Pencil className="h-3.5 w-3.5" />, text: (d) => `Updated “${d}”` },
-  word_deleted: { icon: <Trash2 className="h-3.5 w-3.5" />, text: (d) => `Deleted “${d}”` },
-  word_learned: { icon: <CheckCircle2 className="h-3.5 w-3.5" />, text: (d) => `Marked “${d}” as learned` },
-  review: { icon: <RotateCcw className="h-3.5 w-3.5" />, text: (d) => `Reviewed “${d}”` },
-  system: { icon: <Clock className="h-3.5 w-3.5" />, text: (d) => d },
+const ACTIVITY_META: Record<ActivityType, { icon: React.ReactNode; key?: string; text?: string }> = {
+  word_added: { icon: <Plus className="h-3.5 w-3.5" />, key: 'activity.added', text: 'Added “{word}”' },
+  word_updated: { icon: <Pencil className="h-3.5 w-3.5" />, key: 'activity.updated', text: 'Updated “{word}”' },
+  word_deleted: { icon: <Trash2 className="h-3.5 w-3.5" />, key: 'activity.deleted', text: 'Deleted “{word}”' },
+  word_learned: { icon: <CheckCircle2 className="h-3.5 w-3.5" />, key: 'activity.learned', text: 'Marked “{word}” as learned' },
+  review: { icon: <RotateCcw className="h-3.5 w-3.5" />, key: 'activity.reviewed', text: 'Reviewed “{word}”' },
+  system: { icon: <Clock className="h-3.5 w-3.5" /> },
 };
 
 const REASON_VARIANT: Record<QueueReason, 'reasonForgotten' | 'reasonDue' | 'reasonHard' | 'reasonNew'> = {
@@ -40,6 +41,12 @@ const REASON_VARIANT: Record<QueueReason, 'reasonForgotten' | 'reasonDue' | 'rea
   hard: 'reasonHard',
   new: 'reasonNew',
 };
+
+const GREETING_KEYS = {
+  morning: { key: 'overview.greetingMorning', fallback: 'Good morning' },
+  afternoon: { key: 'overview.greetingAfternoon', fallback: 'Good afternoon' },
+  evening: { key: 'overview.greetingEvening', fallback: 'Good evening' },
+} as const;
 
 export default function Overview() {
   const profile = useAppStore((s) => s.profile);
@@ -51,6 +58,13 @@ export default function Overview() {
   const openWordForm = useAppStore((s) => s.openWordForm);
   const openReviewSession = useUiStore((s) => s.openReviewSession);
   const navigate = useNavigate();
+  const { t } = useLocalization();
+  const timeLabels = {
+    justNow: t('time.justNow', 'just now'),
+    minAgo: t('time.minAgo', '{n}m ago'),
+    hourAgo: t('time.hourAgo', '{n}h ago'),
+    yesterday: t('time.yesterday', 'yesterday'),
+  };
 
   const lang = getLanguage(activeLanguageCode);
   const today = profile ? todayInTZ(profile.timeZone) : '';
@@ -95,7 +109,8 @@ export default function Overview() {
 
   if (!profile || !lang || !stats) return null;
 
-  const greetingText = greetingKey(hourInTZ(profile.timeZone));
+  const greetingSlot = greetingKey(hourInTZ(profile.timeZone));
+  const greeting = t(GREETING_KEYS[greetingSlot].key, GREETING_KEYS[greetingSlot].fallback);
 
   const continueToday = () => {
     const todays = stats.mine.filter((w) => w.learningDate === today);
@@ -120,17 +135,17 @@ export default function Overview() {
             {formatDateLong(today, profile.preferredSupportLanguage)}
           </p>
           <h1 className="mt-0.5 text-[28px] font-bold tracking-tight max-md:text-2xl">
-            {greetingText[0].toUpperCase() + greetingText.slice(1)}, {profile.displayName.split(' ')[0]}
+            {greeting}, {profile.displayName.split(' ')[0]}
           </h1>
           <p className="mt-1.5 flex items-center gap-2 text-[14px] text-fg2">
             <LangMark mark={lang.mark} small />
-            Learning {lang.name} — {ENCOURAGEMENTS[Math.abs(daysSinceEpoch(today)) % ENCOURAGEMENTS.length]}
+            {t('overview.learning', 'Learning {lang}', { lang: lang.name })} — {t(`overview.enc${(Math.abs(daysSinceEpoch(today)) % ENCOURAGEMENTS.length) + 1}`, ENCOURAGEMENTS[Math.abs(daysSinceEpoch(today)) % ENCOURAGEMENTS.length])}
           </p>
         </div>
         <div className="flex items-center gap-1.5">
-          <Link to="/search" aria-label="Search vocabulary" title="Search words" className="inline-flex h-[38px] items-center gap-2 rounded-btn border border-line bg-surface px-3.5 text-[13.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg">
+          <Link to="/search" aria-label={t('overview.searchAria', 'Search vocabulary')} title={t('overview.searchTitle', 'Search words')} className="inline-flex h-[38px] items-center gap-2 rounded-btn border border-line bg-surface px-3.5 text-[13.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg">
             <Search className="h-4 w-4" />
-            Search
+            {t('nav.search', 'Search')}
           </Link>
           <LanguageSwitcher />
         </div>
@@ -140,34 +155,37 @@ export default function Overview() {
         <SummaryCard
           to={`/language/${lang.code}/A1`}
           icon={<BookOpen className="h-[18px] w-[18px]" />}
-          label="Words saved"
+          label={t('overview.wordsSaved', 'Words saved')}
           value={fmt(stats.totalWords)}
-          sub={`${fmt(stats.learnedWords)} marked as learned`}
+          sub={t('overview.markedLearned', '{n} marked as learned', { n: fmt(stats.learnedWords) })}
         />
         <SummaryCard
           to="/review"
           icon={<RotateCcw className="h-[18px] w-[18px]" />}
-          label="To review"
+          label={t('overview.toReview', 'To review')}
           value={fmt(stats.queue.length)}
           sub={stats.queue.length === 0
-            ? 'You’re all caught up'
-            : `${stats.queue.filter((q) => q.reason === 'forgotten').length} forgotten · ${stats.queue.filter((q) => q.reason === 'due').length} due`}
+            ? t('overview.allCaughtUp', 'You’re all caught up')
+            : t('overview.queueBreakdown', '{forgotten} forgotten · {due} due', {
+              forgotten: stats.queue.filter((q) => q.reason === 'forgotten').length,
+              due: stats.queue.filter((q) => q.reason === 'due').length,
+            })}
         />
         <SummaryCard
           icon={<Flame className="h-[18px] w-[18px]" />}
-          label="Learning streak"
+          label={t('overview.streak', 'Learning streak')}
           value={fmt(stats.streak)}
           sub={stats.streak > 0
-            ? `${fmt(stats.streak)} ${stats.streak === 1 ? 'day' : 'days'} in a row`
-            : 'Learn or review today to start one'}
+            ? t(stats.streak === 1 ? 'overview.streakDay' : 'overview.streakDays', '{n} days in a row', { n: fmt(stats.streak) })
+            : t('overview.startStreak', 'Learn or review today to start one')}
         />
         <SummaryCard
           icon={<Clock className="h-[18px] w-[18px]" />}
-          label="Study time"
+          label={t('overview.studyTime', 'Study time')}
           value={fmtDuration(stats.studyTodaySec) ?? '—'}
           sub={stats.studyTotalSec > 0
-            ? `${fmtDuration(stats.studyTotalSec)} in total`
-            : 'Tracked while Lexio is open'}
+            ? t('overview.studyTotal', '{total} in total', { total: fmtDuration(stats.studyTotalSec) ?? '' })
+            : t('overview.studyHint', 'Tracked while Lexio is open')}
         />
       </div>
 
@@ -175,27 +193,29 @@ export default function Overview() {
       <Card>
           <Card>
             <CardHeader>
-              <CardTitle>Today’s learning</CardTitle>
+              <CardTitle>{t('overview.todayTitle', 'Today’s learning')}</CardTitle>
               <span className="text-[13px] text-fg2">{formatDateLong(today, support.code)}</span>
             </CardHeader>
             {stats.totalWords === 0 ? (
               <EmptyState
                 icon={<BookOpen className="h-[22px] w-[22px]" />}
-                title="No words yet"
-                text="Add your first word — it takes under a minute and starts today’s log."
-                action={<Button onClick={openDefaultWordForm}>Add your first word</Button>}
+                title={t('overview.noWordsTitle', 'No words yet')}
+                text={t('overview.noWordsText', 'Add your first word — it takes under a minute and starts today’s log.')}
+                action={<Button onClick={openDefaultWordForm}>{t('overview.addFirstWord', 'Add your first word')}</Button>}
               />
             ) : (
               <>
                 <div className="flex flex-col gap-2 pb-2.5">
                   <div className="flex items-baseline gap-2.5 text-[14.5px]">
                     <strong>
-                      {fmt(stats.wordsToday)} word{stats.wordsToday === 1 ? '' : 's'} added today
+                      {stats.wordsToday === 1
+                        ? t('overview.wordTodayOne', '{n} word added today', { n: fmt(stats.wordsToday) })
+                        : t('overview.wordTodayMany', '{n} words added today', { n: fmt(stats.wordsToday) })}
                     </strong>
                     <span className="text-fg2">
                       {stats.wordsToday >= settings.dailyGoal
-                        ? `Daily goal of ${settings.dailyGoal} reached`
-                        : `Daily goal: ${settings.dailyGoal}`}
+                        ? t('overview.goalReached', 'Daily goal of {n} reached', { n: settings.dailyGoal })
+                        : t('overview.goal', 'Daily goal: {n}', { n: settings.dailyGoal })}
                     </span>
                   </div>
                   <Progress value={stats.wordsToday} max={settings.dailyGoal} success={stats.wordsToday >= settings.dailyGoal} />
@@ -203,11 +223,11 @@ export default function Overview() {
                 <div className="flex flex-wrap gap-2.5 border-t border-dashed border-line pt-2.5">
                   <Button onClick={continueToday}>
                     <ArrowRight className="h-4 w-4" />
-                    Continue today’s learning
+                    {t('overview.continueToday', 'Continue today’s learning')}
                   </Button>
                   <Button variant="secondary" onClick={openDefaultWordForm}>
                     <Plus className="h-4 w-4" />
-                    Add a word
+                    {t('overview.addWord', 'Add a word')}
                   </Button>
                 </div>
               </>
@@ -219,8 +239,8 @@ export default function Overview() {
         <div className="flex min-w-0 flex-col gap-4">
           <Card>
             <CardHeader>
-              <CardTitle>Vocabulary by level</CardTitle>
-              <Link to="/settings/learning" className="text-[13px] hover:underline">Set targets</Link>
+              <CardTitle>{t('overview.byLevel', 'Vocabulary by level')}</CardTitle>
+              <Link to="/settings/learning" className="text-[13px] hover:underline">{t('overview.setTargets', 'Set targets')}</Link>
             </CardHeader>
             <div className="grid grid-cols-1 gap-0.5">
               {byLevel.map(({ level, count, learned }) => {
@@ -235,25 +255,25 @@ export default function Overview() {
                     <span className="inline-flex h-[22px] min-w-8 items-center justify-center rounded-md bg-surface2 px-1.5 text-[11px] font-bold tracking-wide text-fg2">
                       {level}
                     </span>
-                    <span className="truncate text-[13.5px] text-fg2">{meta?.label}</span>
+                    <span className="truncate text-[13.5px] text-fg2">{t(`level.${level}`, meta?.label ?? level)}</span>
                     <span className="whitespace-nowrap text-[13px] tabular-nums">
                       {count > 0 ? (
-                        <><strong>{fmt(count)}</strong><span className="text-fg2"> / {fmt(learned)} learned</span></>
+                        <><strong>{fmt(count)}</strong><span className="text-fg2"> / {t('overview.learnedCount', '{n} learned', { n: fmt(learned) })}</span></>
                       ) : (
-                        <span className="text-fg2">No words yet</span>
+                        <span className="text-fg2">{t('overview.noWordsTitle', 'No words yet')}</span>
                       )}
                     </span>
                     {target > 0 ? (
                       <Progress value={count} max={target} className="h-1.5" />
                     ) : (
-                      <span className="text-right text-xs text-fg2 max-md:hidden">No target</span>
+                      <span className="text-right text-xs text-fg2 max-md:hidden">{t('overview.noTarget', 'No target')}</span>
                     )}
                   </Link>
                 );
               })}
             </div>
             <p className="mt-3 border-t border-dashed border-line pt-3 text-[12.5px] text-fg2">
-              Personal vocabulary progress — word counts, not an official CEFR assessment.
+              {t('overview.disclaimer', 'Personal vocabulary progress — word counts, not an official CEFR assessment.')}
             </p>
           </Card>
         </div>
@@ -261,16 +281,16 @@ export default function Overview() {
         <div className="flex min-w-0 flex-col gap-4 max-lg:order-first">
           <Card>
             <CardHeader>
-              <CardTitle>Review queue</CardTitle>
-              <Link to="/review" className="text-[13px] hover:underline">View all</Link>
+              <CardTitle>{t('overview.queueTitle', 'Review queue')}</CardTitle>
+              <Link to="/review" className="text-[13px] hover:underline">{t('overview.viewAll', 'View all')}</Link>
             </CardHeader>
             {stats.queue.length === 0 ? (
               <EmptyState
                 small
                 tone="success"
                 icon={<CheckCircle2 className="h-5 w-5" />}
-                title="All caught up"
-                text="No forgotten, hard, or due words right now. Add a word or come back tomorrow."
+                title={t('overview.queueEmptyTitle', 'All caught up')}
+                text={t('overview.queueEmptyText', 'No forgotten, hard, or due words right now. Add a word or come back tomorrow.')}
               />
             ) : (
               <div className="-mx-2.5 -my-1.5">
@@ -278,8 +298,8 @@ export default function Overview() {
                   <button
                     key={word.id}
                     type="button"
-                    title="Review this word now"
-                    onClick={() => openReviewSession([word], 'Quick review')}
+                    title={t('overview.reviewThis', 'Review this word now')}
+                    onClick={() => openReviewSession([word], t('overview.quickReview', 'Quick review'))}
                     className="flex w-full items-center gap-2.5 rounded-btn px-2.5 py-2 text-left transition-colors hover:bg-surface2"
                   >
                     <span className="flex min-w-0 flex-col">
@@ -287,7 +307,7 @@ export default function Overview() {
                       <span className="truncate text-[12.5px] text-fg2">{word.meaning}</span>
                     </span>
                     <Badge variant={REASON_VARIANT[reason]} className="ml-auto shrink-0">
-                      {QUEUE_REASONS[reason]}
+                      {t(`queue.${reason}`, QUEUE_REASONS[reason])}
                     </Badge>
                     <span className="shrink-0 text-fg3"><RotateCcw className="h-[15px] w-[15px]" /></span>
                   </button>
@@ -301,24 +321,27 @@ export default function Overview() {
       <Card>
           <Card>
             <CardHeader>
-              <CardTitle>Recent activity</CardTitle>
+              <CardTitle>{t('overview.activityTitle', 'Recent activity')}</CardTitle>
             </CardHeader>
             {activity.length === 0 ? (
               <EmptyState
                 small
                 icon={<Clock className="h-5 w-5" />}
-                title="No activity yet"
-                text="Added words, edits, and reviews will show up here."
+                title={t('overview.activityEmptyTitle', 'No activity yet')}
+                text={t('overview.activityEmptyText', 'Added words, edits, and reviews will show up here.')}
               />
             ) : (
               <div>
                 {activity.slice(0, 8).map((a) => {
                   const meta = ACTIVITY_META[a.type] ?? ACTIVITY_META.system;
+                  const label = meta.key
+                    ? t(meta.key, meta.text ?? a.detail, { word: a.detail })
+                    : a.detail;
                   return (
                     <div key={a.id} className="flex items-center gap-2.5 border-b border-line px-1 py-1.5 text-[13.5px] last:border-b-0">
                       <span className="flex shrink-0 text-fg3">{meta.icon}</span>
-                      <span className="min-w-0 flex-1">{meta.text(a.detail)}</span>
-                      <span className="shrink-0 text-xs text-fg3">{timeAgo(a.at)}</span>
+                      <span className="min-w-0 flex-1">{label}</span>
+                      <span className="shrink-0 text-xs text-fg3">{timeAgo(a.at, timeLabels)}</span>
                     </div>
                   );
                 })}

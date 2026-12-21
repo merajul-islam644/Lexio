@@ -3,6 +3,7 @@ import { BookOpen, Calendar, Layers, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { LANGUAGE_CATALOG, SUPPORT_LANGUAGES } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
+import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Select } from '@/components/ui/input';
 
@@ -19,6 +20,7 @@ function WelcomeForm() {
   const [demo, setDemo] = useState(false);
   const [busy, setBusy] = useState(false);
   const createAccount = useAppStore((s) => s.createAccount);
+  const { t } = useLocalization();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,7 +29,7 @@ function WelcomeForm() {
       await createAccount({ displayName: name, email, supportLanguage: support, firstLanguageCode: langCode, withDemo: demo });
     } catch (err) {
       setBusy(false);
-      toast.error(err instanceof Error ? err.message : 'Setup failed — please try again');
+      toast.error(err instanceof Error ? err.message : t('welcome.setupFailedToast', 'Setup failed — please try again'));
     }
   };
 
@@ -42,43 +44,43 @@ function WelcomeForm() {
             <span className="text-[20px] font-bold tracking-tight">Lexio</span>
           </div>
           <h1 className="text-[34px] font-bold leading-[1.15] tracking-tight max-[860px]:text-[27px]">
-            Your personal vocabulary workspace
+            {t('welcome.heroTitle', 'Your personal vocabulary workspace')}
           </h1>
           <p className="mt-3 max-w-[400px] text-[15.5px] text-fg2">
-            Organize words by CEFR level and letter, log today’s learning, and revisit what slips away.
+            {t('welcome.heroSub', 'Organize words by CEFR level and letter, log today’s learning, and revisit what slips away.')}
           </p>
           <ul className="mt-6 flex max-w-[420px] flex-col gap-3 p-0">
-            <Point icon={<Calendar className="h-4 w-4" />} text="A daily log per letter — today’s words file themselves under today’s date" />
-            <Point icon={<Layers className="h-4 w-4" />} text="CEFR A1–C2, with each language’s real alphabet, not just A–Z" />
-            <Point icon={<RotateCcw className="h-4 w-4" />} text="Spaced review for hard and often-forgotten words" />
+            <Point icon={<Calendar className="h-4 w-4" />} text={t('welcome.point1', 'A daily log per letter — today’s words file themselves under today’s date')} />
+            <Point icon={<Layers className="h-4 w-4" />} text={t('welcome.point2', 'CEFR A1–C2, with each language’s real alphabet, not just A–Z')} />
+            <Point icon={<RotateCcw className="h-4 w-4" />} text={t('welcome.point3', 'Spaced review for hard and often-forgotten words')} />
           </ul>
-          <p className="mt-6 text-[12.5px] text-fg2">Private by default — your workspace is tied to your Lexio account.</p>
+          <p className="mt-6 text-[12.5px] text-fg2">{t('welcome.privacy', 'Private by default — your workspace is tied to your Lexio account.')}</p>
         </div>
 
         <form onSubmit={submit} noValidate className="flex flex-col gap-3.5 rounded-card border border-line bg-surface p-6 shadow-pop">
-          <h2 className="text-[18px] font-semibold">Set up your workspace</h2>
+          <h2 className="text-[18px] font-semibold">{t('welcome.formTitle', 'Set up your workspace')}</h2>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="wl-name">
-              <span>Your name</span>
-              <span className="ml-auto text-xs font-normal text-fg3">optional</span>
+              <span>{t('welcome.name', 'Your name')}</span>
+              <span className="ml-auto text-xs font-normal text-fg3">{t('welcome.optional', 'optional')}</span>
             </Label>
             <Input id="wl-name" placeholder="e.g. Nadia" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="wl-email">
-              <span>Email</span>
-              <span className="ml-auto text-xs font-normal text-fg3">optional</span>
+              <span>{t('welcome.email', 'Email')}</span>
+              <span className="ml-auto text-xs font-normal text-fg3">{t('welcome.optional', 'optional')}</span>
             </Label>
             <Input id="wl-email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="wl-support">I write meanings in</Label>
+            <Label htmlFor="wl-support">{t('welcome.writeMeanings', 'I write meanings in')}</Label>
             <Select id="wl-support" value={support} onChange={(e) => setSupport(e.target.value)}>
               {SUPPORT_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name} · {l.nativeName}</option>)}
             </Select>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="wl-lang">I’m learning</Label>
+            <Label htmlFor="wl-lang">{t('welcome.learning', 'I’m learning')}</Label>
             <Select id="wl-lang" value={langCode} onChange={(e) => setLangCode(e.target.value)}>
               {LANGUAGE_CATALOG.map((l) => <option key={l.code} value={l.code}>{l.name} · {l.nativeName}</option>)}
             </Select>
@@ -91,10 +93,10 @@ function WelcomeForm() {
               checked={demo}
               onChange={(e) => setDemo(e.target.checked)}
             />
-            <span className="text-[14px]">Explore first with sample German words</span>
+            <span className="text-[14px]">{t('welcome.demo', 'Explore first with sample German words')}</span>
           </label>
           <Button type="submit" size="lg" disabled={busy} className="mt-1.5">
-            {busy ? 'Setting up…' : 'Start learning'}
+            {busy ? t('welcome.settingUp', 'Setting up…') : t('welcome.start', 'Start learning')}
           </Button>
         </form>
       </div>
@@ -105,6 +107,7 @@ function WelcomeForm() {
 function WelcomeBack() {
   const profile = useAppStore((s) => s.profile);
   const signInExisting = useAppStore((s) => s.signInExisting);
+  const { t } = useLocalization();
   const [busy, setBusy] = useState(false);
 
   return (
@@ -113,8 +116,8 @@ function WelcomeBack() {
         <span className="mb-1 flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-on-accent">
           <BookOpen className="h-[22px] w-[22px]" />
         </span>
-        <h1 className="text-2xl font-bold">Welcome back, {profile?.displayName.split(' ')[0] ?? 'Learner'}</h1>
-        <p className="text-[14px] text-fg2">Your words and progress are right where you left them.</p>
+        <h1 className="text-2xl font-bold">{t('welcome.backTitle', 'Welcome back, {name}', { name: profile?.displayName.split(' ')[0] ?? t('profile.defaultName', 'Learner') })}</h1>
+        <p className="text-[14px] text-fg2">{t('welcome.backSub', 'Your words and progress are right where you left them.')}</p>
         <Button
           size="lg"
           className="mt-2.5"
@@ -125,11 +128,11 @@ function WelcomeBack() {
               await signInExisting();
             } catch {
               setBusy(false);
-              toast.error('Could not sign in — please try again');
+              toast.error(t('welcome.signInFailedToast', 'Could not sign in — please try again'));
             }
           }}
         >
-          {busy ? 'Opening…' : 'Continue learning'}
+          {busy ? t('welcome.opening', 'Opening…') : t('welcome.continue', 'Continue learning')}
         </Button>
       </div>
     </div>

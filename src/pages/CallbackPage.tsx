@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { completeLogin } from '@/lib/blocks/auth';
+import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 
 /**
  * Handles the IAM redirect back to `<origin>/login/callback`. Lives outside
@@ -9,6 +10,7 @@ import { completeLogin } from '@/lib/blocks/auth';
  */
 export default function CallbackPage() {
   const [result, setResult] = useState<{ ok: boolean; message?: string } | null>(null);
+  const { t } = useLocalization();
   const ran = useRef(false);
 
   useEffect(() => {
@@ -35,20 +37,20 @@ export default function CallbackPage() {
               className="mx-auto block h-8 w-8 animate-spin rounded-full border-2 border-line border-t-accent"
               aria-hidden="true"
             />
-            <h1 className="mt-4 text-lg font-semibold text-fg">Completing sign-in…</h1>
+            <h1 className="mt-4 text-lg font-semibold text-fg">{t('login.completing', 'Completing sign-in…')}</h1>
           </>
         ) : (
           <>
-            <h1 className="text-lg font-semibold text-fg">Sign-in failed</h1>
+            <h1 className="text-lg font-semibold text-fg">{t('login.failedTitle', 'Sign-in failed')}</h1>
             <p className="mt-2 text-sm text-fg2" role="alert">
-              {result.message || 'The sign-in could not be completed.'}
+              {result.message || t('login.failedText', 'The sign-in could not be completed.')}
             </p>
             <button
               type="button"
               onClick={() => window.location.assign('/')}
               className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-app px-4 py-2.5 font-medium text-fg hover:bg-surface"
             >
-              Back to sign-in
+              {t('login.backToSignIn', 'Back to sign-in')}
             </button>
           </>
         )}

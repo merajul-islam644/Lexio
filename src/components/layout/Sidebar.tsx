@@ -5,6 +5,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { useLevelSummaries } from '@/hooks/useLetterCounts';
 import { formatDateLong, todayInTZ } from '@/utils/dates';
+import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { cn } from '@/utils/cn';
 
 const rowClasses =
@@ -25,11 +26,12 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
   const active = getLanguage(activeLanguageCode);
   const summaries = useLevelSummaries(words, activeLanguageCode ?? '');
   const today = profile ? formatDateLong(todayInTZ(profile.timeZone), profile.preferredSupportLanguage) : '';
+  const { t } = useLocalization();
 
   if (minimized) {
     return (
       <aside
-        aria-label="Primary navigation (minimized)"
+        aria-label={t('nav.primaryNavMinimized', 'Primary navigation (minimized)')}
         className={cn(
           'fixed inset-y-0 left-0 z-[60] flex w-[64px] flex-col items-center border-r border-line bg-surface transition-[width,transform] duration-200 ease-out',
           'max-lg:-translate-x-[104%] max-lg:shadow-float',
@@ -42,14 +44,14 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
           </span>
         </div>
         <nav aria-label="CEFR levels" className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-3">
-          <NavLink to="/overview" title="Overview" className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
+          <NavLink to="/overview" title={t('nav.overview', 'Overview')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
             <HomeIcon />
           </NavLink>
           {CEFR_LEVELS.map((level) => (
             <NavLink
               key={level.id}
               to={`/language/${active?.code ?? 'en'}/${level.id}`}
-              title={`${level.id} ${level.label}`}
+              title={`${level.id} ${t(`level.${level.id}`, level.label)}`}
               className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-[10px] font-bold text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}
             >
               {level.id}
@@ -57,7 +59,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
           ))}
         </nav>
         <div className="flex flex-col items-center border-t border-line py-2.5">
-          <NavLink to="/review" title="Review queue" className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
+          <NavLink to="/review" title={t('nav.reviewQueue', 'Review queue')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
             <RotateCcw className="h-[17px] w-[17px]" />
           </NavLink>
         </div>
@@ -67,7 +69,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
 
   return (
     <aside
-      aria-label="Primary navigation"
+      aria-label={t('nav.primaryNav', 'Primary navigation')}
       className={cn(
         'fixed inset-y-0 left-0 z-[60] flex w-[264px] flex-col border-r border-line bg-surface transition-transform duration-200 ease-out',
         'max-lg:-translate-x-[104%] max-lg:shadow-float',
@@ -75,7 +77,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
       )}
     >
       <div className="flex min-h-16 items-center justify-between border-b border-line py-2.5 pl-[18px] pr-3.5">
-        <NavLink to="/overview" aria-label="Lexio — Overview" className="flex items-center gap-2.5 font-bold no-underline">
+        <NavLink to="/overview" aria-label={`Lexio — ${t('nav.overview', 'Overview')}`} className="flex items-center gap-2.5 font-bold no-underline">
           <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-accent text-on-accent">
             <BookOpen className="h-[18px] w-[18px]" />
           </span>
@@ -84,7 +86,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
         <div className="flex items-center gap-1">
           <button
             type="button"
-            aria-label="Close navigation"
+            aria-label={t('nav.closeNavigation', 'Close navigation')}
             onClick={onClose}
             className="flex h-[38px] w-[38px] items-center justify-center rounded-btn text-fg2 hover:bg-surface2 hover:text-fg lg:hidden"
           >
@@ -92,8 +94,8 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
           </button>
           <button
             type="button"
-            aria-label="Minimize sidebar"
-            title="Minimize sidebar"
+            aria-label={t('nav.minimizeSidebar', 'Minimize sidebar')}
+            title={t('nav.minimizeSidebar', 'Minimize sidebar')}
             onClick={onToggleMinimize}
             className="hidden h-[30px] w-[30px] items-center justify-center rounded-btn text-fg3 hover:bg-surface2 hover:text-fg lg:flex"
           >
@@ -102,14 +104,14 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
         </div>
       </div>
 
-      <nav aria-label="CEFR levels" className="flex-1 overflow-y-auto px-2.5 pb-4 pt-3">
+      <nav aria-label={t('nav.cefrLevels', 'CEFR levels')} className="flex-1 overflow-y-auto px-2.5 pb-4 pt-3">
         <NavLink to="/overview" className={({ isActive }) => cn(rowClasses, isActive && activeRowClasses)}>
           <span className="flex text-fg3 [&_svg]:h-[17px] [&_svg]:w-[17px]"><HomeIcon /></span>
-          <span className="min-w-0 flex-1 truncate">Overview</span>
+          <span className="min-w-0 flex-1 truncate">{t('nav.overview', 'Overview')}</span>
         </NavLink>
 
         <p className="pb-1.5 pl-2.5 pt-3.5 text-[11px] font-bold uppercase tracking-[0.06em] text-fg3">
-          CEFR levels
+          {t('nav.cefrLevels', 'CEFR levels')}
         </p>
 
         <div className="flex flex-col gap-0.5">
@@ -122,7 +124,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
               {({ isActive }) => (
                 <>
                   <span className={cn(levelTagClasses, isActive && 'bg-surface text-accent-strong')}>{level.id}</span>
-                  <span className="min-w-0 flex-1 truncate">{level.label}</span>
+                  <span className="min-w-0 flex-1 truncate">{t(`level.${level.id}`, level.label)}</span>
                   <span className={cn('rounded-full bg-surface2 px-2 py-px text-[11.5px] font-semibold tabular-nums', isActive && 'bg-surface text-accent-strong')}>
                     {summaries[level.id]?.total ?? 0}
                   </span>
@@ -137,11 +139,11 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
         {today ? <p className="px-2.5 py-1 text-xs text-fg2">{today}</p> : null}
         <NavLink to="/review" className={({ isActive }) => cn(rowClasses, 'text-fg2', isActive && activeRowClasses)}>
           <span className="flex text-fg3 [&_svg]:h-[17px] [&_svg]:w-[17px]"><RotateCcw /></span>
-          <span className="flex-1">Review queue</span>
+          <span className="flex-1">{t('nav.reviewQueue', 'Review queue')}</span>
         </NavLink>
         {!storagePersistent ? (
           <p role="note" className="rounded-btn bg-warning-soft px-2.5 py-2 text-[11.5px] text-warning-strong">
-            Private browsing blocks saving — data will not persist.
+            {t('nav.privacyNote', 'Private browsing blocks saving — data will not persist.')}
           </p>
         ) : null}
       </div>

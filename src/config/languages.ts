@@ -11,79 +11,179 @@ export const CEFR_LEVELS: { id: CefrLevel; label: string; description: string }[
 
 export const CEFR_IDS = CEFR_LEVELS.map((l) => l.id);
 
-/** Languages a learner can write meanings / translations in. */
-export const SUPPORT_LANGUAGES = [
-  { code: 'en', name: 'English', nativeName: 'English', locale: 'en' },
-  { code: 'bn', name: 'Bengali', nativeName: 'বাংলা', locale: 'bn' },
-  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', locale: 'hi' },
-  { code: 'es', name: 'Spanish', nativeName: 'Español', locale: 'es' },
-  { code: 'ar', name: 'Arabic', nativeName: 'العربية', locale: 'ar' },
-] as const;
-
-export function getSupportLanguage(code: string) {
-  return SUPPORT_LANGUAGES.find((l) => l.code === code) ?? SUPPORT_LANGUAGES[0];
-}
+// ---------------------------------------------------------------- catalog
+/**
+ * The learning-language catalog is DERIVED, not hand-written: every entry
+ * below is a plain ISO 639-1 code. Names and native names come from the
+ * browser's CLDR data (`Intl.DisplayNames`), the writing script from
+ * `Intl.Locale().maximize()`, and the alphabet is generated from Unicode
+ * ranges for that script. Adding a language = appending one code here.
+ */
+const LANGUAGE_CODES = [
+  'de', 'en', 'fr', 'es', 'bn', 'hi', 'ur', 'ar', 'fa', 'he', 'ru', 'uk',
+  'sr', 'el', 'ja', 'ko', 'zh', 'it', 'pt', 'nl', 'sv', 'no', 'da', 'fi',
+  'pl', 'cs', 'hu', 'ro', 'tr', 'vi', 'id', 'tl', 'sw',
+];
 
 function letters(list: string[]): LetterConfig[] {
   return list.map((ch) => ({ key: ch, display: ch }));
 }
 
+function codePoints(from: number, to: number, skip: number[] = []): string[] {
+  const out: string[] = [];
+  for (let cp = from; cp <= to; cp++) {
+    if (!skip.includes(cp)) out.push(String.fromCodePoint(cp));
+  }
+  return out;
+}
+
 const LATIN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
-/** German learner alphabet: A–Z followed by Ä Ö Ü ß (teaching-material order). */
-const GERMAN_ALPHABET: LetterConfig[] = [
-  ...letters(LATIN),
-  { key: 'Ä', display: 'Ä' },
-  { key: 'Ö', display: 'Ö' },
-  { key: 'Ü', display: 'Ü' },
-  { key: 'ß', display: 'ß' },
-];
+/** Alphabet letter lists per CLDR script (from Unicode ranges). */
+const SCRIPT_ALPHABETS: Record<string, string[]> = {
+  Latn: LATIN,
+  // Russian order — Ё sits between Е and Ж. (Uppercase block only.)
+  Cyrl: ['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Ё', ...codePoints(0x0416, 0x042F)],
+  Grek: codePoints(0x0391, 0x03A9, [0x03A2]),
+  // Standard Arabic — skips madda/hamza carriers, teh marbuta, small letters, alef maksura.
+  Arab: codePoints(0x0621, 0x064A, [0x0621, 0x0622, 0x0623, 0x0624, 0x0625, 0x0626, 0x0629, 0x063B, 0x063C, 0x063D, 0x063E, 0x063F, 0x0640, 0x0649]),
+  Deva: [
+    ...codePoints(0x0905, 0x0914, [0x090C, 0x090D, 0x090E, 0x0911, 0x0912]),
+    ...codePoints(0x0915, 0x0928),
+    ...codePoints(0x092A, 0x0930),
+    ...codePoints(0x0932, 0x0939, [0x0931, 0x0932, 0x0933]),
+  ],
+  Kore: [...codePoints(0x3131, 0x314E), ...codePoints(0x3161, 0x3163)], // jamo
+};
 
-const SPANISH_ALPHABET: LetterConfig[] = [
-  ...letters(LATIN.slice(0, 14)),
-  { key: 'Ñ', display: 'Ñ' },
-  ...letters(LATIN.slice(14)),
-];
+/** Latin-script languages keep their extra letters in teaching order. */
+const LATIN_TAILS: Record<string, string[]> = {
+  de: ['Ä', 'Ö', 'Ü', 'ß'],
+  sv: ['Å', 'Ä', 'Ö'],
+  no: ['Æ', 'Ø', 'Å'],
+  da: ['Æ', 'Ø', 'Å'],
+  fi: ['Å', 'Ä', 'Ö'],
+  pl: ['Ą', 'Ć', 'Ę', 'Ł', 'Ń', 'Ó', 'Ś', 'Ź', 'Ż'],
+  cs: ['Á', 'Č', 'Ď', 'É', 'Ě', 'Í', 'Ň', 'Ó', 'Ř', 'Š', 'Ť', 'Ú', 'Ů', 'Ý', 'Ž'],
+  hu: ['Á', 'É', 'Í', 'Ó', 'Ö', 'Ő', 'Ú', 'Ü', 'Ű'],
+  ro: ['Ă', 'Â', 'Î', 'Ș', 'Ț'],
+  tr: ['Ç', 'Ğ', 'I', 'İ', 'Ö', 'Ş', 'Ü'],
+};
 
-/** Bengali script alphabet — deliberately not A–Z. */
-const BENGALI_ALPHABET: LetterConfig[] = [
-  'অ', 'আ', 'ই', 'ঈ', 'উ', 'ঊ', 'ঋ', 'এ', 'ঐ', 'ও', 'ঔ',
-  'ক', 'খ', 'গ', 'ঘ', 'ঙ', 'চ', 'ছ', 'জ', 'ঝ', 'ঞ',
-  'ট', 'ঠ', 'ড', 'ঢ', 'ণ', 'ত', 'থ', 'দ', 'ধ', 'ন',
-  'প', 'ফ', 'ব', 'ভ', 'ম', 'য', 'র', 'ল', 'শ', 'ষ', 'স', 'হ',
-  'য়', 'ড়', 'ঢ়', 'ৎ',
-].map((ch) => ({ key: ch, display: ch }));
+/** Script-specific alphabet orders that ranges cannot express. */
+const ALPHABET_OVERRIDES: Record<string, string[]> = {
+  // Hiragana gojūon — the block also holds dakuten/small variants ranges would sweep in.
+  ja: [
+    'あ', 'い', 'う', 'え', 'お',
+    'か', 'き', 'く', 'け', 'こ',
+    'さ', 'し', 'す', 'せ', 'そ',
+    'た', 'ち', 'つ', 'て', 'と',
+    'な', 'に', 'ぬ', 'ね', 'の',
+    'は', 'ひ', 'ふ', 'へ', 'ほ',
+    'ま', 'み', 'む', 'め', 'も',
+    'や', 'ゆ', 'よ',
+    'ら', 'り', 'る', 'れ', 'ろ',
+    'わ', 'を', 'ん',
+  ],
+  // Hebrew — the range would include the five final forms.
+  he: ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 'י', 'כ', 'ל', 'מ',
+    'נ', 'ס', 'ע', 'פ', 'צ', 'ק', 'ר', 'ש', 'ת'],
+  bn: [
+    'অ', 'আ', 'ই', 'ঈ', 'উ', 'ঊ', 'ঋ', 'এ', 'ঐ', 'ও', 'ঔ',
+    'ক', 'খ', 'গ', 'ঘ', 'ঙ', 'চ', 'ছ', 'জ', 'ঝ', 'ঞ',
+    'ট', 'ঠ', 'ড', 'ঢ', 'ণ', 'ত', 'থ', 'দ', 'ধ', 'ন',
+    'প', 'ফ', 'ব', 'ভ', 'ম', 'য', 'র', 'ল', 'শ', 'ষ', 'স', 'হ',
+    'য়', 'ড়', 'ঢ়', 'ৎ',
+  ],
+  uk: ['А', 'Б', 'В', 'Г', 'Ґ', 'Д', 'Е', 'Є', 'Ж', 'З', 'И', 'І', 'Ї', 'Й',
+    'К', 'Л', 'М', 'Н', 'О', 'П', 'Р', 'С', 'Т', 'У', 'Ф', 'Х', 'Ц',
+    'Ч', 'Ш', 'Щ', 'Ь', 'Ю', 'Я'],
+  sr: ['А', 'Б', 'В', 'Г', 'Д', 'Ђ', 'Е', 'Ж', 'З', 'И', 'Ј', 'К', 'Л', 'Љ',
+    'М', 'Н', 'Њ', 'О', 'П', 'Р', 'С', 'Т', 'Ћ', 'У', 'Ф', 'Х', 'Ц', 'Ч', 'Џ', 'Ш'],
+};
 
-export const LANGUAGE_CATALOG: LanguageCatalogEntry[] = [
-  {
-    code: 'de', name: 'German', nativeName: 'Deutsch', mark: 'DE', locale: 'de-DE', dateLocale: 'de-DE',
-    description: 'Including Ä, Ö, Ü and ß',
-    alphabet: GERMAN_ALPHABET,
-  },
-  {
-    code: 'en', name: 'English', nativeName: 'English', mark: 'EN', locale: 'en', dateLocale: 'en-GB',
-    description: 'Standard A–Z alphabet',
-    alphabet: letters(LATIN),
-  },
-  {
-    code: 'fr', name: 'French', nativeName: 'Français', mark: 'FR', locale: 'fr-FR', dateLocale: 'fr-FR',
-    description: 'A–Z; accented letters sort under their base letter',
-    alphabet: letters(LATIN),
-  },
-  {
-    code: 'es', name: 'Spanish', nativeName: 'Español', mark: 'ES', locale: 'es-ES', dateLocale: 'es-ES',
-    description: 'Including Ñ after N',
-    alphabet: SPANISH_ALPHABET,
-  },
-  {
-    code: 'bn', name: 'Bengali', nativeName: 'বাংলা', mark: 'BN', locale: 'bn-BD', dateLocale: 'bn-BD',
-    description: 'Bengali script alphabet (বাংলা বর্ণমালা)',
-    alphabet: BENGALI_ALPHABET,
-  },
-];
+/** Letters a language adds to a borrowed script alphabet. */
+const SCRIPT_TAILS: Record<string, string[]> = {
+  fa: ['پ', 'چ', 'ژ', 'گ'],
+  ur: ['پ', 'ٹ', 'ڈ', 'ڑ', 'ژ', 'ک', 'گ', 'ں', 'ہ', 'ھ', 'ے'],
+};
+
+const SCRIPT_LABELS: Record<string, string> = {
+  Cyrl: 'Cyrillic', Grek: 'Greek', Hebr: 'Hebrew', Arab: 'Arabic',
+  Deva: 'Devanagari', Beng: 'Bengali', Jpan: 'Hiragana', Kore: 'Hangul jamo',
+};
+
+function alphabetFor(code: string, script: string): string[] {
+  if (code === 'zh') return LATIN; // words file by pinyin romanization
+  if (ALPHABET_OVERRIDES[code]) return ALPHABET_OVERRIDES[code];
+  const base = SCRIPT_ALPHABETS[script] ?? LATIN;
+  if (code === 'es') return [...base.slice(0, 14), 'Ñ', ...base.slice(14)];
+  const tail = SCRIPT_TAILS[code] ?? (script === 'Latn' ? LATIN_TAILS[code] : undefined);
+  return tail ? [...base, ...tail] : base;
+}
+
+function describe(code: string, script: string, alphabet: string[]): string {
+  if (code === 'zh') return 'Filed by pinyin romanization (A–Z)';
+  if (code === 'es') return 'Including Ñ after N';
+  if (script !== 'Latn') return `${SCRIPT_LABELS[script] ?? script} script alphabet`;
+  if (alphabet.length > 26) return `A–Z plus ${alphabet.length - 26} additional letters`;
+  return 'Standard A–Z alphabet';
+}
+
+function buildCatalog(): LanguageCatalogEntry[] {
+  const englishNames = new Intl.DisplayNames(['en'], { type: 'language' });
+  return LANGUAGE_CODES.map((code) => {
+    let script = 'Latn';
+    let region = '';
+    let ownLocale = code;
+    try {
+      const max = new Intl.Locale(code).maximize();
+      script = max.script ?? script;
+      region = max.region ?? '';
+      ownLocale = max.toString();
+    } catch { /* older engines: fall back to the bare code */ }
+    let nativeName = code;
+    let name = code;
+    try {
+      nativeName = new Intl.DisplayNames([ownLocale], { type: 'language' }).of(code) ?? code;
+      name = englishNames.of(code) ?? code;
+    } catch { /* keep the code as the name */ }
+    const alphabet = alphabetFor(code, script);
+    return {
+      code,
+      name,
+      nativeName,
+      mark: code.toUpperCase(),
+      locale: ownLocale,
+      dateLocale: region ? `${code}-${region}` : code,
+      description: describe(code, script, alphabet),
+      alphabet: letters(alphabet),
+    };
+  });
+}
+
+export const LANGUAGE_CATALOG: LanguageCatalogEntry[] = buildCatalog();
+
+// ------------------------------------------------------------ support langs
+/** Languages a learner can write meanings / translations in (same derivation). */
+const SUPPORT_CODES = ['en', 'bn', 'hi', 'es', 'ar'];
+
+export const SUPPORT_LANGUAGES = SUPPORT_CODES.map((code) => {
+  const entry = getLanguageEntry(code)!;
+  return { code, name: entry.name, nativeName: entry.nativeName, locale: code };
+});
+
+export function getSupportLanguage(code: string) {
+  return SUPPORT_LANGUAGES.find((l) => l.code === code) ?? SUPPORT_LANGUAGES[0];
+}
+
+// ----------------------------------------------------------------- lookups
+function getLanguageEntry(code: string): LanguageCatalogEntry | null {
+  return LANGUAGE_CATALOG.find((l) => l.code === code) ?? null;
+}
 
 export function getLanguage(code: string | null | undefined): LanguageCatalogEntry | null {
-  return LANGUAGE_CATALOG.find((l) => l.code === code) ?? null;
+  return getLanguageEntry(code ?? '');
 }
 
 export function isCefrLevel(id: string): id is CefrLevel {

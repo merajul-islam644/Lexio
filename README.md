@@ -36,6 +36,8 @@ src/
 ├── index.css               Tailwind v4 + design tokens (light/dark from spec)
 ├── config/languages.ts     language catalog: alphabets + collation per language
 ├── types/                  domain entities (spec §12)
+├── lib/i18n/               LocalizationProvider: Blocks Localization via the SDK
+│                           (t() = cloud dict → build-time English defaults → fallback → key)
 ├── utils/                  cn, date-fns timezone-safe dates, srs schedule, format
 ├── services/
 │   ├── storage.ts          StorageAdapter seam (localStorage now, backend later)
@@ -73,6 +75,13 @@ src/
   learner's IANA timezone; formatted with date-fns locales (bn, hi, es, ar, de…).
   The daily accordion derives from grouping words by `learningDate` — duplicate
   day rows are impossible by construction.
+- **i18n via Blocks Localization.** The interface language (Topbar globe switcher)
+  comes from the tenant's configured cultures; dictionaries live in the
+  `common` module (`blocks/localization/common.<culture>.json`, authored with
+  `blocks localization *` and pushed/verified with `localization pull`). A
+  missing key or a failed load degrades to the build-time English defaults in
+  `src/lib/i18n/dictionary.ts` (regenerate: `node scripts/gen-i18n-dictionary.mjs`) —
+  the UI never shows raw keys.
 - **Language-aware alphabets.** German ships A–Z plus Ä Ö Ü ß (learner order),
   Spanish inserts Ñ, Bengali ships its full script alphabet. Letter keys are the
   native characters, percent-encoded in routes, validated against config — bad

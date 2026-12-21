@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { LogIn } from 'lucide-react';
 import { startLogin } from '@/lib/blocks/auth';
 import { isLoginConfigured, loginCallbackUrl } from '@/lib/blocks/config';
+import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 
 /**
  * Pre-authentication gate: one hosted sign-in button. When configuration is
@@ -10,6 +11,7 @@ import { isLoginConfigured, loginCallbackUrl } from '@/lib/blocks/config';
 export default function LoginPage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useLocalization();
   const configured = isLoginConfigured();
 
   async function onSignIn() {
@@ -30,17 +32,17 @@ export default function LoginPage() {
         aria-labelledby="login-title"
       >
         <h1 id="login-title" className="text-xl font-semibold text-fg">
-          Sign in to Lexio
+          {t('login.title', 'Sign in to Lexio')}
         </h1>
         <p className="mt-2 text-sm text-fg2">
-          Your vocabulary, review schedule and progress are tied to your Lexio account.
+          {t('login.subtitle', 'Your vocabulary, review schedule and progress are tied to your Lexio account.')}
         </p>
 
         {!configured ? (
           <div className="mt-4" role="alert">
             <p className="text-sm text-fg2">
-              Login is not configured in this build. Register this exact callback URL on the OIDC
-              client, then set <code>VITE_BLOCKS_OIDC_CLIENT_ID</code> in <code>.env</code>:
+              {t('login.setupPrefix', 'Login is not configured in this build. Register this exact callback URL on the OIDC client, then set')}{' '}
+              <code>VITE_BLOCKS_OIDC_CLIENT_ID</code> {t('login.setupSuffix', 'in .env:')}
             </p>
             <p className="mt-2 break-all rounded-lg border border-line bg-app px-3 py-2 font-mono text-xs text-fg">
               {loginCallbackUrl()}
@@ -58,7 +60,7 @@ export default function LoginPage() {
             ) : (
               <LogIn size={18} aria-hidden="true" />
             )}
-            {pending ? 'Redirecting…' : 'Sign in'}
+            {pending ? t('login.redirecting', 'Redirecting…') : t('login.signIn', 'Sign in')}
           </button>
         )}
 

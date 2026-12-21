@@ -5,6 +5,7 @@ import { getLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { useBlocksAuth } from '@/hooks/useBlocksAuth';
+import { LocalizationProvider } from '@/lib/i18n/LocalizationProvider';
 import { isLoginConfigured, loginCallbackUrl } from '@/lib/blocks/config';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ReviewSession } from '@/components/learning/ReviewSession';
@@ -26,10 +27,11 @@ import NotFoundPage from '@/pages/NotFoundPage';
  * hooks, keeping the conditional return rule-safe.
  */
 export default function App() {
-  if (window.location.pathname === '/login/callback') {
-    return <CallbackPage />;
-  }
-  return <MainApp />;
+  return (
+    <LocalizationProvider>
+      {window.location.pathname === '/login/callback' ? <CallbackPage /> : <MainApp />}
+    </LocalizationProvider>
+  );
 }
 
 function LoadingScreen({ label }: { label: string }) {

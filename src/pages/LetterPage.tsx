@@ -6,6 +6,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { formatDateLong, todayInTZ } from '@/utils/dates';
 import { fmt } from '@/utils/format';
+import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import type { CefrLevel, LearningWord } from '@/types';
 import { StatChip } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,7 @@ export default function LetterPage() {
   const words = useAppStore((s) => s.words);
   const activeLanguageCode = useAppStore((s) => s.activeLanguageCode);
   const openReviewSession = useUiStore((s) => s.openReviewSession);
+  const { t } = useLocalization();
 
   const [visibleCount, setVisibleCount] = useState(INITIAL_DATES);
   const [flashId, setFlashId] = useState<string | null>(null);
@@ -112,24 +114,24 @@ export default function LetterPage() {
           <div className="min-w-0">
             <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">{letterKey} — {levelParam}</h1>
             <p className="mt-0.5 text-[14px] text-fg2">
-              Words beginning with {letterDisplay} · {lang.name}
+              {t('letter.subtitle', 'Words beginning with {letter} · {lang}', { letter: letterDisplay, lang: lang.name })}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2.5">
-              <StatChip><strong>{fmt(letterWords.length)}</strong>&nbsp;{letterWords.length === 1 ? 'word' : 'words'} saved</StatChip>
+              <StatChip><strong>{fmt(letterWords.length)}</strong>&nbsp;{letterWords.length === 1 ? t('letter.savedCountOne', 'word saved') : t('letter.savedCountMany', 'words saved')}</StatChip>
               {letterWords.length > 0 ? (
-                <StatChip><strong>{fmt(learnedCount)}</strong>&nbsp;learned</StatChip>
+                <StatChip><strong>{fmt(learnedCount)}</strong>&nbsp;{t('letter.learnedTail', 'learned')}</StatChip>
               ) : null}
             </div>
           </div>
         </div>
         <Button onClick={openAdd} className="self-end max-md:self-stretch">
           <Plus className="h-4 w-4" />
-          Add word
+          {t('letter.addWord', 'Add word')}
         </Button>
       </div>
 
       {!booted ? (
-        <div className="flex flex-col gap-3" role="status" aria-label="Loading">
+        <div className="flex flex-col gap-3" role="status" aria-label={t('letter.loading', 'Loading')}>
           <Skeleton className="h-16" />
           <Skeleton className="h-16" />
           <Skeleton className="h-16" />
@@ -137,9 +139,9 @@ export default function LetterPage() {
       ) : letterWords.length === 0 && groups.length === 1 ? (
         <EmptyState
           icon={<BookOpen className="h-[22px] w-[22px]" />}
-          title={`No words under ${letterDisplay} yet`}
-          text={`Add your first “${letterDisplay}” word — it will be filed under today's date.`}
-          action={<Button onClick={openAdd}><Plus className="h-4 w-4" /> Add word</Button>}
+          title={t('letter.emptyTitle', 'No words under {letter} yet', { letter: letterDisplay })}
+          text={t('letter.emptyText', 'Add your first “{letter}” word — it will be filed under today’s date.', { letter: letterDisplay })}
+          action={<Button onClick={openAdd}><Plus className="h-4 w-4" /> {t('letter.addWord', 'Add word')}</Button>}
         />
       ) : (
         <>
@@ -164,7 +166,7 @@ export default function LetterPage() {
                   language={lang}
                   flash={flashId === w.id}
                   onEdit={(word) => openWordForm({ languageCode: lang.code, level: levelParam as CefrLevel, letterKey, word })}
-                  onReview={(word) => openReviewSession([word], 'Quick review')}
+                  onReview={(word) => openReviewSession([word], t('overview.quickReview', 'Quick review'))}
                 />
               </div>
             )}
@@ -173,7 +175,9 @@ export default function LetterPage() {
           {groups.length > visibleCount ? (
             <div className="mt-3 text-center">
               <Button variant="ghost" onClick={() => setVisibleCount((c) => c + 10)}>
-                Show {groups.length - visibleCount} older date{groups.length - visibleCount === 1 ? '' : 's'}
+                {groups.length - visibleCount === 1
+                  ? t('letter.showOlderOne', 'Show {n} older date', { n: fmt(groups.length - visibleCount) })
+                  : t('letter.showOlderMany', 'Show {n} older dates', { n: fmt(groups.length - visibleCount) })}
               </Button>
             </div>
           ) : null}

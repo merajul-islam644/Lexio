@@ -3,6 +3,7 @@ import { BookOpen, ChevronDown } from 'lucide-react';
 import type { LearningWord } from '@/types';
 import { formatDateLong, formatDateMedium } from '@/utils/dates';
 import { useAppStore } from '@/store/useAppStore';
+import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/utils/cn';
@@ -40,6 +41,7 @@ export interface DailyAccordionProps {
 export function DailyAccordion({
   groups, expanded, today, stateKey, locale, letterDisplay, onToggle, renderWord, onAddForToday,
 }: DailyAccordionProps) {
+  const { t } = useLocalization();
   const yesterday = useMemo(() => {
     const d = new Date(today);
     d.setDate(d.getDate() - 1);
@@ -47,10 +49,10 @@ export function DailyAccordion({
   }, [today]);
 
   return (
-    <div className="flex flex-col gap-3" aria-label="Learning days">
+    <div className="flex flex-col gap-3" aria-label={t('letter.daysAria', 'Learning days')}>
       {groups.map((group) => {
         const open = expanded.has(group.date);
-        const relative = group.date === today ? 'Today' : group.date === yesterday ? 'Yesterday' : null;
+        const relative = group.date === today ? t('letter.today', 'Today') : group.date === yesterday ? t('letter.yesterday', 'Yesterday') : null;
         const panelId = `date-panel-${stateKey.replace(/[^a-z0-9]/gi, '-')}-${group.date}`;
         const count = group.words.length;
         return (
@@ -78,7 +80,7 @@ export function DailyAccordion({
                 ) : null}
                 {count > 0 ? (
                   <span className="ml-auto shrink-0 text-[12.5px] tabular-nums text-fg2">
-                    {count} {count === 1 ? 'word' : 'words'}
+                    {count === 1 ? t('letter.countOne', '{n} word', { n: count }) : t('letter.countMany', '{n} words', { n: count })}
                   </span>
                 ) : (
                   <span className="ml-auto" />
@@ -89,7 +91,7 @@ export function DailyAccordion({
             <div
               id={panelId}
               role="region"
-              aria-label={`Words from ${formatDateMedium(group.date, locale)}`}
+              aria-label={t('letter.wordsFromAria', 'Words from {date}', { date: formatDateMedium(group.date, locale) })}
               hidden={!open}
               className="border-t border-line px-4 pb-3.5 max-md:px-3.5"
             >
@@ -99,15 +101,15 @@ export function DailyAccordion({
                     <BookOpen className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[14px] font-semibold">Nothing logged today yet</p>
+                    <p className="text-[14px] font-semibold">{t('letter.emptyTodayTitle', 'Nothing logged today yet')}</p>
                     <p className="text-[13px] text-fg2">
-                      This section appears every day automatically. Add your first “{letterDisplay}” word and it lands right here.
+                      {t('letter.emptyTodayText', 'This section appears every day automatically. Add your first “{letter}” word and it lands right here.', { letter: letterDisplay })}
                     </p>
                   </div>
                   {onAddForToday ? (
                     <Button size="sm" onClick={onAddForToday}>
                       <span className="text-base leading-none">+</span>
-                      Add word
+                      {t('letter.addWord', 'Add word')}
                     </Button>
                   ) : null}
                 </div>

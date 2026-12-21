@@ -5,6 +5,7 @@ import { getLanguage, getSupportLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { formatDateMedium, isValidDateStr } from '@/utils/dates';
 import { fmt } from '@/utils/format';
+import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import type { LearningWord } from '@/types';
 import { LangMark } from '@/components/ui/badge';
 import { Card, EmptyState } from '@/components/ui/card';
@@ -24,11 +25,12 @@ function Highlight({ text, q }: { text: string; q: string }) {
 }
 
 function Snippet({ word, q }: { word: LearningWord; q: string }) {
+  const { t } = useLocalization();
   const fields: [string, string][] = [
-    ['Word', word.word],
-    ['Meaning', word.meaning],
-    ['Example', word.exampleSentence],
-    ['Notes', word.notes],
+    [t('search.fieldWord', 'Word'), word.word],
+    [t('search.fieldMeaning', 'Meaning'), word.meaning],
+    [t('search.fieldExample', 'Example'), word.exampleSentence],
+    [t('search.fieldNotes', 'Notes'), word.notes],
   ];
   const needle = q.toLowerCase();
   for (const [label, text] of fields) {
@@ -54,6 +56,7 @@ export default function SearchPage() {
   const profile = useAppStore((s) => s.profile);
   const words = useAppStore((s) => s.words);
   const activeLanguageCode = useAppStore((s) => s.activeLanguageCode);
+  const { t } = useLocalization();
   const lang = getLanguage(activeLanguageCode);
   const support = getSupportLanguage(profile?.preferredSupportLanguage ?? 'en');
 
@@ -87,11 +90,18 @@ export default function SearchPage() {
   if (!lang || !profile) return null;
 
   const anyFilter = scope === 'all' || level || letter || difficulty || forgotten || status || from || to;
+  const n = fmt(results.length);
   const countText = q.trim()
-    ? `${fmt(results.length)} result${results.length === 1 ? '' : 's'} for “${q.trim()}”`
+    ? results.length === 1
+      ? t('search.resultsForOne', '{n} result for “{q}”', { n, q: q.trim() })
+      : t('search.resultsForMany', '{n} results for “{q}”', { n, q: q.trim() })
     : anyFilter
-      ? `${fmt(results.length)} word${results.length === 1 ? '' : 's'} match the filters`
-      : `${fmt(results.length)} word${results.length === 1 ? '' : 's'} in view`;
+      ? results.length === 1
+        ? t('search.matchFiltersOne', '{n} word matches the filters', { n })
+        : t('search.matchFiltersMany', '{n} words match the filters', { n })
+      : results.length === 1
+        ? t('search.inViewOne', '{n} word in view', { n })
+        : t('search.inViewMany', '{n} words in view', { n });
 
   const reset = () => {
     setQ(''); setScope('active'); setLevel(''); setLetter(''); setDifficulty('');
@@ -101,8 +111,8 @@ export default function SearchPage() {
   return (
     <section className="animate-page-in">
       <div className="mb-4">
-        <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">Search</h1>
-        <p className="mt-1 text-[14px] text-fg2">Across words, meanings, example sentences and notes.</p>
+        <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">{t('search.title', 'Search')}</h1>
+        <p className="mt-1 text-[14px] text-fg2">{t('search.subtitle', 'Across words, meanings, example sentences and notes.')}</p>
       </div>
 
       <div className="relative mb-3.5">
@@ -111,62 +121,62 @@ export default function SearchPage() {
         </span>
         <Input
           type="search"
-          aria-label="Search vocabulary"
+          aria-label={t('overview.searchAria', 'Search vocabulary')}
           autoFocus
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder={`Search your ${lang.name} vocabulary…`}
+          placeholder={t('search.placeholder', 'Search your {lang} vocabulary…', { lang: lang.name })}
           className="rounded-xl py-3 pl-10 text-[15px]"
         />
       </div>
 
       <Card className="mb-3.5 p-4">
         <div className="flex flex-wrap gap-3">
-          <Field label="Language scope">
+          <Field label={t('search.scope', 'Language scope')}>
             <Select value={scope} onChange={(e) => setScope(e.target.value)} className="py-1.5 text-[13px]">
-              <option value="active">This language ({lang.name})</option>
-              <option value="all">All languages</option>
+              <option value="active">{t('search.scopeActive', 'This language ({lang})', { lang: lang.name })}</option>
+              <option value="all">{t('search.scopeAll', 'All languages')}</option>
             </Select>
           </Field>
-          <Field label="CEFR level">
+          <Field label={t('filter.level', 'CEFR level')}>
             <Select value={level} onChange={(e) => setLevel(e.target.value)} className="py-1.5 text-[13px]">
-              <option value="">All levels</option>
+              <option value="">{t('filter.allLevels', 'All levels')}</option>
               {['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((l) => <option key={l} value={l}>{l}</option>)}
             </Select>
           </Field>
-          <Field label="Letter">
+          <Field label={t('filter.letter', 'Letter')}>
             <Select value={letter} onChange={(e) => setLetter(e.target.value)} className="py-1.5 text-[13px]">
-              <option value="">All letters</option>
+              <option value="">{t('filter.allLetters', 'All letters')}</option>
               {lang.alphabet.map((l) => <option key={l.key} value={l.key}>{l.display}</option>)}
             </Select>
           </Field>
-          <Field label="Difficulty">
+          <Field label={t('filter.difficulty', 'Difficulty')}>
             <Select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="py-1.5 text-[13px]">
-              <option value="">Any difficulty</option>
-              <option value="easy">Easy</option>
-              <option value="medium">Medium</option>
-              <option value="hard">Hard</option>
+              <option value="">{t('filter.anyDifficulty', 'Any difficulty')}</option>
+              <option value="easy">{t('diff.easy', 'Easy')}</option>
+              <option value="medium">{t('diff.medium', 'Medium')}</option>
+              <option value="hard">{t('diff.hard', 'Hard')}</option>
             </Select>
           </Field>
-          <Field label="Forgotten flag">
+          <Field label={t('filter.forgotten', 'Forgotten flag')}>
             <Select value={forgotten} onChange={(e) => setForgotten(e.target.value)} className="py-1.5 text-[13px]">
-              <option value="">Any</option>
-              <option value="yes">Forgotten often</option>
-              <option value="no">Not marked</option>
+              <option value="">{t('filter.any', 'Any')}</option>
+              <option value="yes">{t('queue.forgotten', 'Forgotten often')}</option>
+              <option value="no">{t('filter.notMarked', 'Not marked')}</option>
             </Select>
           </Field>
-          <Field label="Status">
+          <Field label={t('filter.status', 'Learning status')}>
             <Select value={status} onChange={(e) => setStatus(e.target.value)} className="py-1.5 text-[13px]">
-              <option value="">Any status</option>
-              <option value="not_learned">Not learned</option>
-              <option value="learning">Learning</option>
-              <option value="learned">Learned</option>
+              <option value="">{t('filter.anyStatus', 'Any status')}</option>
+              <option value="not_learned">{t('status.notLearned', 'Not learned')}</option>
+              <option value="learning">{t('status.learning', 'Learning')}</option>
+              <option value="learned">{t('status.learned', 'Learned')}</option>
             </Select>
           </Field>
-          <Field label="Added from">
+          <Field label={t('search.addedFrom', 'Added from')}>
             <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="py-1.5 text-[13px]" />
           </Field>
-          <Field label="Added to">
+          <Field label={t('search.addedTo', 'Added to')}>
             <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="py-1.5 text-[13px]" />
           </Field>
           <div className="flex items-end">
@@ -175,7 +185,7 @@ export default function SearchPage() {
               onClick={reset}
               className="rounded-btn px-2.5 py-1.5 text-[13px] font-semibold text-fg2 hover:bg-surface2 hover:text-fg"
             >
-              Reset
+              {t('search.reset', 'Reset')}
             </button>
           </div>
         </div>
@@ -186,8 +196,10 @@ export default function SearchPage() {
       {results.length === 0 ? (
         <EmptyState
           icon={<SearchIcon className="h-[22px] w-[22px]" />}
-          title={q.trim() ? `Nothing matches “${q.trim()}”` : 'No words match'}
-          text="Search covers the word, its meaning, example sentences and notes. Try a shorter query or fewer filters."
+          title={q.trim()
+            ? t('search.noMatchTitle', 'Nothing matches “{q}”', { q: q.trim() })
+            : t('search.noWordsTitle', 'No words match')}
+          text={t('search.noMatchText', 'Search covers the word, its meaning, example sentences and notes. Try a shorter query or fewer filters.')}
         />
       ) : (
         <div className="flex flex-col gap-2">

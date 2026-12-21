@@ -467,6 +467,11 @@ export const DEFAULT_DICTIONARY: Record<string, string> = {
   "coach.stageInsight": "Insight",
   "coach.stageFocus": "Suggestions",
   "coach.generating": "Generating… ({done}/{total})",
+  "activity.addedAi": "Added “{word}” with AI",
+  "search.pageOf": "Page {page} of {total}",
+  "search.prevPage": "Previous",
+  "search.nextPage": "Next",
+  "search.perPage": "Per page",
 };
 
 /** Blocks Localization modules the app loads at runtime. */

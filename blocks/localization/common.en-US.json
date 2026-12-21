@@ -459,5 +459,10 @@
   "overview.lettersNoWords": "letters had no common words",
   "coach.stageInsight": "Insight",
   "coach.stageFocus": "Suggestions",
-  "coach.generating": "Generating… ({done}/{total})"
+  "coach.generating": "Generating… ({done}/{total})",
+  "activity.addedAi": "Added “{word}” with AI",
+  "search.pageOf": "Page {page} of {total}",
+  "search.prevPage": "Previous",
+  "search.nextPage": "Next",
+  "search.perPage": "Per page"
 }

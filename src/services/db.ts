@@ -247,6 +247,8 @@ export async function findDuplicate(input: {
 export async function createWord(userId: string, timeZone: string, input: WordFormValues & {
   languageCode: string;
   learningDate?: string;
+  /** Who initiated the add — shown in Recent activity. */
+  source?: 'ai' | 'user';
 }): Promise<LearningWord> {
   const lang = getLanguage(input.languageCode);
   if (!lang) throw new DataError('Unknown learning language');
@@ -281,7 +283,15 @@ export async function createWord(userId: string, timeZone: string, input: WordFo
     }
   }
   if (!createdWord) throw new DataError('Word creation did not persist');
-  await logActivity(userId, { type: 'word_added', wordId: createdWord.id, detail: createdWord.word });
+  // Eventual consistency: the read-back can briefly return a row before its
+  // field values land — never surface an empty word from that race.
+  if (!createdWord.word) createdWord.word = normalize(input.word);
+  if (!createdWord.meaning) createdWord.meaning = normalize(input.meaning);
+  await logActivity(userId, {
+    type: input.source === 'ai' ? 'word_added_ai' : 'word_added',
+    wordId: createdWord.id,
+    detail: createdWord.word || normalize(input.word),
+  });
   return createdWord;
 }
 

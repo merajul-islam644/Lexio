@@ -237,6 +237,8 @@ export const data = {
     list: async (userId: string) => (await listAll(activity)).map((r) => mapActivity(r, userId)),
     create: async (a: Omit<ActivityEntry, 'id' | 'userId'>) =>
       unwrap(await activity.create(userFields({ ...a } as BlockRow))),
+    update: async (id: string, patch: Partial<ActivityEntry>) =>
+      activity.update(id, userFields(patch as BlockRow)),
     delete: async (id: string) => activity.delete(id),
   },
   settings: {

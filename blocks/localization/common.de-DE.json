@@ -459,5 +459,10 @@
   "overview.lettersNoWords": "Buchstaben hatten keine gebräuchlichen Wörter",
   "coach.stageInsight": "Einblick",
   "coach.stageFocus": "Vorschläge",
-  "coach.generating": "Wird erstellt… ({done}/{total})"
+  "coach.generating": "Wird erstellt… ({done}/{total})",
+  "activity.addedAi": "„{word}“ mit KI hinzugefügt",
+  "search.pageOf": "Seite {page} von {total}",
+  "search.prevPage": "Zurück",
+  "search.nextPage": "Weiter",
+  "search.perPage": "Pro Seite"
 }

@@ -53,7 +53,7 @@ interface AppState {
   switchLanguage(code: string): Promise<void>;
   openWordForm(target: WordFormTarget): void;
   closeWordForm(): void;
-  saveWord(values: WordFormValues, target: WordFormTarget): Promise<LearningWord>;
+  saveWord(values: WordFormValues, target: WordFormTarget, source?: 'ai' | 'user'): Promise<LearningWord>;
   editWord(id: string, patch: Partial<LearningWord> & Partial<WordFormValues>): Promise<LearningWord>;
   deleteWord(id: string): Promise<void>;
   submitReview(word: LearningWord, rating: RecallRating): Promise<void>;
@@ -227,12 +227,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ wordForm: null });
   },
 
-  async saveWord(values, target) {
+  async saveWord(values, target, source: 'ai' | 'user' = 'user') {
     const profile = get().profile;
     if (!profile) throw new db.DataError('No profile');
     const word = await db.createWord(profile.id, profile.timeZone, {
       ...values,
       languageCode: target.languageCode,
+      source,
     });
     set((s) => ({ words: sortWords([word, ...s.words]) }));
     // Ensure today's section is open so the new word is visible.

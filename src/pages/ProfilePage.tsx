@@ -47,11 +47,11 @@ function ProfileSection() {
   return (
     <Section title={t('settings.accountTitle', 'Account')} desc={t('settings.accountDesc', 'How you appear inside your workspace.')}>
       <div className="flex flex-col gap-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex max-w-[520px] flex-col gap-1.5">
           <Label htmlFor="set-name" className="flex-col items-start gap-0.5"><span>{t('settings.displayName', 'Display name')}</span></Label>
           <Input id="set-name" className="max-w-[520px] flex-1" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex max-w-[520px] flex-col gap-1.5">
           <Label htmlFor="set-email" className="flex-col items-start gap-0.5">
             <span>{t('settings.email', 'Email')}</span>
             <span className="text-xs font-normal text-fg2">{t('settings.emailNote', 'Never shared — stored locally only')}</span>
@@ -96,7 +96,7 @@ function RegionSection() {
   return (
     <Section title={t('settings.regionTitle', 'Meanings & region')}>
       <div className="flex flex-col gap-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex max-w-[520px] flex-col gap-1.5">
           <Label htmlFor="set-support" className="flex-col items-start gap-0.5">
             <span>{t('settings.supportLang', 'Support language')}</span>
             <span className="text-xs font-normal text-fg2">{t('settings.supportLangNote', 'Used for the Meaning and Sentence translation fields')}</span>
@@ -105,12 +105,12 @@ function RegionSection() {
             {SUPPORT_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name} · {l.nativeName}</option>)}
           </Select>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex max-w-[520px] flex-col gap-1.5">
           <Label htmlFor="set-tz" className="flex-col items-start gap-0.5">
             <span>{t('settings.timeZone', 'Time zone')}</span>
             <span className="text-xs font-normal text-fg2">{t('settings.tzNote', 'Decides where “today” begins')}</span>
           </Label>
-          <div className="flex max-w-[520px] flex-1 items-center gap-2">
+          <div className="flex items-center gap-2">
             <Input id="set-tz" value={tz} onChange={(e) => setTz(e.target.value)} className="flex-1" />
             <Button variant="secondary" size="sm" onClick={() => setTz(localTimeZone())}>{t('settings.detect', 'Detect')}</Button>
           </div>
@@ -151,7 +151,7 @@ function AppearanceSection() {
 
   return (
     <Section title={t('settings.appearanceTitle', 'Appearance')}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex max-w-[520px] flex-col gap-1.5">
         <span className="text-[13.5px] font-semibold">{t('theme.label', 'Theme')}</span>
         <div role="radiogroup" aria-label={t('theme.label', 'Theme')} className="flex gap-1.5">
           {options.map((o) => (

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, Trash2 } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { LANGUAGE_CATALOG } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
@@ -287,10 +287,7 @@ function LanguagesSection({ languages, onNavigate }: {
 }
 
 function DataSection() {
-  const clearAllData = useAppStore((s) => s.clearAllData);
-  const navigate = useNavigate();
   const { t } = useLocalization();
-  const [confirmingClear, setConfirmingClear] = useState(false);
   const [confirmingDemo, setConfirmingDemo] = useState(false);
   const seedDemoData = useAppStore((s) => s.seedDemoData);
 
@@ -318,13 +315,6 @@ function DataSection() {
         </Button>
         <Button variant="secondary" onClick={() => setConfirmingDemo(true)}>{t('settings.loadDemo', 'Load demo data')}</Button>
       </div>
-      <div className="mt-3 border-t border-dashed border-line pt-3">
-        <Button variant="ghostDanger" onClick={() => setConfirmingClear(true)}>
-          <Trash2 className="h-4 w-4" />
-          {t('settings.deleteAll', 'Delete everything')}
-        </Button>
-        <p className="mt-1.5 text-[12.5px] text-fg2">{t('settings.deleteAllNote', 'Removes every word, review, and setting from your account. The confirmation dialog asks before it does anything.')}</p>
-      </div>
 
       <ConfirmDialog
         open={confirmingDemo}
@@ -339,17 +329,6 @@ function DataSection() {
           } catch (err) {
             toast.error(err instanceof Error ? err.message : t('settings.demoFailedToast', 'Could not load demo data'));
           }
-        }}
-      />
-      <ConfirmDialog
-        open={confirmingClear}
-        title={t('settings.clearConfirmTitle', 'Delete all data?')}
-        message={t('settings.clearConfirmText', 'Removes your account, every word, all review history, and settings on this device. This cannot be undone.')}
-        confirmLabel={t('settings.deleteAll', 'Delete everything')}
-        onOpenChange={setConfirmingClear}
-        onConfirm={async () => {
-          await clearAllData();
-          navigate('/welcome');
         }}
       />
     </Section>

@@ -77,16 +77,21 @@ interface AppState {
   removePoolWord(id: string): Promise<void>;
   markAllNotificationsRead(): Promise<void>;
   seedDemoData(): Promise<void>;
-  clearAllData(): Promise<void>;
 }
 
 async function loadUserData() {
-  const { readProfile, readSettings, readLanguages, readWords, readReviews, readNotifications, readActivity, readWordPool, ensureDailyNotifications } = await import('@/services/db');
+  const { readProfile, readSettings, readLanguages, readWords, readReviews, readNotifications, readActivity, readWordPool, addLanguage, ensureDailyNotifications } = await import('@/services/db');
   const profile = await readProfile();
   if (!profile) return null;
-  const [settings, languages, words, reviews, notifications, activity, pool] = await Promise.all([
+  let languages = await db.readLanguages(profile.id);
+  // An account with no language rows (e.g. legacy data wipe) would leave
+  // activeLanguageCode null and blank every page — heal it with the default
+  // learning language instead.
+  if (languages.length === 0) {
+    languages = await addLanguage(profile.id, 'de');
+  }
+  const [settings, words, reviews, notifications, activity, pool] = await Promise.all([
     db.readSettings(),
-    db.readLanguages(profile.id),
     db.readWords(profile.id),
     db.readReviews(profile.id),
     db.readNotifications(profile.id),
@@ -358,22 +363,6 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setLessonRun(patch) {
     set((s) => ({ lessonRun: { ...s.lessonRun, ...patch } }));
-  },
-
-  async clearAllData() {
-    await db.clearAllData();
-    set({
-      hasSession: false,
-      profile: null,
-      words: [],
-      reviews: [],
-      notifications: [],
-      activity: [],
-      pool: [],
-      languages: [],
-      activeLanguageCode: null,
-      settings: db.DEFAULT_SETTINGS,
-    });
   },
 
   async addPoolWord(input) {

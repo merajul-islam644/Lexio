@@ -553,15 +553,8 @@ export async function exportAllData(): Promise<string> {
   return JSON.stringify(out, null, 2);
 }
 
-export async function clearAllData(): Promise<void> {
-  const jobs: Promise<unknown>[] = [];
-  for (const w of await data.words.list('')) jobs.push(data.words.delete(w.id));
-  for (const r of await data.reviews.list('')) jobs.push(data.reviews.delete(r.id));
-  for (const l of await data.languages.list('')) jobs.push(data.languages.delete ? data.languages.delete(l.id) : Promise.resolve());
-  for (const n of await data.notifications.list('')) jobs.push(data.notifications.delete ? data.notifications.delete(n.id) : Promise.resolve());
-  for (const a of await data.activity.list('')) jobs.push(data.activity.delete(a.id));
-  await Promise.all(jobs);
-}
+/** The DESTRUCTIVE "Delete everything" button was removed from Settings —
+ *  there is intentionally no UI path left that wipes a user's account data. */
 
 /**
  * Explicit demo mode (Settings → Learning): realistic German A1 samples

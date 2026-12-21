@@ -10,7 +10,6 @@ import { z } from 'zod';
 import { getLanguage, getSupportLanguage, isCefrLevel } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { normalizeWordKey } from '@/lib/levels';
-import { findDuplicate } from '@/services/db';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { chatJson, useAiConfigured } from '@/lib/ai';
 import type { CefrLevel } from '@/types';
@@ -21,14 +20,14 @@ import { cn } from '@/utils/cn';
 
 /** Quick-pick topics for the topic-pack mode — one tap instead of typing. */
 const TOPIC_SUGGESTIONS = [
-  'Travel',
-  'Food & drinks',
-  'Family',
-  'Work & office',
-  'Shopping',
-  'Weather',
-  'Health',
-  'Home',
+  { id: 'travel', label: 'Travel' },
+  { id: 'food', label: 'Food & drinks' },
+  { id: 'family', label: 'Family' },
+  { id: 'work', label: 'Work & office' },
+  { id: 'shopping', label: 'Shopping' },
+  { id: 'weather', label: 'Weather' },
+  { id: 'health', label: 'Health' },
+  { id: 'home', label: 'Home' },
 ];
 
 export interface AiWordImportProps {
@@ -197,15 +196,14 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
           if (poolKeys.has(k) || vocabKeys.has(k)) c.saved = true;
         }
       } else {
+        // In-memory marking over the already-loaded vocabulary — same
+        // predicate as findDuplicate, no per-candidate gateway roundtrip.
+        const vocab = words.filter((w) => w.languageCode === languageCode);
         for (const c of allClamped) {
-          if (!profile) break;
-          const dup = await findDuplicate({
-            userId: profile.id,
-            languageCode,
-            cefrLevel: c.level,
-            letterKey: c.letter,
-            word: c.word,
-          });
+          const dup = vocab.find((w) =>
+            w.cefrLevel === c.level &&
+            w.letterKey === c.letter &&
+            w.word.toLowerCase() === c.word.toLowerCase());
           if (dup) c.saved = true;
         }
         // Exact match cannot see article/capitalisation variants ("Apfel" vs
@@ -332,21 +330,24 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
               <Label htmlFor="aiw-topic">{t('ai.batchTopicLabel', 'Topic for a {level} pack', { level: level ?? 'A1' })}</Label>
               <Input id="aiw-topic" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={t('ai.batchTopicPlaceholder', 'e.g. travel, kitchen, job interview')} />
               <div className="mt-0.5 flex flex-wrap gap-1.5">
-                {TOPIC_SUGGESTIONS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setTopic(s)}
-                    className={cn(
-                      'rounded-full border px-2.5 py-1 text-[12.5px] font-semibold transition-colors',
-                      topic === s
-                        ? 'border-accent bg-accent-soft text-accent-strong'
-                        : 'border-line text-fg2 hover:border-line2 hover:bg-surface2 hover:text-fg',
-                    )}
-                  >
-                    {s}
-                  </button>
-                ))}
+                {TOPIC_SUGGESTIONS.map(({ id, label }) => {
+                  const chipLabel = t(`ai.topic.${id}`, label);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setTopic(chipLabel)}
+                      className={cn(
+                        'rounded-full border px-2.5 py-1 text-[12.5px] font-semibold transition-colors',
+                        topic === chipLabel || topic === label
+                          ? 'border-accent bg-accent-soft text-accent-strong'
+                          : 'border-line text-fg2 hover:border-line2 hover:bg-surface2 hover:text-fg',
+                      )}
+                    >
+                      {chipLabel}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ) : (

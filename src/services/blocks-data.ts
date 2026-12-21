@@ -12,6 +12,7 @@
  *   userId        <-> CreatedBy (read-only)
  */
 import { blocksClient } from '@/lib/blocks/client';
+import { SRS_DEFAULTS } from '@/utils/srs';
 import type {
   ActivityEntry, AppNotification, AppSettings, CefrLevel, LearningLanguageRecord,
   LearningWord, PoolWord, UserProfile, WordReview,
@@ -27,7 +28,7 @@ const notifications = blocksClient.data.collection<BlockRow>('AppNotification', 
 const activity = blocksClient.data.collection<BlockRow>('ActivityEntry', { fields: ['type','wordId','detail','at'] });
 const wordPool = blocksClient.data.collection<BlockRow>('WordPool', { fields: ['languageCode','word','meaning','exampleSentence','sentenceTranslation','source','cefrLevel','letterKey','difficulty','notes'] });
 let settingsItemId: string | undefined;
-const settings = blocksClient.data.collection<BlockRow>('AppSettings', { fields: ['theme','dailyGoal','srsJson','levelTargetsJson','expandedLevels','expandedDatesJson','studyTimeJson'] });
+const settings = blocksClient.data.collection<BlockRow>('AppSettings', { fields: ['theme','dailyGoal','srsJson','levelTargetsJson','expandedDatesJson','studyTimeJson'] });
 
 const sys = {
   id: (r: BlockRow) => r.ItemId ?? '',
@@ -43,11 +44,11 @@ function userFields(r: BlockRow): Record<string, unknown> {
   return rest;
 }
 
-async function listAll(col: ReturnType<typeof blocksClient.data.collection<BlockRow>>): Promise<BlockRow[]> {
+async function listAll(col: ReturnType<typeof blocksClient.data.collection<BlockRow>>, options: { filter?: Record<string, unknown> } = {}): Promise<BlockRow[]> {
   const out: BlockRow[] = [];
   let page = 1;
   for (;;) {
-    const items = itemsOf(await col.list({ pageNo: page, pageSize: 100 }));
+    const items = itemsOf(await col.list({ pageNo: page, pageSize: 100, ...options }));
     out.push(...items);
     if (items.length < 100) return out;
     page += 1;
@@ -185,10 +186,9 @@ export function mapSettings(r: BlockRow): AppSettings | null {
   };
   return {
     theme: (r.theme as AppSettings['theme']) ?? 'system',
-    dailyGoal: Number(r.dailyGoal ?? 20),
+    dailyGoal: Number(r.dailyGoal ?? 5),
     levelTargets: parse(r.levelTargetsJson, {}),
-    srs: parse(r.srsJson, { again: 1, hard: 3, good: 7, easy: 14, multiplier: 1.5, maxInterval: 180 }),
-    expandedLevels: parse<CefrLevel[]>(r.expandedLevels, []),
+    srs: parse(r.srsJson, SRS_DEFAULTS),
     expandedDates: parse(r.expandedDatesJson, {}),
     studyTime: parse(r.studyTimeJson, {}),
     updatedAt: sys.updated(r),
@@ -200,6 +200,9 @@ export function mapSettings(r: BlockRow): AppSettings | null {
 export const data = {
   words: {
     list: async (userId: string) => (await listAll(words)).map((r) => mapWord(r, userId)),
+    /** Server-side language filter — the gateway returns only that language's rows. */
+    listByLanguage: async (userId: string, languageCode: string) =>
+      (await listAll(words, { filter: { languageCode } })).map((r) => mapWord(r, userId)),
     getById: async (userId: string, itemId: string): Promise<LearningWord | null> => {
       const r = rowOf(await words.get(itemId));
       return r ? mapWord(r, userId) : null;
@@ -275,7 +278,6 @@ export const data = {
         dailyGoal: s.dailyGoal,
         srsJson: JSON.stringify(s.srs ?? {}),
         levelTargetsJson: JSON.stringify(s.levelTargets ?? {}),
-        expandedLevels: s.expandedLevels,
         expandedDatesJson: JSON.stringify(s.expandedDates ?? {}),
         studyTimeJson: JSON.stringify(s.studyTime ?? {}),
       };

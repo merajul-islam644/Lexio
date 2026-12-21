@@ -203,7 +203,7 @@ export function LessonGateModal({ variant, level, unlearned = [], questions = []
                     placeholder={t('overview.gateSentenceHint', 'Your sentence must include the word “{word}”.', { word: q.word.word })}
                   />
                   <div className="flex gap-2.5">
-                    <Button size="sm" disabled={verdict !== 'none' || sentence.trim().length < 8} onClick={checkSentence}>
+                    <Button size="sm" disabled={verdict !== 'none' || normalize(sentence).length < 12} onClick={checkSentence}>
                       {t('overview.gateCheck', 'Check')}
                     </Button>
                     {verdict === 'correct' ? (

@@ -22,7 +22,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   dailyGoal: 5,
   levelTargets: {},
   srs: { ...SRS_DEFAULTS },
-  expandedLevels: [],
   expandedDates: {},
   studyTime: {},
   updatedAt: null,
@@ -67,6 +66,13 @@ export async function createProfile(input: {
   supportLanguage: string;
   timeZone?: string;
 }): Promise<UserProfile> {
+  // Idempotent against the cross-tab bootstrap race: if another tab already
+  // created this account's workspace between our reads, adopt it instead of
+  // inserting a second profile row for the same email.
+  const existing = await data.profiles.get();
+  if (existing && (existing.email ?? '').trim().toLowerCase() === (input.email ?? '').trim().toLowerCase()) {
+    return existing;
+  }
   const tz = input.timeZone && isValidTimeZone(input.timeZone) ? input.timeZone : localTimeZone();
   const created = await data.profiles.create({
     displayName: (input.displayName || '').trim() || 'Learner',
@@ -148,7 +154,13 @@ export async function writeSettings(patch: Partial<AppSettings>): Promise<AppSet
 export async function addStudySeconds(seconds: number, todayStr: string): Promise<AppSettings> {
   if (!seconds) return readSettings();
   const s = await readSettings();
-  const studyTime = { ...s.studyTime, [todayStr]: (s.studyTime[todayStr] || 0) + seconds };
+  const cutoff = addDaysStr(todayStr, -90);
+  const studyTime: Record<string, number> = {};
+  // Prune day buckets older than ~90 days so the settings row stays small.
+  for (const [day, secs] of Object.entries(s.studyTime)) {
+    if (day >= cutoff) studyTime[day] = secs;
+  }
+  studyTime[todayStr] = (studyTime[todayStr] || 0) + seconds;
   return writeSettings({ studyTime });
 }
 
@@ -203,8 +215,11 @@ export interface WordFilter {
 }
 
 export async function readWords(userId: string, filter: WordFilter = {}): Promise<LearningWord[]> {
-  let words = await data.words.list(userId);
-  if (filter.language) words = words.filter((w) => w.languageCode === filter.language);
+  // A language-only read filters server-side (the gateway returns just that
+  // language's rows); everything else stays a full read + client filter.
+  let words = filter.language
+    ? await data.words.listByLanguage(userId, filter.language)
+    : await data.words.list(userId);
   if (filter.level) words = words.filter((w) => w.cefrLevel === filter.level);
   if (filter.letter) words = words.filter((w) => w.letterKey === filter.letter);
   if (filter.status) words = words.filter((w) => w.learningStatus === filter.status);
@@ -222,7 +237,8 @@ export async function readWords(userId: string, filter: WordFilter = {}): Promis
 }
 
 export async function getWord(userId: string, id: string): Promise<LearningWord | null> {
-  return data.words.get(userId, id);
+  // Direct row fetch — not the full-list scan — editWord/deleteWord go through here.
+  return data.words.getById(userId, id);
 }
 
 export async function findDuplicate(input: {
@@ -339,6 +355,11 @@ export async function updateWord(userId: string, id: string, patch: Partial<Lear
     srsStreak: next.srsStreak,
   });
   await logActivity(userId, { type: 'word_updated', wordId: next.id, detail: next.word });
+  // A learned mark is its own milestone — log it separately so Recent
+  // activity tells the real story (the key + meta icon already exist).
+  if (next.learningStatus === 'learned' && prev.learningStatus !== 'learned') {
+    await logActivity(userId, { type: 'word_learned', wordId: next.id, detail: next.word });
+  }
   return next;
 }
 
@@ -346,9 +367,9 @@ export async function deleteWord(userId: string, id: string): Promise<LearningWo
   const removed = await getWord(userId, id);
   if (!removed) throw new DataError('Word not found');
   await data.words.delete(id);
-  for (const r of await data.reviews.list(userId)) {
-    if (r.wordId === id) await data.reviews.delete(r.id);
-  }
+  // Batch the review cleanup — parallel deletes beat a sequential loop.
+  const reviews = await data.reviews.list(userId);
+  await Promise.all(reviews.filter((r) => r.wordId === id).map((r) => data.reviews.delete(r.id)));
   await logActivity(userId, { type: 'word_deleted', detail: removed.word });
   return removed;
 }
@@ -379,17 +400,27 @@ export async function createReview(userId: string, timeZone: string, srs: AppSet
   const today = todayInTZ(timeZone);
   const { intervalDays, streak } = nextReview(rating, word.srsStreak || 0, srs);
   const nextDate = addDaysStr(today, intervalDays);
-  await data.reviews.create({
+  const reviewRow = {
     wordId,
     rating,
     // Gateway DateTime fields require full ISO timestamps, not date-only strings.
     reviewedAt: `${today}T00:00:00.000Z`,
     nextReviewAt: `${nextDate}T00:00:00.000Z`,
-  });
+  };
+  const created = await data.reviews.create(reviewRow);
   const updated: LearningWord = { ...word, srsStreak: streak, updatedAt: new Date().toISOString() };
   await data.words.update(wordId, { srsStreak: streak });
   await logActivity(userId, { type: 'review', wordId, detail: word.word });
-  return { review: { ...updated, wordId, rating, reviewedAt: today, nextReviewAt: addDaysStr(today, intervalDays) } as WordReview, word: updated };
+  const review: WordReview = {
+    id: created?.itemId ?? '',
+    userId,
+    wordId,
+    rating,
+    reviewedAt: reviewRow.reviewedAt,
+    nextReviewAt: reviewRow.nextReviewAt,
+    createdAt: new Date().toISOString(),
+  };
+  return { review, word: updated };
 }
 
 // ------------------------------------------------------------ notifications
@@ -419,9 +450,8 @@ export async function createNotification(userId: string, input: {
 
 export async function markAllNotificationsRead(userId: string): Promise<AppNotification[]> {
   const items = await data.notifications.list(userId);
-  for (const n of items) {
-    if (!n.isRead) await data.notifications.update(n.id, { isRead: true });
-  }
+  // Batch the updates — unread ones are few, so parallel calls beat a loop.
+  await Promise.all(items.filter((n) => !n.isRead).map((n) => data.notifications.update(n.id, { isRead: true })));
   return readNotifications(userId);
 }
 
@@ -442,7 +472,8 @@ export async function logActivity(userId: string, input: {
 
 export async function readActivity(userId: string, limit = 12): Promise<ActivityEntry[]> {
   const items = await data.activity.list(userId);
-  return items.slice(-limit).reverse();
+  // Never trust gateway list order — sort explicitly, newest first.
+  return items.sort((a, b) => (a.at ?? '').localeCompare(b.at ?? '')).slice(-limit).reverse();
 }
 
 // ------------------------------------------------------------- my words pool
@@ -466,27 +497,16 @@ export async function deletePoolWord(id: string): Promise<void> {
 
 // ----------------------------------------------------------------- derived
 
-export async function levelStatsFor(userId: string, languageCode: string): Promise<Record<CefrLevel, { words: number; learned: number }>> {
-  const words = await readWords(userId, { language: languageCode });
-  const byLevel = Object.fromEntries(
-    (['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as CefrLevel[]).map((l) => [l, { words: 0, learned: 0 }]),
-  ) as Record<CefrLevel, { words: number; learned: number }>;
-  for (const w of words) {
-    if (!byLevel[w.cefrLevel]) continue;
-    byLevel[w.cefrLevel].words += 1;
-    if (w.learningStatus === 'learned') byLevel[w.cefrLevel].learned += 1;
-  }
-  return byLevel;
-}
-
 export async function overviewStatsFor(
   userId: string,
   languageCode: string,
   timeZone: string,
   settings: AppSettings,
+  /** Already-loaded words for this language — skips the words read entirely. */
+  preloadedWords?: LearningWord[],
 ): Promise<OverviewStats> {
   const today = todayInTZ(timeZone);
-  const words = await readWords(userId, { language: languageCode });
+  const words = preloadedWords ?? await readWords(userId, { language: languageCode });
   const reviews = await readReviews(userId);
   const latest = latestReviewMap(reviews);
   const queue = buildQueue(words, latest, today);
@@ -513,8 +533,8 @@ export async function overviewStatsFor(
 }
 
 /** System notifications generated from real data — deduped per day per key. */
-export async function ensureDailyNotifications(userId: string, languageCode: string, timeZone: string, settings: AppSettings): Promise<void> {
-  const stats = await overviewStatsFor(userId, languageCode, timeZone, settings);
+export async function ensureDailyNotifications(userId: string, languageCode: string, timeZone: string, settings: AppSettings, preloadedWords?: LearningWord[]): Promise<void> {
+  const stats = await overviewStatsFor(userId, languageCode, timeZone, settings, preloadedWords);
   const dueCount = stats.queue.filter((q) => q.reason === 'due' || q.reason === 'forgotten').length;
   if (dueCount > 0) {
     await createNotification(userId, {

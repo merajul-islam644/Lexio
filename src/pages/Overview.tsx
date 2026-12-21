@@ -497,7 +497,6 @@ export default function Overview() {
 
       <div className="flex flex-col gap-4">
       <Card>
-          <Card>
             <CardHeader>
               <CardTitle className="flex flex-wrap items-center gap-2">
                 {t('overview.todayTitle', 'Today’s learning')}
@@ -561,38 +560,7 @@ export default function Overview() {
                   </div>
                   <Progress value={stats.wordsToday} max={settings.dailyGoal} success={stats.wordsToday >= settings.dailyGoal} />
                 </div>
-                {poolNote || Object.keys(lessonStatus).length > 0 ? (
-                  <div className="flex flex-wrap gap-1" aria-live="polite">
-                    {poolNote ? (
-                      <span className={cn(
-                        'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold',
-                        poolNote.endsWith('…') ? 'animate-pulse border-accent bg-accent-soft text-accent-strong' : 'border-accent bg-accent-soft text-accent-strong',
-                      )}>
-                        {poolNote}
-                      </span>
-                    ) : null}
-                    {lang.alphabet.filter((l) => lessonStatus[l.key]).map((l) => {
-                      const st = lessonStatus[l.key];
-                      return (
-                        <span
-                          key={l.key}
-                          title={st === 'empty' ? t('overview.noWordsForLetter', 'No common words available for this letter') : undefined}
-                          className={cn(
-                            'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold',
-                            st === 'making' && 'animate-pulse border-accent bg-accent-soft text-accent-strong',
-                            st === 'done' && 'border-line bg-surface2 text-success-strong',
-                            st === 'failed' && 'border-line bg-surface2 text-danger-strong',
-                            st === 'empty' && 'border-line bg-surface2 text-fg3',
-                            st === 'queued' && 'border-line bg-surface2 text-fg3',
-                          )}
-                        >
-                          {l.key}
-                          {st === 'making' ? ' ⟳' : st === 'done' ? ' ✓' : st === 'failed' ? ' !' : st === 'empty' ? ' –' : ''}
-                        </span>
-                      );
-                    })}
-                  </div>
-                ) : null}
+                {progressStrip}
                 <div className="flex flex-wrap gap-2.5 border-t border-dashed border-line pt-2.5">
                   {(() => {
                     // The lesson is "made" once every letter page holds its
@@ -641,7 +609,6 @@ export default function Overview() {
               </>
             )}
           </Card>
-      </Card>
 
       <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)] items-stretch gap-4 max-lg:grid-cols-1">
         <div className="flex min-w-0 flex-col gap-4 [&>*]:h-full [&>*]:min-h-0 [&_>*.rounded-card]:flex [&_>*.rounded-card]:flex-col">
@@ -759,7 +726,6 @@ export default function Overview() {
       ) : null}
 
       <Card>
-          <Card>
             <CardHeader>
               <CardTitle>{t('overview.activityTitle', 'Recent activity')}</CardTitle>
             </CardHeader>
@@ -788,7 +754,6 @@ export default function Overview() {
               </div>
             )}
           </Card>
-      </Card>
       </div>
     </section>
   );

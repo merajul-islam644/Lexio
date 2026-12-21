@@ -94,7 +94,6 @@ export interface AppSettings {
   dailyGoal: number;
   levelTargets: Partial<Record<CefrLevel, number>>;
   srs: SrsConfig;
-  expandedLevels: CefrLevel[];
   /** 'lang|level|letter' -> list of expanded date sections. */
   expandedDates: Record<string, string[]>;
   /** Date -> seconds actually studied while the tab was visible. */

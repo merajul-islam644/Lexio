@@ -96,7 +96,7 @@ export default function MyWordsPage() {
       toast(t('mywords.removedToast', '“{word}” removed', { word: removing.word }));
       setRemoving(null);
     } catch {
-      toast.error(t('review.aiErr', 'AI request failed'));
+      toast.error(t('mywords.removeFailed', 'Could not remove the word — try again'));
     }
   };
 

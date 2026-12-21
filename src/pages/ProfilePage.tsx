@@ -186,7 +186,7 @@ function SessionSection() {
   const { t } = useLocalization();
   return (
     <Section title={t('settings.sessionTitle', 'Session')}>
-      <p className="mb-2.5 text-[13px] text-fg2">{t('settings.sessionNote', 'Signing out keeps all your words and progress on this device.')}</p>
+      <p className="mb-2.5 text-[13px] text-fg2">{t('settings.sessionNote', 'Signing out ends your session. All your words and progress stay safe in your Blocks account — sign back in to continue.')}</p>
       <Button
         variant="ghostDanger"
         onClick={async () => {

@@ -40,8 +40,11 @@ src/
 │                           (t() = cloud dict → build-time English defaults → fallback → key)
 ├── utils/                  cn, date-fns timezone-safe dates, srs schedule, format
 ├── services/
-│   ├── storage.ts          StorageAdapter seam (localStorage now, backend later)
-│   └── db.ts               the only module that knows the schema; userId-scoped
+│   ├── blocks-data.ts      Blocks Data Gateway access layer (SDK collections,
+│   │                       row mapping; owner-only RLS lives in rules.json)
+│   ├── storage.ts          legacy StorageAdapter seam (unused for domain data)
+│   └── db.ts               the only module that knows the schema; delegates
+│                           to blocks-data
 ├── store/
 │   ├── useAppStore.ts      Zustand: profile/settings/languages/words/reviews/…
 │   └── useUiStore.ts       ephemeral UI state (review session layer)
@@ -64,11 +67,11 @@ src/
   subscribe with selectors, and every mutation flows through `services/db` —
   no event bus needed, React re-renders do the fan-out. Settings keeps its own
   form state so background updates never wipe unsaved edits.
-- **Storage seam.** `services/db.ts` → `StorageAdapter` (`read/write/remove/keys`).
-  A server backend implements the same four methods and the whole UI keeps
-  working. Client auth here is a local session flag only — **real
-  authentication/authorization must be enforced server-side** once a backend
-  exists (spec §16); this build never pretends otherwise.
+- **Persistence.** `services/db.ts` → `services/blocks-data.ts` → the SELISE
+  Blocks Data Gateway: hosted OIDC login (IAM session cookie is the source of
+  truth), 10 schemas with owner-only RLS policies (`blocks/data/rules.json`),
+  and Localization-driven UI strings. `services/storage.ts` remains as a
+  legacy seam but no longer stores domain data.
 - **Forms.** React Hook Form + Zod schema on the word dialog (required fields,
   difficulty enum, letter/level validation) with inline `role="alert"` errors.
 - **Dates.** Stored as `'YYYY-MM-DD'` computed with `@date-fns/tz` in the

@@ -107,24 +107,20 @@ export function WordFormDialog() {
       setDuplicate(null);
       return;
     }
-    const t = setTimeout(async () => {
-      try {
-        const { findDuplicate } = await import('@/services/db');
-        const dup = await findDuplicate({
-          userId: profile.id,
-          languageCode: wordForm?.languageCode ?? '',
-          cefrLevel: getValues('cefrLevel'),
-          letterKey: getValues('letterKey'),
-          word: text,
-          excludeId: wordForm?.word?.id,
-        });
-        setDuplicate(dup ? `“${dup.word}” is already saved under ${dup.cefrLevel} / ${dup.letterKey}. You can still save this one.` : null);
-      } catch {
-        setDuplicate(null);
-      }
+    const t = setTimeout(() => {
+      // In-memory check over the already-loaded vocabulary — no gateway
+      // roundtrip per keystroke. Same predicate as findDuplicate.
+      const needle = text.toLowerCase();
+      const dup = words.find((w) =>
+        w.languageCode === (wordForm?.languageCode ?? '') &&
+        w.cefrLevel === getValues('cefrLevel') &&
+        w.letterKey === getValues('letterKey') &&
+        w.id !== wordForm?.word?.id &&
+        w.word.toLowerCase() === needle);
+      setDuplicate(dup ? `“${dup.word}” is already saved under ${dup.cefrLevel} / ${dup.letterKey}. You can still save this one.` : null);
     }, 350);
     return () => clearTimeout(t);
-  }, [wordValue, levelValue, letterValue, open, profile, wordForm, getValues]);
+  }, [wordValue, levelValue, letterValue, open, words, wordForm, getValues]);
 
   // AI variant check — the exact match above cannot see “der Apfel” vs “Apfel”.
   useEffect(() => {
@@ -259,7 +255,7 @@ export function WordFormDialog() {
           cefrLevel: values.cefrLevel,
           letterKey: values.letterKey,
         });
-        toast('Changes saved');
+        toast(t('wordform.savedToast', 'Changes saved'));
       } else if (isPool) {
         // Hard validation: the same word must not enter the pool twice, and
         // a word already living in the vocabulary is refused outright.
@@ -293,11 +289,11 @@ export function WordFormDialog() {
           level: values.cefrLevel,
           letterKey: values.letterKey,
         });
-        toast('Word saved to today');
+        toast(t('wordform.savedTodayToast', 'Word saved to today'));
       }
       closeWordForm();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not save — your entries are kept');
+      toast.error(err instanceof Error ? err.message : t('wordform.saveErr', 'Could not save — your entries are kept'));
     }
   });
 
@@ -307,7 +303,7 @@ export function WordFormDialog() {
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) closeWordForm(); }}>
       <DialogContent size="lg">
-        <DialogHeader title={isEdit ? `Edit “${editing?.word}”` : 'Add a word'} onClose={closeWordForm} />
+        <DialogHeader title={isEdit ? t('wordform.titleEdit', 'Edit “{word}”', { word: editing?.word ?? '' }) : t('wordform.titleAdd', 'Add a word')} onClose={closeWordForm} />
         <DialogBody>
           <div className="mb-3 flex flex-wrap items-center gap-2.5">
             {aiOk ? (
@@ -456,9 +452,9 @@ export function WordFormDialog() {
             {isEdit ? <DeleteWordButton wordId={wordForm.word?.id ?? ''} word={wordForm.word?.word ?? ''} onDone={closeWordForm} /> : null}
           </div>
           <div className="flex gap-2.5">
-            <Button variant="secondary" onClick={closeWordForm}>Cancel</Button>
+            <Button variant="secondary" onClick={closeWordForm}>{t('common.cancel', 'Cancel')}</Button>
             <Button type="submit" form="word-form" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving…' : isEdit ? 'Save changes' : 'Save word'}
+              {isSubmitting ? t('common.saving', 'Saving…') : isEdit ? t('common.saveChanges', 'Save changes') : t('common.saveWord', 'Save word')}
             </Button>
           </div>
         </DialogFooter>
@@ -469,24 +465,25 @@ export function WordFormDialog() {
 
 function DeleteWordButton({ wordId, word, onDone }: { wordId: string; word: string; onDone: () => void }) {
   const deleteWord = useAppStore((s) => s.deleteWord);
+  const { t } = useLocalization();
   const [confirming, setConfirming] = useState(false);
 
   return (
     <>
-      <Button variant="ghostDanger" onClick={() => setConfirming(true)}>Delete word</Button>
+      <Button variant="ghostDanger" onClick={() => setConfirming(true)}>{t('letter.deleteWord', 'Delete word')}</Button>
       <ConfirmDialog
         open={confirming}
-        title="Delete this word?"
-        message={`“${word}” and its review history will be removed. This cannot be undone.`}
-        confirmLabel="Delete word"
+        title={t('wordform.deleteTitle', 'Delete this word?')}
+        message={t('wordform.deleteMessage', '“{word}” and its review history will be removed. This cannot be undone.', { word })}
+        confirmLabel={t('letter.deleteWord', 'Delete word')}
         onOpenChange={setConfirming}
         onConfirm={async () => {
           try {
             await deleteWord(wordId);
-            toast('Word deleted');
+            toast(t('wordform.deletedToast', 'Word deleted'));
             onDone();
           } catch (err) {
-            toast.error(err instanceof Error ? err.message : 'Could not delete the word');
+            toast.error(err instanceof Error ? err.message : t('wordform.deleteErr', 'Could not delete the word'));
           }
         }}
       />

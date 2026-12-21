@@ -8,7 +8,7 @@ import * as db from '@/services/db';
 import { signOutBlocks } from '@/lib/blocks/auth';
 import { blocksClient } from '@/lib/blocks/client';
 import { createLocalStorageAdapter, isPersistent, setAdapter, uid } from '@/services/storage';
-import { localTimeZone, todayInTZ } from '@/utils/dates';
+import { addDaysStr, localTimeZone, todayInTZ } from '@/utils/dates';
 import type {
   ActivityEntry, AppNotification, AppSettings, CefrLevel, LearningLanguageRecord,
   LearningWord, PoolWord, RecallRating, ThemePreference, UserProfile, WordFormValues, WordReview,
@@ -60,8 +60,6 @@ interface AppState {
   updateProfile(patch: Partial<UserProfile>): Promise<void>;
   updateSettings(patch: Partial<AppSettings>): Promise<void>;
   applyTheme(theme: ThemePreference): void;
-  toggleLevelGroup(level: CefrLevel): Promise<void>;
-  setLevelGroupExpanded(level: CefrLevel, expanded: boolean): Promise<void>;
   setDateSectionExpanded(key: string, dateStr: string, expanded: boolean): Promise<void>;
   addStudySeconds(seconds: number): Promise<void>;
   addLanguage(code: string): Promise<void>;
@@ -100,11 +98,13 @@ async function loadUserData() {
   ]);
   const active = languages.find((l) => l.isActive) ?? languages[0] ?? null;
   if (active) {
-    await ensureDailyNotifications(profile.id, active.languageCode, profile.timeZone, settings).catch(() => {});
+    // Reuse the just-read words for the notification stats — no second read.
+    const activeWords = words.filter((w) => w.languageCode === active.languageCode);
+    await ensureDailyNotifications(profile.id, active.languageCode, profile.timeZone, settings, activeWords).catch(() => {});
   }
   return {
     profile,
-    settings: await db.readSettings(),
+    settings,
     languages,
     activeLanguageCode: active?.languageCode ?? null,
     words,
@@ -244,21 +244,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     void get().updateSettings({ theme });
   },
 
-  async toggleLevelGroup(level) {
-    const expanded = get().settings.expandedLevels.includes(level);
-    await get().setLevelGroupExpanded(level, !expanded);
-  },
-
-  async setLevelGroupExpanded(level, expanded) {
-    const current = get().settings.expandedLevels;
-    const next = expanded
-      ? Array.from(new Set([...current, level]))
-      : current.filter((l) => l !== level);
-    await get().updateSettings({ expandedLevels: next });
-  },
-
   async setDateSectionExpanded(key, dateStr, expanded) {
-    const map = { ...get().settings.expandedDates };
+    const cutoff = addDaysStr(todayInTZ(get().profile?.timeZone ?? 'UTC'), -30);
+    const map: Record<string, string[]> = {};
+    // Prune: drop dates older than ~30 days and keys left empty, so the
+    // settings row cannot grow without bound.
+    for (const [k, dates] of Object.entries(get().settings.expandedDates)) {
+      const kept = dates.filter((d) => d >= cutoff);
+      if (kept.length > 0) map[k] = kept;
+    }
     const list = new Set(map[key] ?? []);
     if (expanded) list.add(dateStr);
     else list.delete(dateStr);

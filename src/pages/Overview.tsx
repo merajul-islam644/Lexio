@@ -17,6 +17,7 @@ import { Badge, LangMark } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, EmptyState, Progress } from '@/components/ui/card';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
+import { AiCoachCard } from '@/components/common/AiCoachCard';
 
 const ENCOURAGEMENTS = [
   'A few words a day quietly add up.',
@@ -188,6 +189,20 @@ export default function Overview() {
             : t('overview.studyHint', 'Tracked while Lexio is open')}
         />
       </div>
+
+      <AiCoachCard
+        words={stats.mine}
+        total={stats.totalWords}
+        learned={stats.learnedWords}
+        wordsToday={stats.wordsToday}
+        queueForgotten={stats.queue.filter((q) => q.reason === 'forgotten').length}
+        queueDue={stats.queue.filter((q) => q.reason === 'due').length}
+        queueHard={stats.queue.filter((q) => q.reason === 'hard').length}
+        queueNew={stats.queue.filter((q) => q.reason === 'new').length}
+        streak={stats.streak}
+        dailyGoal={settings.dailyGoal}
+        language={lang}
+      />
 
       <div className="flex flex-col gap-4">
       <Card>

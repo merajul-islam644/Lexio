@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search as SearchIcon } from 'lucide-react';
+import { z } from 'zod';
 import { getLanguage, getSupportLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { formatDateMedium, isValidDateStr } from '@/utils/dates';
 import { fmt } from '@/utils/format';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
+import { chatJson, useAiConfigured, useAiOutputLanguage } from '@/lib/ai';
 import type { LearningWord } from '@/types';
 import { LangMark } from '@/components/ui/badge';
 import { Card, EmptyState } from '@/components/ui/card';
@@ -69,8 +71,16 @@ export default function SearchPage() {
   const [status, setStatus] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const aiOk = useAiConfigured();
+  const outLang = useAiOutputLanguage();
+  const [semantic, setSemantic] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMatches, setAiMatches] = useState<Record<string, string> | null>(null);
+  const [aiTruncated, setAiTruncated] = useState(false);
+  const [aiErr, setAiErr] = useState('');
 
-  const results = useMemo(() => {
+  // Scope + filters without the text query — the semantic search pool.
+  const filtered = useMemo(() => {
     let list = words.filter((w) => (scope === 'all' ? true : w.languageCode === lang?.code));
     if (level) list = list.filter((w) => w.cefrLevel === level);
     if (letter) list = list.filter((w) => w.letterKey === letter);
@@ -79,13 +89,62 @@ export default function SearchPage() {
     if (status) list = list.filter((w) => w.learningStatus === status);
     if (from && isValidDateStr(from)) list = list.filter((w) => w.learningDate >= from);
     if (to && isValidDateStr(to)) list = list.filter((w) => w.learningDate <= to);
+    return list;
+  }, [words, lang, scope, level, letter, difficulty, forgotten, status, from, to]);
+
+  // AI semantic match: sends a capped word list, gets back ids + reasons.
+  useEffect(() => {
+    if (!semantic || !aiOk) return;
+    const text = q.trim();
+    if (text.length < 3) { setAiMatches(null); return; }
+    const timer = setTimeout(async () => {
+      setAiBusy(true);
+      setAiErr('');
+      try {
+        const list = filtered.slice(0, 150);
+        setAiTruncated(filtered.length > 150);
+        if (list.length === 0) { setAiMatches({}); return; }
+        // Models sometimes answer with the bare array instead of {matches:[…]}
+        // and stringify ids — accept both shapes, coerce ids.
+        const matchSchema = z.object({ id: z.coerce.number(), reason: z.string() });
+        const res = await chatJson(
+          z.union([z.object({ matches: z.array(matchSchema) }), z.array(matchSchema)]),
+          [
+            { role: 'system', content: `You do semantic matching over a language learner's vocabulary. Be liberal about meaning — "work-related", "feelings", "food" can match across words and notes.` },
+            { role: 'user', content: `Query: "${text}"\nVocabulary entries (id|word|meaning):\n${list.map((w, i) => `${i}|${w.word}|${w.meaning.slice(0, 60)}`).join('\n')}\n\nWhich entries match the QUERY by meaning, not just by literal text? Return 3–15 best matches as a JSON array of { id, reason } (or { "matches": [...] }). reason: one short sentence in ${outLang.name} (${outLang.code}) — the learner's interface language.` },
+          ],
+          { maxTokens: 900, temperature: 0.2 },
+        );
+        const matches = Array.isArray(res) ? res : res.matches;
+        const map: Record<string, string> = {};
+        for (const m of matches) {
+          const item = list[m.id];
+          if (item && Number.isInteger(m.id) && m.id >= 0 && m.id < list.length) map[item.id] = m.reason;
+        }
+        setAiMatches(map);
+      } catch (e) {
+        setAiErr(e instanceof Error ? e.message : 'AI request failed');
+        setAiMatches(null);
+      } finally {
+        setAiBusy(false);
+      }
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [q, semantic, aiOk, filtered]);
+
+  const results = useMemo(() => {
+    if (semantic) {
+      if (!aiMatches) return [];
+      return filtered.filter((w) => aiMatches[w.id] !== undefined);
+    }
+    let list = filtered;
     const needle = q.trim().toLowerCase();
     if (needle) {
       list = list.filter((w) =>
         [w.word, w.meaning, w.exampleSentence, w.notes].some((f) => (f || '').toLowerCase().includes(needle)));
     }
     return list;
-  }, [words, lang, scope, level, letter, difficulty, forgotten, status, from, to, q]);
+  }, [semantic, aiMatches, filtered, q]);
 
   if (!lang || !profile) return null;
 
@@ -179,6 +238,19 @@ export default function SearchPage() {
           <Field label={t('search.addedTo', 'Added to')}>
             <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="py-1.5 text-[13px]" />
           </Field>
+          {aiOk ? (
+            <Field label={t('search.semantic', 'Semantic (AI)')}>
+              <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-[13px]">
+                <input
+                  type="checkbox"
+                  className="h-[18px] w-[18px] cursor-pointer accent-accent"
+                  checked={semantic}
+                  onChange={(e) => { setSemantic(e.target.checked); setAiMatches(null); setAiErr(''); }}
+                />
+                {t('search.semanticOn', 'Match by meaning')}
+              </label>
+            </Field>
+          ) : null}
           <div className="flex items-end">
             <button
               type="button"
@@ -192,6 +264,16 @@ export default function SearchPage() {
       </Card>
 
       <p className="mb-2.5 px-0.5 text-[13px] text-fg2" aria-live="polite">{countText}</p>
+
+      {semantic ? (
+        aiErr ? (
+          <p role="alert" className="mb-2.5 px-0.5 text-[13px] text-danger-strong">{aiErr}</p>
+        ) : aiBusy ? (
+          <p className="mb-2.5 px-0.5 text-[13px] text-fg2" role="status">✨ {t('search.semanticBusy', 'AI is matching your words by meaning…')}</p>
+        ) : aiTruncated ? (
+          <p className="mb-2.5 px-0.5 text-[12px] text-fg3">{t('search.semanticCapped', 'Searched the first 150 entries of your vocabulary.')}</p>
+        ) : null
+      ) : null}
 
       {results.length === 0 ? (
         <EmptyState
@@ -215,7 +297,10 @@ export default function SearchPage() {
                   <Highlight text={w.word} q={q.trim()} />
                 </span>
                 <span className="text-[13px] text-fg2">{w.meaning}</span>
-                {q.trim() ? <Snippet word={w} q={q.trim()} /> : null}
+                {semantic && aiMatches?.[w.id] ? (
+                  <span className="mt-0.5 block truncate text-xs text-accent-strong">✨ {t('search.matchedBy', 'AI match: {reason}', { reason: aiMatches[w.id] })}</span>
+                ) : null}
+                {q.trim() && !semantic ? <Snippet word={w} q={q.trim()} /> : null}
               </span>
               <span className="whitespace-nowrap pt-0.5 text-xs text-fg2">
                 {w.cefrLevel} / {w.letterKey} · {formatDateMedium(w.learningDate, support.code)}

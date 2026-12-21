@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Check, CheckCircle2, Flame, MoreHorizontal, Pencil, RotateCcw, Target } from 'lucide-react';
+import { Check, CheckCircle2, Flame, MoreHorizontal, Pencil, RotateCcw, Sparkles, Target } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Difficulty, LanguageCatalogEntry, LearningStatus, LearningWord } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
+import { useAiConfigured } from '@/lib/ai';
+import { AiWordInsights } from '@/components/learning/AiWordInsights';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,6 +40,8 @@ export function WordCard({ word, language, onEdit, onReview, flash = false, show
   const deleteWord = useAppStore((s) => s.deleteWord);
   const { t } = useLocalization();
   const [confirming, setConfirming] = useState(false);
+  const aiOk = useAiConfigured();
+  const [aiDialog, setAiDialog] = useState<'details' | 'tip' | null>(null);
   const diff = DIFFICULTY_META[word.difficulty];
   const status = STATUS_META[word.learningStatus];
   const learned = word.learningStatus === 'learned';
@@ -130,6 +134,18 @@ export function WordCard({ word, language, onEdit, onReview, flash = false, show
               <span className="flex text-fg2"><RotateCcw className="h-4 w-4" /></span>
               {t('letter.reviewThisWord', 'Review this word')}
             </DropdownMenuItem>
+            {aiOk ? (
+              <>
+                <DropdownMenuItem onSelect={() => setAiDialog('details')}>
+                  <span className="flex text-fg2"><Sparkles className="h-4 w-4" /></span>
+                  {t('word.aiInsights', 'Word insights (AI)')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setAiDialog('tip')}>
+                  <span className="flex text-fg2"><Sparkles className="h-4 w-4" /></span>
+                  {t('word.aiTip', 'Remember tip (AI)')}
+                </DropdownMenuItem>
+              </>
+            ) : null}
             <DropdownMenuSeparator />
             <DropdownMenuItem danger onSelect={() => setConfirming(true)}>
               <span className="flex"><TrashIcon /></span>
@@ -147,6 +163,16 @@ export function WordCard({ word, language, onEdit, onReview, flash = false, show
         onOpenChange={setConfirming}
         onConfirm={() => void handleDelete()}
       />
+
+      {aiDialog ? (
+        <AiWordInsights
+          open
+          onOpenChange={(o) => { if (!o) setAiDialog(null); }}
+          word={word}
+          language={language}
+          mode={aiDialog}
+        />
+      ) : null}
     </article>
   );
 }

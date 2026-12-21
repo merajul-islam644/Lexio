@@ -7,6 +7,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { exportAllData } from '@/services/db';
 import { SRS_DEFAULTS } from '@/utils/srs';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
+import { notifyAiConfigChanged, readAiGateway, type AiGatewayConfig } from '@/lib/ai';
 import { Section } from '@/components/common/SectionCard';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Button } from '@/components/ui/button';
@@ -364,29 +365,13 @@ function DataSection() {
 /** The user's own OpenAI-compatible gateway. Session-local by design: the
  * config (including the API key) lives in sessionStorage, so it is gone when
  * the tab closes and never sits in the gateway database or a JSON export.
- * Key: sessionStorage `ll.aiGateway`. */
-interface AiGatewayConfig {
-  url: string;
-  apiKey: string;
-  model: string;
-}
-
-const EMPTY_GATEWAY: AiGatewayConfig = { url: '', apiKey: '', model: '' };
-
-function readAiGateway(): AiGatewayConfig {
-  try {
-    const raw = sessionStorage.getItem('ll.aiGateway');
-    return raw ? { ...EMPTY_GATEWAY, ...JSON.parse(raw) } : { ...EMPTY_GATEWAY };
-  } catch {
-    return { ...EMPTY_GATEWAY };
-  }
-}
+ * Reading happens through src/lib/ai.ts — every AI feature shares it. */
 
 function AiGatewaySection() {
   const { t } = useLocalization();
-  const [url, setUrl] = useState(() => readAiGateway().url);
-  const [apiKey, setApiKey] = useState(() => readAiGateway().apiKey);
-  const [model, setModel] = useState(() => readAiGateway().model);
+  const [url, setUrl] = useState(() => readAiGateway()?.url ?? '');
+  const [apiKey, setApiKey] = useState(() => readAiGateway()?.apiKey ?? '');
+  const [model, setModel] = useState(() => readAiGateway()?.model ?? '');
   const [testing, setTesting] = useState(false);
 
   const collect = (): AiGatewayConfig => ({
@@ -445,6 +430,7 @@ function AiGatewaySection() {
     if (incomplete()) return;
     try {
       sessionStorage.setItem('ll.aiGateway', JSON.stringify(collect()));
+      notifyAiConfigChanged();
       toast(t('settings.aiSavedToast', 'AI Gateway settings saved'));
     } catch {
       toast.error(t('settings.aiSaveErr', 'Could not save — storage is blocked in this browser'));

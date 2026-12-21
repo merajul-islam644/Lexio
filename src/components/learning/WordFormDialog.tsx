@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
+import { Sparkles } from 'lucide-react';
 import { getLanguage, getSupportLanguage } from '@/config/languages';
 import { CEFR_IDS } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { formatDateLong, formatDateMedium, todayInTZ } from '@/utils/dates';
+import { useLocalization } from '@/lib/i18n/LocalizationProvider';
+import { chatJson, isAiConfigured, useAiConfigured } from '@/lib/ai';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
@@ -40,10 +43,16 @@ export function WordFormDialog() {
   const editWord = useAppStore((s) => s.editWord);
   const profile = useAppStore((s) => s.profile);
   const settings = useAppStore((s) => s.settings);
+  const words = useAppStore((s) => s.words);
   const open = Boolean(wordForm?.open);
   const language = getLanguage(wordForm?.languageCode ?? null);
   const isEdit = Boolean(wordForm?.word);
   const support = getSupportLanguage(profile?.preferredSupportLanguage ?? 'en');
+  const { t } = useLocalization();
+  const aiOk = useAiConfigured();
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiVariant, setAiVariant] = useState<string | null>(null);
+  const variantCheckedRef = useRef('');
 
   const defaultValues = useMemo<FormValues>(() => ({
     word: wordForm?.word?.word ?? '',
@@ -70,7 +79,11 @@ export function WordFormDialog() {
 
   // Reset the form whenever a new target arrives.
   useEffect(() => {
-    if (open) reset(defaultValues);
+    if (open) {
+      reset(defaultValues);
+      variantCheckedRef.current = '';
+      setAiVariant(null);
+    }
   }, [open, defaultValues, reset]);
 
   const [duplicate, setDuplicate] = useState<string | null>(null);
@@ -105,7 +118,92 @@ export function WordFormDialog() {
     return () => clearTimeout(t);
   }, [wordValue, levelValue, letterValue, open, profile, wordForm, getValues]);
 
+  // AI variant check — the exact match above cannot see “der Apfel” vs “Apfel”.
+  useEffect(() => {
+    if (!open || !aiOk || !language) { setAiVariant(null); return; }
+    const text = wordValue.trim();
+    const checkKey = `${text.toLowerCase()}|${getValues('cefrLevel')}|${getValues('letterKey')}`;
+    if (text.length < 3 || checkKey === variantCheckedRef.current) return;
+    const timer = setTimeout(async () => {
+      variantCheckedRef.current = checkKey;
+      setAiVariant(null);
+      try {
+        const candidates = words
+          .filter((w) => w.languageCode === (wordForm?.languageCode ?? '')
+            && w.cefrLevel === getValues('cefrLevel')
+            && w.letterKey === getValues('letterKey')
+            && w.id !== wordForm?.word?.id)
+          .slice(0, 40);
+        if (candidates.length === 0) return;
+        const res = await chatJson(
+          z.object({ variantOf: z.string().nullable() }),
+          [
+            { role: 'system', content: `You compare vocabulary entries for a ${language.name} learner. Be strict about what counts as a duplicate.` },
+            { role: 'user', content: `Typed word: "${text}"\nExisting entries under the same level and letter:\n${candidates.map((w) => `- ${w.word} (${w.meaning})`).join('\n')}\n\nIs the typed word a duplicate or trivial variant of any entry — same word with or without its article, different capitalisation, or a spelling variant? Reply {"variantOf": "<entry word>"} or {"variantOf": null}.` },
+          ],
+          { maxTokens: 300, temperature: 0 },
+        );
+        if (res.variantOf) {
+          setAiVariant(t('ai.variantOf', 'AI: looks like a variant of “{word}” — same word?', { word: res.variantOf }));
+        }
+      } catch { setAiVariant(null); }
+    }, 900);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wordValue, levelValue, letterValue, open, aiOk, language, words]);
+
   if (!open || !wordForm || !language) return null;
+
+  /** One gateway call drafts the whole form around the typed word; the
+   * learner reviews everything before saving (AI suggests, human saves). */
+  const aiFill = async () => {
+    const wordText = getValues('word').trim();
+    if (!wordText) {
+      toast.error(t('ai.needWord', 'Type the word first — AI drafts the rest around it.'));
+      return;
+    }
+    setAiBusy(true);
+    try {
+      const alphabet = language.alphabet.map((l) => l.key).join('');
+      const out = await chatJson(
+        z.object({
+          meaning: z.string().min(1),
+          exampleSentence: z.string(),
+          sentenceTranslation: z.string(),
+          notes: z.string(),
+          cefrLevel: z.string(),
+          letterKey: z.string(),
+          difficulty: z.string(),
+        }),
+        [
+          { role: 'system', content: `You help a language learner capture vocabulary precisely. Target language: ${language.name}. Support language for meanings, translations and notes: ${support.name}. The learner files words under CEFR levels (A1–C2) and alphabet letters.` },
+          { role: 'user', content: `Word: "${wordText}"\nProvide: meaning (concise, in ${support.name}); exampleSentence (a natural everyday sentence in ${language.name}); sentenceTranslation (that sentence in ${support.name}); notes (one short grammar or pronunciation hint in ${support.name}); cefrLevel (A1|A2|B1|B2|C1|C2 — the typical vocabulary level of this word); letterKey (exactly one character — the word's first letter ignoring articles like der/die/das/a/an/le/la, from this alphabet: ${alphabet}); difficulty (easy|medium|hard for a typical learner).` },
+        ],
+        { maxTokens: 1200, temperature: 0.3 },
+      );
+      if (out.meaning.trim()) setValue('meaning', out.meaning.trim(), { shouldValidate: true });
+      setValue('exampleSentence', out.exampleSentence.trim());
+      setValue('sentenceTranslation', out.sentenceTranslation.trim());
+      setValue('notes', out.notes.trim());
+      if (out.difficulty === 'easy' || out.difficulty === 'medium' || out.difficulty === 'hard') {
+        setValue('difficulty', out.difficulty satisfies Difficulty);
+      }
+      if (CEFR_IDS.includes(out.cefrLevel as CefrLevel)) setValue('cefrLevel', out.cefrLevel as CefrLevel);
+      const aiLetter = language.alphabet.find((l) => l.key.toLowerCase() === out.letterKey.trim().toLowerCase());
+      if (aiLetter) {
+        setValue('letterKey', aiLetter.key);
+      } else {
+        const first = (wordText.replace(/^[^\p{L}\p{N}]+/u, '')[0] ?? '').toUpperCase();
+        const fallback = language.alphabet.find((l) => l.key.toUpperCase() === first);
+        if (fallback) setValue('letterKey', fallback.key);
+      }
+      toast(t('ai.filledToast', 'AI draft filled — review it, then save.'));
+    } catch (err) {
+      toast.error(`${t('ai.fillErr', 'AI assist failed')} — ${err instanceof Error ? err.message : 'unknown error'}`);
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const onSubmit = handleSubmit(async (values) => {
     try {
@@ -145,6 +243,19 @@ export function WordFormDialog() {
       <DialogContent size="lg">
         <DialogHeader title={isEdit ? `Edit “${editing?.word}”` : 'Add a word'} onClose={closeWordForm} />
         <DialogBody>
+          <div className="mb-3 flex flex-wrap items-center gap-2.5">
+            {aiOk ? (
+              <>
+                <Button type="button" variant="secondary" size="sm" disabled={aiBusy} onClick={() => void aiFill()}>
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {aiBusy ? t('ai.thinking', 'Thinking…') : t('ai.fillAll', 'AI fill')}
+                </Button>
+                <span className="text-[12px] text-fg3">{t('ai.fillHint', 'Drafts meaning, example, translation, notes, level and letter — you review before saving.')}</span>
+              </>
+            ) : (
+              <span className="text-[12px] text-fg3">{t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.')}</span>
+            )}
+          </div>
           <form id="word-form" onSubmit={(e) => { void onSubmit(e); }} noValidate className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-x-4">
             <div className="flex flex-col gap-1.5 md:col-span-2">
               <Label htmlFor="wf-word">
@@ -156,6 +267,7 @@ export function WordFormDialog() {
                 {...register('word')} />
               {errors.word ? <p role="alert" className="text-[12.5px] text-danger-strong">{errors.word.message}</p> : null}
               {duplicate ? <p className="text-[12.5px] text-warning-strong">{duplicate}</p> : null}
+              {aiVariant ? <p className="text-[12.5px] text-warning-strong">✨ {aiVariant}</p> : null}
             </div>
 
             <div className="flex flex-col gap-1.5">

@@ -37,6 +37,7 @@ export default function SettingsPage() {
         <TargetsSection />
         <ScheduleSection />
         <LanguagesSection languages={languages} activeCode={activeLanguageCode} onNavigate={navigate} />
+        <AiGatewaySection />
         <DataSection />
       </div>
     </section>
@@ -52,7 +53,7 @@ function GoalSection() {
 
   return (
     <Section title={t('settings.goalTitle', 'Daily goal')} desc={t('settings.goalDesc', 'Drives the progress bar on the Overview. Words counted per calendar day.')}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex max-w-[520px] flex-col gap-1.5">
         <Label htmlFor="set-goal">{t('settings.wordsPerDay', 'Words per day')}</Label>
         <Input id="set-goal" type="number" min={1} max={100} className="max-w-[120px]" value={goal} onChange={(e) => setGoal(e.target.value)} />
       </div>
@@ -162,7 +163,7 @@ function ScheduleSection() {
     <Section title={t('settings.scheduleTitle', 'Review schedule')} desc={t('settings.scheduleDesc', 'A simple interval schedule you can tune. Lexio does not claim it is scientifically optimal — review history is stored, so a better scheduler can be applied later.')}>
       <div className="flex flex-col divide-y divide-dashed divide-line">
         {fields.map(([key, label, hint]) => (
-          <div key={key} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+          <div key={key} className="flex flex-col gap-1.5 py-2.5">
             <Label htmlFor={`srs-${key}`} className="flex-col items-start gap-0">
               <span>{label}</span>
               {hint ? <span className="text-xs font-normal text-fg2">{hint}</span> : null}
@@ -354,6 +355,133 @@ function DataSection() {
           navigate('/welcome');
         }}
       />
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------- AI Gateway
+
+/** The user's own OpenAI-compatible gateway. Session-local by design: the
+ * config (including the API key) lives in sessionStorage, so it is gone when
+ * the tab closes and never sits in the gateway database or a JSON export.
+ * Key: sessionStorage `ll.aiGateway`. */
+interface AiGatewayConfig {
+  url: string;
+  apiKey: string;
+  model: string;
+}
+
+const EMPTY_GATEWAY: AiGatewayConfig = { url: '', apiKey: '', model: '' };
+
+function readAiGateway(): AiGatewayConfig {
+  try {
+    const raw = sessionStorage.getItem('ll.aiGateway');
+    return raw ? { ...EMPTY_GATEWAY, ...JSON.parse(raw) } : { ...EMPTY_GATEWAY };
+  } catch {
+    return { ...EMPTY_GATEWAY };
+  }
+}
+
+function AiGatewaySection() {
+  const { t } = useLocalization();
+  const [url, setUrl] = useState(() => readAiGateway().url);
+  const [apiKey, setApiKey] = useState(() => readAiGateway().apiKey);
+  const [model, setModel] = useState(() => readAiGateway().model);
+  const [testing, setTesting] = useState(false);
+
+  const collect = (): AiGatewayConfig => ({
+    url: url.trim().replace(/\/+$/, ''),
+    apiKey: apiKey.trim(),
+    model: model.trim(),
+  });
+
+  /** True (and already toasted) when any of the three fields is missing/invalid. */
+  const incomplete = (): boolean => {
+    const c = collect();
+    if (!c.url || !/^https?:\/\//i.test(c.url)) {
+      toast.error(t('settings.aiUrlErr', 'Enter a gateway URL starting with http:// or https://'));
+      return true;
+    }
+    if (!c.apiKey) {
+      toast.error(t('settings.aiKeyErr', 'Enter the API key'));
+      return true;
+    }
+    if (!c.model) {
+      toast.error(t('settings.aiModelErr', 'Enter the model name'));
+      return true;
+    }
+    return false;
+  };
+
+  /** One tiny chat completion against the configured gateway — proves URL,
+   * key, and model together. Direct browser→gateway call, never through
+   * Blocks, so no key travels anywhere else. */
+  async function testConnection() {
+    if (incomplete()) return;
+    const c = collect();
+    setTesting(true);
+    try {
+      const res = await fetch(`${c.url}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.apiKey}` },
+        body: JSON.stringify({ model: c.model, messages: [{ role: 'user', content: 'ping' }], max_tokens: 1 }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (res.ok) {
+        toast.success(t('settings.aiOkToast', 'Connection works — {model} responded.', { model: c.model }));
+      } else {
+        const detail = await res.text().then((x) => x.slice(0, 200)).catch(() => '');
+        toast.error(`${t('settings.aiFailToast', 'Connection failed')} — HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error(`${t('settings.aiFailToast', 'Connection failed')} — ${msg}. ${t('settings.aiNetHint', 'If the URL looks right, the gateway may not allow direct browser calls (CORS).')}`);
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  function save() {
+    if (incomplete()) return;
+    try {
+      sessionStorage.setItem('ll.aiGateway', JSON.stringify(collect()));
+      toast(t('settings.aiSavedToast', 'AI Gateway settings saved'));
+    } catch {
+      toast.error(t('settings.aiSaveErr', 'Could not save — storage is blocked in this browser'));
+    }
+  }
+
+  return (
+    <Section title={t('settings.aiTitle', 'AI Gateway')} desc={t('settings.aiDesc', 'Connect an OpenAI-compatible gateway — used by AI features you enable later.')}>
+      <div className="flex flex-col gap-3.5">
+        <div className="flex max-w-[520px] flex-col gap-1.5">
+          <Label htmlFor="set-ai-url" className="flex-col items-start gap-0.5">
+            <span>{t('settings.aiUrl', 'Gateway URL')}</span>
+            <span className="text-xs font-normal text-fg2">{t('settings.aiUrlNote', 'OpenAI-compatible base URL, e.g. https://gw.example.com/v1')}</span>
+          </Label>
+          <Input id="set-ai-url" type="url" className="max-w-[520px] flex-1" placeholder="https://gw.example.com/v1" value={url} onChange={(e) => setUrl(e.target.value)} />
+        </div>
+        <div className="flex max-w-[520px] flex-col gap-1.5">
+          <Label htmlFor="set-ai-key" className="flex-col items-start gap-0.5">
+            <span>{t('settings.aiKey', 'API key')}</span>
+            <span className="text-xs font-normal text-fg2">{t('settings.aiKeyNote', 'Stored on this device only — sent nowhere but your gateway.')}</span>
+          </Label>
+          <Input id="set-ai-key" type="password" autoComplete="off" className="max-w-[520px] flex-1" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+        </div>
+        <div className="flex max-w-[520px] flex-col gap-1.5">
+          <Label htmlFor="set-ai-model" className="flex-col items-start gap-0.5">
+            <span>{t('settings.aiModel', 'Model name')}</span>
+            <span className="text-xs font-normal text-fg2">{t('settings.aiModelNote', 'e.g. gpt-4o-mini')}</span>
+          </Label>
+          <Input id="set-ai-model" className="max-w-[520px] flex-1" placeholder="gpt-4o-mini" value={model} onChange={(e) => setModel(e.target.value)} />
+        </div>
+        <div className="flex flex-wrap gap-2.5">
+          <Button variant="secondary" disabled={testing} onClick={() => void testConnection()}>
+            {testing ? t('settings.aiTesting', 'Testing…') : t('settings.aiTest', 'Test connection')}
+          </Button>
+          <Button onClick={save}>{t('settings.aiSave', 'Save gateway')}</Button>
+        </div>
+      </div>
     </Section>
   );
 }

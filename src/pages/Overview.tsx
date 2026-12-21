@@ -190,19 +190,21 @@ export default function Overview() {
         />
       </div>
 
-      <AiCoachCard
-        words={stats.mine}
-        total={stats.totalWords}
-        learned={stats.learnedWords}
-        wordsToday={stats.wordsToday}
-        queueForgotten={stats.queue.filter((q) => q.reason === 'forgotten').length}
-        queueDue={stats.queue.filter((q) => q.reason === 'due').length}
-        queueHard={stats.queue.filter((q) => q.reason === 'hard').length}
-        queueNew={stats.queue.filter((q) => q.reason === 'new').length}
-        streak={stats.streak}
-        dailyGoal={settings.dailyGoal}
-        language={lang}
-      />
+      <div className="mb-5">
+        <AiCoachCard
+          words={stats.mine}
+          total={stats.totalWords}
+          learned={stats.learnedWords}
+          wordsToday={stats.wordsToday}
+          queueForgotten={stats.queue.filter((q) => q.reason === 'forgotten').length}
+          queueDue={stats.queue.filter((q) => q.reason === 'due').length}
+          queueHard={stats.queue.filter((q) => q.reason === 'hard').length}
+          queueNew={stats.queue.filter((q) => q.reason === 'new').length}
+          streak={stats.streak}
+          dailyGoal={settings.dailyGoal}
+          language={lang}
+        />
+      </div>
 
       <div className="flex flex-col gap-4">
       <Card>

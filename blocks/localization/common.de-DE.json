@@ -35,7 +35,7 @@
   "theme.toastSystem": "Design folgt deinen Systemeinstellungen",
   "theme.toastOn": "Design aktiv: {theme}",
   "profile.menu": "Konto-Menü",
-  "profile.profile": "Profil",
+  "nav.me": "Profil",
   "profile.learningPrefs": "Lerneinstellungen",
   "profile.signOut": "Abmelden",
   "profile.signedOutToast": "Abgemeldet",

@@ -19,7 +19,7 @@ export default function ProfilePage() {
     <section className="animate-page-in">
       <div className="mb-4">
         <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">
-          {t('profile.profile', 'Profile')}
+          {t('nav.me', 'Profile')}
         </h1>
         <p className="mt-1 text-[14px] text-fg2">
           {t('settings.subProfile', 'Your identity, language for meanings, and appearance.')}

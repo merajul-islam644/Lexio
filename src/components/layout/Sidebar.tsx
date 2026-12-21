@@ -11,7 +11,7 @@ import { cn } from '@/utils/cn';
 const rowClasses =
   'flex min-h-[38px] w-full items-center gap-2.5 rounded-btn px-2.5 py-2 text-[13.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg';
 const activeRowClasses = 'bg-accent-soft text-accent-strong font-semibold hover:bg-accent-soft hover:text-accent-strong';
-const levelTagClasses = 'inline-flex h-[22px] min-w-8 shrink-0 items-center justify-center rounded-md bg-surface2 px-1.5 text-[11px] font-bold tracking-wide text-fg2';
+const levelTagClasses = 'inline-flex h-[22px] min-w-8 shrink-0 items-center justify-center px-1.5 text-[11px] font-bold tracking-wide text-fg2';
 
 export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: {
   open: boolean;
@@ -126,9 +126,9 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
             >
               {({ isActive }) => (
                 <>
-                  <span className={cn(levelTagClasses, isActive && 'bg-surface text-accent-strong')}>{level.id}</span>
+                  <span className={cn(levelTagClasses, isActive && 'text-accent-strong')}>{level.id}</span>
                   <span className="min-w-0 flex-1 truncate">{t(`level.${level.id}`, level.label)}</span>
-                  <span className={cn('rounded-full bg-surface2 px-2 py-px text-[11.5px] font-semibold tabular-nums', isActive && 'bg-surface text-accent-strong')}>
+                  <span className={cn('px-2 py-px text-[11.5px] font-semibold tabular-nums', isActive && 'text-accent-strong')}>
                     {summaries[level.id]?.total ?? 0}
                   </span>
                 </>

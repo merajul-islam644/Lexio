@@ -59,8 +59,6 @@ export const DEFAULT_DICTIONARY: Record<string, string> = {
   "lang.learningAria": "Switch learning language",
   "lang.learningTitle": "Learning languages",
   "lang.switchedToast": "Switched to {name}",
-  "lang.addLanguage": "Add a language",
-  "lang.allAdded": "Every available language is already in your workspace.",
   "lang.addedToast": "{name} added",
   "action.cancel": "Cancel",
   "action.delete": "Delete",
@@ -297,7 +295,6 @@ export const DEFAULT_DICTIONARY: Record<string, string> = {
   "settings.emailNote": "Never shared — stored locally only",
   "settings.nameEmptyErr": "Display name cannot be empty",
   "settings.saveProfile": "Save profile",
-  "settings.addLang": "Add",
   "settings.detailsDoneToast": "Details updated",
   "settings.couldNotSave": "Could not save",
   "settings.regionTitle": "Meanings & region",
@@ -337,7 +334,7 @@ export const DEFAULT_DICTIONARY: Record<string, string> = {
   "settings.languagesTitle": "Learning languages",
   "settings.languagesDesc": "Each language keeps its own alphabet, letters, and vocabulary. Switching never mixes data.",
   "settings.lettersCount": "{n} letters",
-  "settings.active": "Active",
+  "settings.active": "Learning now",
   "settings.exportJson": "Export as JSON",
   "settings.loadDemo": "Load demo data",
   "settings.deleteAll": "Delete everything",
@@ -450,6 +447,10 @@ export const DEFAULT_DICTIONARY: Record<string, string> = {
   "search.matchedBy": "AI match: {reason}",
   "ai.batchSaved": "Already saved",
   "ai.batchAllSaved": "Every suggestion is already in your vocabulary.",
+  "settings.targetWords": "words",
+  "settings.deleteAllNote": "Removes every word, review, and setting from your account. The confirmation dialog asks before it does anything.",
+  "settings.setActive": "Start learning",
+  "settings.switchedToast": "Now learning {name}",
 };
 
 /** Blocks Localization modules the app loads at runtime. */

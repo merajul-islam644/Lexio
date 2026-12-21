@@ -52,8 +52,6 @@
   "lang.learningAria": "শেখার ভাষা বদলান",
   "lang.learningTitle": "শেখার ভাষাসমূহ",
   "lang.switchedToast": "{name}-এ পরিবর্তন হয়েছে",
-  "lang.addLanguage": "ভাষা যোগ করুন",
-  "lang.allAdded": "সব উপলব্ধ ভাষা ইতিমধ্যে আপনার ওয়ার্কস্পেসে আছে।",
   "lang.addedToast": "{name} যোগ হয়েছে",
   "action.cancel": "বাতিল",
   "action.delete": "মুছে ফেলুন",
@@ -290,7 +288,6 @@
   "settings.emailNote": "কখনো শেয়ার হয় না — শুধু লোকালি সংরক্ষিত",
   "settings.nameEmptyErr": "প্রদর্শন নাম খালি রাখা যাবে না",
   "settings.saveProfile": "প্রোফাইল সেভ করুন",
-  "settings.addLang": "যোগ করুন",
   "settings.detailsDoneToast": "বিবরণ হালনাগাদ হয়েছে",
   "settings.couldNotSave": "সেভ করা যায়নি",
   "settings.regionTitle": "অর্থ ও অঞ্চল",
@@ -330,7 +327,7 @@
   "settings.languagesTitle": "শেখার ভাষাসমূহ",
   "settings.languagesDesc": "প্রতিটি ভাষার নিজস্ব বর্ণমালা, অক্ষর ও শব্দভান্ডার থাকে। বদলালেও ডেটা মেশে না।",
   "settings.lettersCount": "{n}টি অক্ষর",
-  "settings.active": "সক্রিয়",
+  "settings.active": "এখন শিখছেন",
   "settings.exportJson": "JSON হিসেবে এক্সপোর্ট",
   "settings.loadDemo": "ডেমো ডেটা লোড করুন",
   "settings.deleteAll": "সবকিছু মুছে ফেলুন",
@@ -442,5 +439,9 @@
   "search.semanticCapped": "আপনার প্রথম ১৫০টি শব্দ পরীক্ষা করা হয়েছে।",
   "search.matchedBy": "AI ম্যাচ: {reason}",
   "ai.batchSaved": "ইতিমধ্যে সেভ করা",
-  "ai.batchAllSaved": "প্রতিটা সাজেশন ইতিমধ্যেই আপনার শব্দভান্ডারে আছে।"
+  "ai.batchAllSaved": "প্রতিটা সাজেশন ইতিমধ্যেই আপনার শব্দভান্ডারে আছে।",
+  "settings.targetWords": "শব্দ",
+  "settings.deleteAllNote": "আপনার অ্যাকাউন্ট থেকে সব শব্দ, রিভিউ ও সেটিংস মুছে ফেলে। কিছু করার আগে নিশ্চিতকরণ ডায়ালগ জিজ্ঞেস করবে।",
+  "settings.setActive": "শেখা শুরু করুন",
+  "settings.switchedToast": "এখন {name} শেখা হচ্ছে"
 }

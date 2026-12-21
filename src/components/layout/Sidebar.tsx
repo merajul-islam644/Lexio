@@ -1,10 +1,12 @@
+import { useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Award, BookOpen, Briefcase, GraduationCap, MessageCircle, PanelLeft, RotateCcw, Sprout, Settings, X } from 'lucide-react';
+import { Award, BookOpen, Briefcase, GraduationCap, Lock, MessageCircle, PanelLeft, RotateCcw, Sprout, Settings, X } from 'lucide-react';
 import { CEFR_LEVELS, getLanguage } from '@/config/languages';
 import type { CefrLevel } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { useLevelSummaries } from '@/hooks/useLetterCounts';
+import { computeLevelAccess } from '@/lib/levels';
 import { formatDateLong, todayInTZ } from '@/utils/dates';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { cn } from '@/utils/cn';
@@ -16,7 +18,7 @@ const levelTagClasses = 'inline-flex h-[22px] min-w-8 shrink-0 items-center just
 
 /** CEFR rows: a strict 4-column grid — icon | code | label | count — so every
  *  column aligns vertically across all six rows. */
-const levelRowClasses = 'grid grid-cols-[16px_24px_minmax(0,1fr)_28px] items-center gap-x-2.5 rounded-btn px-2.5 py-2 text-[13.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg';
+const levelRowClasses = 'grid grid-cols-[16px_24px_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-btn px-2.5 py-2 text-[13.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg';
 
 /** Meaningful progression icon per CEFR level. */
 const LEVEL_ICONS: Record<CefrLevel, React.ReactNode> = {
@@ -37,9 +39,14 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
   const words = useAppStore((s) => s.words);
   const activeLanguageCode = useAppStore((s) => s.activeLanguageCode);
   const profile = useAppStore((s) => s.profile);
+  const settings = useAppStore((s) => s.settings);
   const storagePersistent = useAppStore((s) => s.storagePersistent);
   const active = getLanguage(activeLanguageCode);
   const summaries = useLevelSummaries(words, activeLanguageCode ?? '');
+  const access = useMemo(
+    () => computeLevelAccess(words, activeLanguageCode ?? '', settings.levelTargets),
+    [words, activeLanguageCode, settings.levelTargets],
+  );
   const today = profile ? formatDateLong(todayInTZ(profile.timeZone), profile.preferredSupportLanguage) : '';
   const { t } = useLocalization();
 
@@ -141,6 +148,9 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
             >
               {({ isActive }) => {
                 const total = summaries[level.id]?.total ?? 0;
+                const target = settings.levelTargets[level.id] ?? 0;
+                const isLocked = access.locked[level.id];
+                const blocker = access.blockerFor(level.id);
                 return (
                   <>
                     <span className={cn('flex items-center justify-center', isActive ? 'text-accent-strong' : 'text-fg3')}>
@@ -150,9 +160,23 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
                       {level.id}
                     </span>
                     <span className="truncate">{t(`level.${level.id}`, level.label)}</span>
-                    <span className={cn('text-right text-[11.5px] font-semibold tabular-nums', isActive ? 'text-accent-strong' : total > 0 ? 'text-fg2' : 'text-fg3')}>
-                      {total}
-                    </span>
+                    {isLocked ? (
+                      <span
+                        className="flex items-center justify-end text-fg3"
+                        title={blocker
+                          ? t('overview.lockedHint', '{need} more words at {prev} to unlock {level}', { need: blocker.need, prev: blocker.level, level: level.id })
+                          : t('sidebar.levelLocked', 'Complete {level} first', { level: level.id })}
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                      </span>
+                    ) : (
+                      <span
+                        className={cn('text-right text-[11.5px] font-semibold tabular-nums', isActive ? 'text-accent-strong' : total > 0 ? 'text-fg2' : 'text-fg3')}
+                        title={target > 0 ? `${total}/${target}` : undefined}
+                      >
+                        {target > 0 ? `${total}/${target}` : total}
+                      </span>
+                    )}
                   </>
                 );
               }}

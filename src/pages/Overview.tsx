@@ -3,25 +3,28 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Search,
-  ArrowRight, BookOpen, CheckCircle2, Clock, Flame, Pencil, Plus, RotateCcw, Sparkles, Trash2,
+  ArrowRight, BookOpen, CheckCircle2, Clock, Flame, Lock, Pencil, Plus, RotateCcw, Sparkles, Trash2,
 } from 'lucide-react';
 import { z } from 'zod';
 import { getCefrLevel, getLanguage, getSupportLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { buildQueue, QUEUE_REASONS } from '@/utils/srs';
+import { computeLevelAccess } from '@/lib/levels';
 import { latestReviewMap } from '@/services/db';
-import { computeStreak, daysSinceEpoch, formatDateLong, greetingKey, hourInTZ, todayInTZ } from '@/utils/dates';
+import { addDaysStr, computeStreak, daysSinceEpoch, formatDateLong, greetingKey, hourInTZ, todayInTZ } from '@/utils/dates';
 import { fmt, fmtDuration, timeAgo } from '@/utils/format';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { chatJson, useAiConfigured } from '@/lib/ai';
-import type { ActivityType, CefrLevel, QueueReason } from '@/types';
+import type { ActivityType, CefrLevel, LearningWord, QueueReason } from '@/types';
 import { Badge, LangMark } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, EmptyState, Progress } from '@/components/ui/card';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { AiCoachCard } from '@/components/common/AiCoachCard';
 import { SwitcherHint } from '@/components/common/SwitcherHint';
+import { LessonGateModal, buildGateQuiz, type GateQuestion } from '@/components/learning/LessonGateModal';
+
 import { cn } from '@/utils/cn';
 
 const ENCOURAGEMENTS = [
@@ -70,6 +73,8 @@ export default function Overview() {
   const aiOk = useAiConfigured();
   const [making, setMaking] = useState(false);
   const cancelRef = useRef(false);
+  const [gate, setGate] = useState<null | { variant: 'incomplete'; words: LearningWord[] } | { variant: 'quiz'; questions: GateQuestion[] }>(null);
+  const gatePassedRef = useRef<string | null>(null);
   const lessonStatusRef = useRef<Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>>({});
   const [lessonStatus, setLessonStatus] = useState<Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>>({});
   const timeLabels = {
@@ -120,16 +125,17 @@ export default function Overview() {
     });
   }, [words, lang]);
 
-  // The level the learner is working in — the one holding the most words —
-  // is where a generated lesson lands. Falls back to A1 on a fresh start.
-  const targetLevel = useMemo<CefrLevel>(() => {
-    let best: CefrLevel = 'A1';
-    let bestCount = -1;
-    for (const { level, count } of byLevel) {
-      if (count > bestCount) { best = level; bestCount = count; }
-    }
-    return best;
-  }, [byLevel]);
+  // Level ladder from Settings targets: a generated lesson always lands on
+  // the first level whose target is set but unmet; earlier levels with met
+  // targets pass through, later ones are locked until then. With no targets
+  // at all this is the level holding the most words (A1 on a fresh start).
+  const access = useMemo(
+    () => computeLevelAccess(words, lang?.code ?? '', settings.levelTargets),
+    [words, lang, settings.levelTargets],
+  );
+  const targetLevel = access.lessonLevel;
+  const levelTarget = settings.levelTargets[targetLevel] ?? 0;
+  const levelCount = byLevel.find((b) => b.level === targetLevel)?.count ?? 0;
 
   if (!profile || !lang || !stats) return null;
 
@@ -168,11 +174,28 @@ export default function Overview() {
       toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'));
       return;
     }
+    // Gate: yesterday's lesson must be finished (every word learned) and a
+    // quick check passed before a new lesson is generated. Once passed for
+    // a given day it stays open for the rest of the session.
+    const yesterday = addDaysStr(today, -1);
+    if (gatePassedRef.current !== yesterday) {
+      const lessonWords = stats.mine.filter((w) => w.learningDate === yesterday);
+      if (lessonWords.length > 0) {
+        const unlearned = lessonWords.filter((w) => w.learningStatus !== 'learned');
+        if (unlearned.length > 0) {
+          setGate({ variant: 'incomplete', words: unlearned });
+          return;
+        }
+        setGate({ variant: 'quiz', questions: buildGateQuiz(lessonWords, lessonWords) });
+        return;
+      }
+    }
     const goal = settings.dailyGoal;
-    const today = todayInTZ(profile.timeZone);
     const todayCount = new Map<string, number>();
     for (const w of stats.mine) {
-      if (w.learningDate === today) todayCount.set(w.letterKey, (todayCount.get(w.letterKey) ?? 0) + 1);
+      if (w.learningDate === today && w.cefrLevel === targetLevel) {
+        todayCount.set(w.letterKey, (todayCount.get(w.letterKey) ?? 0) + 1);
+      }
     }
     const plan = lang.alphabet
       .map((l) => ({ letter: l.key, need: Math.max(0, goal - (todayCount.get(l.key) ?? 0)) }))
@@ -185,8 +208,8 @@ export default function Overview() {
     cancelRef.current = false;
     lessonStatusRef.current = Object.fromEntries(plan.map((p) => [p.letter, 'queued' as const]));
     setLessonStatus(lessonStatusRef.current);
-    toast.info(t('overview.lessonStarted', 'Building today’s lesson for {n} letter pages — a few minutes…', { n: plan.length }));
-    const existing = new Set(stats.mine.map((w) => `${w.letterKey}|${w.word.toLowerCase()}`));
+    toast.info(t('overview.lessonStarted', 'Building today’s {level} lesson for {n} letter pages — a few minutes…', { n: plan.length, level: targetLevel }));
+    const existing = new Set(stats.mine.map((w) => `${w.cefrLevel}|${w.letterKey}|${w.word.toLowerCase()}`));
     const lessonSchema = z.array(z.object({
       word: z.string().min(1),
       meaning: z.string().min(1),
@@ -220,7 +243,7 @@ export default function Overview() {
             const word = r.word.trim();
             const meaning = r.meaning.trim();
             if (!word || !meaning) continue;
-            const dedupeKey = `${job.letter}|${word.toLowerCase()}`;
+            const dedupeKey = `${targetLevel}|${job.letter}|${word.toLowerCase()}`;
             if (existing.has(dedupeKey)) continue;
             existing.add(dedupeKey);
             fresh.push({ word, meaning, example: r.exampleSentence.trim(), translation: r.sentenceTranslation.trim() });
@@ -265,8 +288,8 @@ export default function Overview() {
         toast.error(t('overview.lessonNone', 'The AI could not build a lesson — try again'));
       } else {
         toast.success(emptyLetters > 0
-          ? `${t('overview.lessonReady', 'Lesson ready — {n} new words today', { n: added })} · ${emptyLetters} ${t('overview.lettersNoWords', 'letters had no common words')}`
-          : t('overview.lessonReady', 'Lesson ready — {n} new words today', { n: added }));
+          ? `${t('overview.lessonReady', '{level} lesson ready — {n} new words today', { n: added, level: targetLevel })} · ${emptyLetters} ${t('overview.lettersNoWords', 'letters had no common words')}`
+          : t('overview.lessonReady', '{level} lesson ready — {n} new words today', { n: added, level: targetLevel }));
       }
     } catch (err) {
       toast.error(`${t('review.aiErr', 'AI request failed')} — ${err instanceof Error ? err.message : 'unknown error'}`);
@@ -358,7 +381,17 @@ export default function Overview() {
       <Card>
           <Card>
             <CardHeader>
-              <CardTitle>{t('overview.todayTitle', 'Today’s learning')}</CardTitle>
+              <CardTitle className="flex flex-wrap items-center gap-2">
+                {t('overview.todayTitle', 'Today’s learning')}
+                <span
+                  title={levelTarget > 0
+                    ? t('overview.lessonLevelProgress', '{count} of {target} words at this level', { count: fmt(levelCount), target: fmt(levelTarget) })
+                    : t('overview.lessonLevelTitle', 'Today’s lesson level')}
+                  className="inline-flex items-center rounded-md bg-accent-soft px-1.5 py-0.5 align-middle text-[11px] font-bold tracking-wide text-accent-strong"
+                >
+                  {targetLevel}{levelTarget > 0 ? <span className="font-semibold opacity-80">&nbsp;·&nbsp;{fmt(levelCount)}/{fmt(levelTarget)}</span> : null}
+                </span>
+              </CardTitle>
               <span className="text-[13px] text-fg2">{formatDateLong(today, support.code)}</span>
             </CardHeader>
             {stats.totalWords === 0 ? (
@@ -370,7 +403,9 @@ export default function Overview() {
                   <div className="flex flex-wrap justify-center gap-2.5">
                     <Button onClick={() => void makeMyLesson()} disabled={making}>
                       <Sparkles className="h-4 w-4" />
-                      {making ? t('overview.makingLesson', 'Making lesson…') : t('overview.makeMyLesson', 'Make my lesson')}
+                      {making
+                        ? t('overview.makingLesson', 'Making {level} lesson… ({done}/{total})', { level: targetLevel, done: 0, total: 0 })
+                        : t('overview.makeMyLessonLevel', 'Make my {level} lesson', { level: targetLevel })}
                     </Button>
                     <Button variant="secondary" onClick={openDefaultWordForm}>{t('overview.addFirstWord', 'Add your first word')}</Button>
                   </div>
@@ -420,10 +455,13 @@ export default function Overview() {
                 <div className="flex flex-wrap gap-2.5 border-t border-dashed border-line pt-2.5">
                   {(() => {
                     // The lesson is only "made" once every letter page of the
-                    // alphabet holds at least one of today's words.
+                    // alphabet holds at least one of today's words — counted
+                    // at the lesson's own level, not mixed across levels.
                     const todayByLetter = new Map<string, number>();
                     for (const w of stats.mine) {
-                      if (w.learningDate === today) todayByLetter.set(w.letterKey, (todayByLetter.get(w.letterKey) ?? 0) + 1);
+                      if (w.learningDate === today && w.cefrLevel === targetLevel) {
+                        todayByLetter.set(w.letterKey, (todayByLetter.get(w.letterKey) ?? 0) + 1);
+                      }
                     }
                     const lessonComplete = lang.alphabet.every((l) => (todayByLetter.get(l.key) ?? 0) >= 1);
                     const hasFailed = Object.values(lessonStatus).includes('failed');
@@ -437,13 +475,14 @@ export default function Overview() {
                         <Button onClick={() => void makeMyLesson()} disabled={making}>
                           <Sparkles className="h-4 w-4" />
                           {making
-                            ? t('overview.makingLesson', 'Making lesson… ({done}/{total})', {
+                            ? t('overview.makingLesson', 'Making {level} lesson… ({done}/{total})', {
+                                level: targetLevel,
                                 done: Object.values(lessonStatus).filter((s) => s === 'done').length,
                                 total: Object.keys(lessonStatus).length,
                               })
                             : hasFailed
                               ? t('overview.tryAgain', 'Try again')
-                              : t('overview.makeMyLesson', 'Make my lesson')}
+                              : t('overview.makeMyLessonLevel', 'Make my {level} lesson', { level: targetLevel })}
                         </Button>
                         {making ? (
                           <Button variant="ghost" onClick={cancelLesson}>
@@ -474,6 +513,7 @@ export default function Overview() {
               {byLevel.map(({ level, count, learned }) => {
                 const meta = getCefrLevel(level);
                 const target = settings.levelTargets[level] ?? 0;
+                const blocker = access.blockerFor(level);
                 return (
                   <Link
                     key={level}
@@ -483,7 +523,15 @@ export default function Overview() {
                     <span className="inline-flex h-[22px] min-w-8 items-center justify-center rounded-md bg-surface2 px-1.5 text-[11px] font-bold tracking-wide text-fg2">
                       {level}
                     </span>
-                    <span className="truncate text-[13.5px] text-fg2">{t(`level.${level}`, meta?.label ?? level)}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      {blocker ? (
+                        <Lock
+                          className="h-3.5 w-3.5 shrink-0 text-fg3"
+                          aria-label={t('overview.lockedHint', '{need} more words at {prev} to unlock {level}', { need: fmt(blocker.need), prev: blocker.level, level })}
+                        />
+                      ) : null}
+                      <span className="truncate text-[13.5px] text-fg2">{t(`level.${level}`, meta?.label ?? level)}</span>
+                    </span>
                     <span className="whitespace-nowrap text-[13px] tabular-nums">
                       {count > 0 ? (
                         <><strong>{fmt(count)}</strong><span className="text-fg2"> / {t('overview.learnedCount', '{n} learned', { n: fmt(learned) })}</span></>
@@ -492,7 +540,10 @@ export default function Overview() {
                       )}
                     </span>
                     {target > 0 ? (
-                      <Progress value={count} max={target} className="h-1.5" />
+                      <span className="flex items-center gap-2">
+                        <Progress value={count} max={target} className="h-1.5" />
+                        <span className="text-[10.5px] tabular-nums text-fg3">{fmt(count)}/{fmt(target)}</span>
+                      </span>
                     ) : (
                       <span className="text-right text-xs text-fg2 max-md:hidden">{t('overview.noTarget', 'No target')}</span>
                     )}
@@ -545,6 +596,26 @@ export default function Overview() {
           </Card>
         </div>
       </div>
+
+      {gate ? (
+        <LessonGateModal
+          variant={gate.variant}
+          level={targetLevel}
+          unlearned={gate.variant === 'incomplete' ? gate.words : undefined}
+          questions={gate.variant === 'quiz' ? gate.questions : undefined}
+          onAllLearned={() => {
+            const yesterday = addDaysStr(today, -1);
+            const lessonWords = words.filter((w) => w.languageCode === lang.code && w.learningDate === yesterday);
+            setGate({ variant: 'quiz', questions: buildGateQuiz(lessonWords, lessonWords) });
+          }}
+          onPass={() => {
+            gatePassedRef.current = addDaysStr(today, -1);
+            setGate(null);
+            void makeMyLesson();
+          }}
+          onClose={() => setGate(null)}
+        />
+      ) : null}
 
       <Card>
           <Card>

@@ -52,8 +52,6 @@
   "lang.learningAria": "Lernsprache wechseln",
   "lang.learningTitle": "Lernsprachen",
   "lang.switchedToast": "Zu {name} gewechselt",
-  "lang.addLanguage": "Sprache hinzufügen",
-  "lang.allAdded": "Alle verfügbaren Sprachen sind bereits in deinem Arbeitsbereich.",
   "lang.addedToast": "{name} hinzugefügt",
   "action.cancel": "Abbrechen",
   "action.delete": "Löschen",
@@ -290,7 +288,6 @@
   "settings.emailNote": "Niemals geteilt — wird nur lokal gespeichert",
   "settings.nameEmptyErr": "Der Anzeigename darf nicht leer sein",
   "settings.saveProfile": "Profil speichern",
-  "settings.addLang": "Hinzufügen",
   "settings.detailsDoneToast": "Details aktualisiert",
   "settings.couldNotSave": "Speichern fehlgeschlagen",
   "settings.regionTitle": "Bedeutungen & Region",
@@ -330,7 +327,7 @@
   "settings.languagesTitle": "Lernsprachen",
   "settings.languagesDesc": "Jede Sprache behält ihr eigenes Alphabet, ihre Buchstaben und ihren Wortschatz. Wechseln mischt nie Daten.",
   "settings.lettersCount": "{n} Buchstaben",
-  "settings.active": "Aktiv",
+  "settings.active": "Jetzt lernen",
   "settings.exportJson": "Als JSON exportieren",
   "settings.loadDemo": "Beispieldaten laden",
   "settings.deleteAll": "Alles löschen",
@@ -442,5 +439,9 @@
   "search.semanticCapped": "Die ersten 150 Einträge deines Wortschatzes wurden durchsucht.",
   "search.matchedBy": "KI-Treffer: {reason}",
   "ai.batchSaved": "Bereits gespeichert",
-  "ai.batchAllSaved": "Jeder Vorschlag ist bereits in deinem Wortschatz."
+  "ai.batchAllSaved": "Jeder Vorschlag ist bereits in deinem Wortschatz.",
+  "settings.targetWords": "Wörter",
+  "settings.deleteAllNote": "Entfernt alle Wörter, Wiederholungen und Einstellungen aus deinem Konto. Der Bestätigungsdialog fragt vorher nach.",
+  "settings.setActive": "Lernen beginnen",
+  "settings.switchedToast": "Du lernst jetzt {name}"
 }

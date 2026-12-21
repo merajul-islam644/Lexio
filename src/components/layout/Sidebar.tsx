@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
-import { BookOpen, PanelLeft, RotateCcw, Settings, X } from 'lucide-react';
+import { Award, BookOpen, Briefcase, GraduationCap, MessageCircle, PanelLeft, RotateCcw, Sprout, Settings, X } from 'lucide-react';
 import { CEFR_LEVELS, getLanguage } from '@/config/languages';
+import type { CefrLevel } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { useLevelSummaries } from '@/hooks/useLetterCounts';
@@ -12,6 +13,20 @@ const rowClasses =
   'flex min-h-[38px] w-full items-center gap-2.5 rounded-btn px-2.5 py-2 text-[13.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg';
 const activeRowClasses = 'bg-accent-soft text-accent-strong font-semibold hover:bg-accent-soft hover:text-accent-strong';
 const levelTagClasses = 'inline-flex h-[22px] min-w-8 shrink-0 items-center justify-center px-1.5 text-[11px] font-bold tracking-wide text-fg2';
+
+/** CEFR rows: a strict 4-column grid — icon | code | label | count — so every
+ *  column aligns vertically across all six rows. */
+const levelRowClasses = 'grid grid-cols-[16px_24px_minmax(0,1fr)_28px] items-center gap-x-2.5 rounded-btn px-2.5 py-2 text-[13.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg';
+
+/** Meaningful progression icon per CEFR level. */
+const LEVEL_ICONS: Record<CefrLevel, React.ReactNode> = {
+  A1: <Sprout className="h-4 w-4" strokeWidth={1.75} />,
+  A2: <BookOpen className="h-4 w-4" strokeWidth={1.75} />,
+  B1: <MessageCircle className="h-4 w-4" strokeWidth={1.75} />,
+  B2: <Briefcase className="h-4 w-4" strokeWidth={1.75} />,
+  C1: <GraduationCap className="h-4 w-4" strokeWidth={1.75} />,
+  C2: <Award className="h-4 w-4" strokeWidth={1.75} />,
+};
 
 export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: {
   open: boolean;
@@ -122,17 +137,25 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
             <NavLink
               key={level.id}
               to={`/language/${active?.code ?? 'en'}/${level.id}`}
-              className={({ isActive }) => cn(rowClasses, isActive && activeRowClasses)}
+              className={({ isActive }) => cn(levelRowClasses, isActive && activeRowClasses)}
             >
-              {({ isActive }) => (
-                <>
-                  <span className={cn(levelTagClasses, isActive && 'text-accent-strong')}>{level.id}</span>
-                  <span className="min-w-0 flex-1 truncate">{t(`level.${level.id}`, level.label)}</span>
-                  <span className={cn('px-2 py-px text-[11.5px] font-semibold tabular-nums', isActive && 'text-accent-strong')}>
-                    {summaries[level.id]?.total ?? 0}
-                  </span>
-                </>
-              )}
+              {({ isActive }) => {
+                const total = summaries[level.id]?.total ?? 0;
+                return (
+                  <>
+                    <span className={cn('flex items-center justify-center', isActive ? 'text-accent-strong' : 'text-fg3')}>
+                      {LEVEL_ICONS[level.id]}
+                    </span>
+                    <span className={cn('text-[11px] font-bold tracking-wide', isActive ? 'text-accent-strong' : 'text-fg2')}>
+                      {level.id}
+                    </span>
+                    <span className="truncate">{t(`level.${level.id}`, level.label)}</span>
+                    <span className={cn('text-right text-[11.5px] font-semibold tabular-nums', isActive ? 'text-accent-strong' : total > 0 ? 'text-fg2' : 'text-fg3')}>
+                      {total}
+                    </span>
+                  </>
+                );
+              }}
             </NavLink>
           ))}
         </div>

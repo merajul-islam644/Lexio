@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { LogOut, Sliders, User } from 'lucide-react';
+import { LogOut, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppStore } from '@/store/useAppStore';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
@@ -34,13 +34,9 @@ export function ProfileMenu() {
           <p className="text-[14px] font-semibold">{profile?.displayName ?? t('profile.defaultName', 'Learner')}</p>
           <p className="text-[12.5px] text-fg2">{profile?.email || t('profile.noEmail', 'No email set')}</p>
         </div>
-        <DropdownMenuItem onSelect={() => navigate('/settings/profile')}>
+        <DropdownMenuItem onSelect={() => navigate('/profile')}>
           <span className="flex text-fg2"><User className="h-4 w-4" /></span>
-          {t('profile.settings', 'Profile settings')}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => navigate('/settings/learning')}>
-          <span className="flex text-fg2"><Sliders className="h-4 w-4" /></span>
-          {t('profile.learningPrefs', 'Learning preferences')}
+          {t('profile.profile', 'Profile')}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

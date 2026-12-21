@@ -15,6 +15,7 @@ import LetterPage from '@/pages/LetterPage';
 import ReviewPage from '@/pages/ReviewPage';
 import SearchPage from '@/pages/SearchPage';
 import SettingsPage from '@/pages/SettingsPage';
+import ProfilePage from '@/pages/ProfilePage';
 import WelcomePage from '@/pages/WelcomePage';
 import LoginPage from '@/pages/LoginPage';
 import CallbackPage from '@/pages/CallbackPage';
@@ -103,12 +104,15 @@ function MainApp() {
           <Route element={<AppLayout />}>
             <Route path="/" element={<Navigate to="/overview" replace />} />
             <Route path="/overview" element={<Overview />} />
+            <Route path="/profile" element={<ProfilePage />} />
             <Route path="/language/:language/:level" element={<LevelPage />} />
             <Route path="/language/:language/:level/:letter" element={<LetterPage />} />
             <Route path="/review" element={<ReviewPage />} />
             <Route path="/search" element={<SearchPage />} />
-            <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
-            <Route path="/settings/:tab" element={<SettingsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            {/* Old bookmarked settings URLs keep working through redirects. */}
+            <Route path="/settings/profile" element={<Navigate to="/profile" replace />} />
+            <Route path="/settings/learning" element={<Navigate to="/settings" replace />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

@@ -240,7 +240,7 @@ export default function Overview() {
           <Card>
             <CardHeader>
               <CardTitle>{t('overview.byLevel', 'Vocabulary by level')}</CardTitle>
-              <Link to="/settings/learning" className="text-[13px] hover:underline">{t('overview.setTargets', 'Set targets')}</Link>
+              <Link to="/settings" className="text-[13px] hover:underline">{t('overview.setTargets', 'Set targets')}</Link>
             </CardHeader>
             <div className="grid grid-cols-1 gap-0.5">
               {byLevel.map(({ level, count, learned }) => {

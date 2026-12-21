@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { BookOpen, PanelLeft, RotateCcw, X } from 'lucide-react';
+import { BookOpen, PanelLeft, RotateCcw, Settings, X } from 'lucide-react';
 import { CEFR_LEVELS, getLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
@@ -61,6 +61,9 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
         <div className="flex flex-col items-center border-t border-line py-2.5">
           <NavLink to="/review" title={t('nav.reviewQueue', 'Review queue')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
             <RotateCcw className="h-[17px] w-[17px]" />
+          </NavLink>
+          <NavLink to="/settings" title={t('nav.settings', 'Settings')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
+            <Settings className="h-[17px] w-[17px]" />
           </NavLink>
         </div>
       </aside>
@@ -140,6 +143,10 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
         <NavLink to="/review" className={({ isActive }) => cn(rowClasses, 'text-fg2', isActive && activeRowClasses)}>
           <span className="flex text-fg3 [&_svg]:h-[17px] [&_svg]:w-[17px]"><RotateCcw /></span>
           <span className="flex-1">{t('nav.reviewQueue', 'Review queue')}</span>
+        </NavLink>
+        <NavLink to="/settings" className={({ isActive }) => cn(rowClasses, 'text-fg2', isActive && activeRowClasses)}>
+          <span className="flex text-fg3 [&_svg]:h-[17px] [&_svg]:w-[17px]"><Settings /></span>
+          <span className="flex-1">{t('nav.settings', 'Settings')}</span>
         </NavLink>
         {!storagePersistent ? (
           <p role="note" className="rounded-btn bg-warning-soft px-2.5 py-2 text-[11.5px] text-warning-strong">

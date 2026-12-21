@@ -10,6 +10,7 @@ import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { chatJson, useAiConfigured, useAiOutputLanguage } from '@/lib/ai';
 import type { LearningWord } from '@/types';
 import { LangMark } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, EmptyState } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/input';
 
@@ -78,6 +79,8 @@ export default function SearchPage() {
   const [aiMatches, setAiMatches] = useState<Record<string, string> | null>(null);
   const [aiTruncated, setAiTruncated] = useState(false);
   const [aiErr, setAiErr] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // Scope + filters without the text query — the semantic search pool.
   const filtered = useMemo(() => {
@@ -146,7 +149,14 @@ export default function SearchPage() {
     return list;
   }, [semantic, aiMatches, filtered, q]);
 
+  // Any change to query/filters/matches/page size sends the reader back to page 1.
+  useEffect(() => { setPage(1); }, [q, scope, level, letter, difficulty, forgotten, status, from, to, semantic, aiMatches, pageSize]);
+
   if (!lang || !profile) return null;
+
+  const totalPages = Math.max(1, Math.ceil(results.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageRows = results.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const anyFilter = scope === 'all' || level || letter || difficulty || forgotten || status || from || to;
   const n = fmt(results.length);
@@ -285,7 +295,7 @@ export default function SearchPage() {
         />
       ) : (
         <div className="flex flex-col gap-2">
-          {results.map((w) => (
+          {pageRows.map((w) => (
             <Link
               key={w.id}
               to={`/language/${w.languageCode}/${w.cefrLevel}/${encodeURIComponent(w.letterKey)}?w=${encodeURIComponent(w.id)}`}
@@ -309,6 +319,29 @@ export default function SearchPage() {
           ))}
         </div>
       )}
+
+      {results.length > pageSize ? (
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
+          <span className="text-[13px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
+          <Button size="sm" variant="secondary" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+            ‹ {t('search.prevPage', 'Previous')}
+          </Button>
+          <Button size="sm" variant="secondary" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+            {t('search.nextPage', 'Next')} ›
+          </Button>
+          <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+            {t('search.perPage', 'Per page')}
+            <Select
+              value={String(pageSize)}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              className="w-[70px] py-1 text-[12.5px]"
+              aria-label={t('search.perPage', 'Per page')}
+            >
+              {[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+            </Select>
+          </label>
+        </div>
+      ) : null}
     </section>
   );
 }

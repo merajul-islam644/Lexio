@@ -33,6 +33,7 @@ const ENCOURAGEMENTS = [
 
 const ACTIVITY_META: Record<ActivityType, { icon: React.ReactNode; key?: string; text?: string }> = {
   word_added: { icon: <Plus className="h-3.5 w-3.5" />, key: 'activity.added', text: 'Added “{word}”' },
+  word_added_ai: { icon: <Sparkles className="h-3.5 w-3.5" />, key: 'activity.addedAi', text: 'Added “{word}” with AI' },
   word_updated: { icon: <Pencil className="h-3.5 w-3.5" />, key: 'activity.updated', text: 'Updated “{word}”' },
   word_deleted: { icon: <Trash2 className="h-3.5 w-3.5" />, key: 'activity.deleted', text: 'Deleted “{word}”' },
   word_learned: { icon: <CheckCircle2 className="h-3.5 w-3.5" />, key: 'activity.learned', text: 'Marked “{word}” as learned' },
@@ -244,7 +245,7 @@ export default function Overview() {
                 learningStatus: 'not_learned',
                 cefrLevel: targetLevel,
                 letterKey: job.letter,
-              }, { languageCode: lang.code, level: targetLevel, letterKey: job.letter });
+              }, { languageCode: lang.code, level: targetLevel, letterKey: job.letter }, 'ai');
               added += 1;
             } catch { /* skip the failing word, keep the lesson going */ }
           }
@@ -299,14 +300,12 @@ export default function Overview() {
 
       <div className="mb-5 grid grid-cols-4 gap-3.5 max-lg:grid-cols-2 max-md:gap-2.5">
         <SummaryCard
-          to={`/language/${lang.code}/A1`}
           icon={<BookOpen className="h-[18px] w-[18px]" />}
           label={t('overview.wordsSaved', 'Words saved')}
           value={fmt(stats.totalWords)}
           sub={t('overview.markedLearned', '{n} marked as learned', { n: fmt(stats.learnedWords) })}
         />
         <SummaryCard
-          to="/review"
           icon={<RotateCcw className="h-[18px] w-[18px]" />}
           label={t('overview.toReview', 'To review')}
           value={fmt(stats.queue.length)}
@@ -579,14 +578,13 @@ export default function Overview() {
   );
 }
 
-function SummaryCard({ to, icon, label, value, sub }: {
-  to?: string;
+function SummaryCard({ icon, label, value, sub }: {
   icon: React.ReactNode;
   label: string;
   value: string;
   sub?: string;
 }) {
-  const body = (
+  return (
     <div className="h-full rounded-card border border-line bg-surface p-4 transition-all md:px-[18px]">
       <div className="flex items-center gap-2 text-fg2">
         <span className="flex text-accent-strong">{icon}</span>
@@ -595,10 +593,5 @@ function SummaryCard({ to, icon, label, value, sub }: {
       <p className="mt-2.5 text-[27px] font-bold tabular-nums tracking-tight max-md:text-[22px]">{value}</p>
       <p className="mt-0.5 text-[12.5px] text-fg2">{sub ?? ''}</p>
     </div>
-  );
-  return to ? (
-    <Link to={to} className="block no-underline transition-transform hover:-translate-y-px">{body}</Link>
-  ) : (
-    body
   );
 }

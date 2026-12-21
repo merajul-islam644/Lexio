@@ -250,7 +250,7 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
             languageCode,
             level: it.level,
             letterKey: it.letter,
-          });
+          }, 'ai');
           ok += 1;
         } catch { /* count the failures, keep going */ }
       }

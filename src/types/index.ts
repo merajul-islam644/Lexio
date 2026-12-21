@@ -7,7 +7,7 @@ export type RecallRating = 'again' | 'hard' | 'good' | 'easy';
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type QueueReason = 'forgotten' | 'due' | 'hard' | 'new';
 export type NotificationType = 'system' | 'review_reminder' | 'streak';
-export type ActivityType = 'word_added' | 'word_updated' | 'word_deleted' | 'word_learned' | 'review' | 'system';
+export type ActivityType = 'word_added' | 'word_added_ai' | 'word_updated' | 'word_deleted' | 'word_learned' | 'review' | 'system';
 
 export interface UserProfile {
   id: string;

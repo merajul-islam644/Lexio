@@ -459,5 +459,10 @@
   "overview.lettersNoWords": "টি অক্ষরে সাধারণ শব্দ পাওয়া যায়নি",
   "coach.stageInsight": "ইনসাইট",
   "coach.stageFocus": "পরামর্শ",
-  "coach.generating": "তৈরি হচ্ছে… ({done}/{total})"
+  "coach.generating": "তৈরি হচ্ছে… ({done}/{total})",
+  "activity.addedAi": "“{word}” AI দিয়ে যোগ করা হয়েছে",
+  "search.pageOf": "পৃষ্ঠা {page} / {total}",
+  "search.prevPage": "পূর্ববর্তী",
+  "search.nextPage": "পরবর্তী",
+  "search.perPage": "প্রতি পৃষ্ঠায়"
 }

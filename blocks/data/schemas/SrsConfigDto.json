@@ -1,36 +1,86 @@
 {
-  "schemaName": "SrsConfigDto",
-  "schemaType": 2,
+  "collectionName": "",
   "fields": [
     {
       "name": "again",
       "type": "Int",
-      "isArray": false
+      "isArray": false,
+      "enumValues": [],
+      "isPIIData": false,
+      "isUniqueData": false,
+      "description": "",
+      "requiredOn": "None",
+      "fields": [],
+      "validationRule": null,
+      "defaultValue": null
     },
     {
       "name": "hard",
       "type": "Int",
-      "isArray": false
+      "isArray": false,
+      "enumValues": [],
+      "isPIIData": false,
+      "isUniqueData": false,
+      "description": "",
+      "requiredOn": "None",
+      "fields": [],
+      "validationRule": null,
+      "defaultValue": null
     },
     {
       "name": "good",
       "type": "Int",
-      "isArray": false
+      "isArray": false,
+      "enumValues": [],
+      "isPIIData": false,
+      "isUniqueData": false,
+      "description": "",
+      "requiredOn": "None",
+      "fields": [],
+      "validationRule": null,
+      "defaultValue": null
     },
     {
       "name": "easy",
       "type": "Int",
-      "isArray": false
+      "isArray": false,
+      "enumValues": [],
+      "isPIIData": false,
+      "isUniqueData": false,
+      "description": "",
+      "requiredOn": "None",
+      "fields": [],
+      "validationRule": null,
+      "defaultValue": null
     },
     {
       "name": "multiplier",
       "type": "Float",
-      "isArray": false
+      "isArray": false,
+      "enumValues": [],
+      "isPIIData": false,
+      "isUniqueData": false,
+      "description": "",
+      "requiredOn": "None",
+      "fields": [],
+      "validationRule": null,
+      "defaultValue": null
     },
     {
       "name": "maxInterval",
       "type": "Int",
-      "isArray": false
+      "isArray": false,
+      "enumValues": [],
+      "isPIIData": false,
+      "isUniqueData": false,
+      "description": "",
+      "requiredOn": "None",
+      "fields": [],
+      "validationRule": null,
+      "defaultValue": null
     }
-  ]
+  ],
+  "schemaName": "SrsConfigDto",
+  "schemaType": 2,
+  "isLive": true
 }

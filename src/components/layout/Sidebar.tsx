@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Award, BookOpen, Briefcase, GraduationCap, Lock, MessageCircle, PanelLeft, RotateCcw, Sprout, Settings, X } from 'lucide-react';
+import { Award, BookOpen, Briefcase, GraduationCap, Lock, MessageCircle, NotebookPen, PanelLeft, RotateCcw, Sprout, Settings, X } from 'lucide-react';
 import { CEFR_LEVELS, getLanguage } from '@/config/languages';
 import type { CefrLevel } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
@@ -40,6 +40,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
   const activeLanguageCode = useAppStore((s) => s.activeLanguageCode);
   const profile = useAppStore((s) => s.profile);
   const settings = useAppStore((s) => s.settings);
+  const pool = useAppStore((s) => s.pool);
   const storagePersistent = useAppStore((s) => s.storagePersistent);
   const active = getLanguage(activeLanguageCode);
   const summaries = useLevelSummaries(words, activeLanguageCode ?? '');
@@ -48,6 +49,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
     [words, activeLanguageCode, settings.levelTargets],
   );
   const today = profile ? formatDateLong(todayInTZ(profile.timeZone), profile.preferredSupportLanguage) : '';
+  const poolCount = pool.filter((p) => p.languageCode === (activeLanguageCode ?? '')).length;
   const { t } = useLocalization();
 
   if (minimized) {
@@ -81,6 +83,9 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
           ))}
         </nav>
         <div className="flex flex-col items-center border-t border-line py-2.5">
+          <NavLink to="/my-words" title={t('nav.myWords', 'My words')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
+            <NotebookPen className="h-[17px] w-[17px]" />
+          </NavLink>
           <NavLink to="/review" title={t('nav.reviewQueue', 'Review queue')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
             <RotateCcw className="h-[17px] w-[17px]" />
           </NavLink>
@@ -187,6 +192,13 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
 
       <div className="flex flex-col gap-2 border-t border-line p-2.5">
         {today ? <p className="px-2.5 py-1 text-xs text-fg2">{today}</p> : null}
+        <NavLink to="/my-words" className={({ isActive }) => cn(rowClasses, 'text-fg2', isActive && activeRowClasses)}>
+          <span className="flex text-fg3 [&_svg]:h-[17px] [&_svg]:w-[17px]"><NotebookPen /></span>
+          <span className="flex-1">{t('nav.myWords', 'My words')}</span>
+          {poolCount > 0 ? (
+            <span className="text-right text-[11.5px] font-semibold tabular-nums text-fg3">{poolCount}</span>
+          ) : null}
+        </NavLink>
         <NavLink to="/review" className={({ isActive }) => cn(rowClasses, 'text-fg2', isActive && activeRowClasses)}>
           <span className="flex text-fg3 [&_svg]:h-[17px] [&_svg]:w-[17px]"><RotateCcw /></span>
           <span className="flex-1">{t('nav.reviewQueue', 'Review queue')}</span>

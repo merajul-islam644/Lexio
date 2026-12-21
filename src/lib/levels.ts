@@ -63,3 +63,15 @@ export function computeLevelAccess(
   }
   return { counts, locked, lessonLevel, blockerFor: findBlocker };
 }
+
+/** Duplicate key for word comparisons: articles stripped, punctuation and
+ *  case folded — "der Apfel" and "Apfel" are the same word, wherever they
+ *  live (pool validation, lesson dedupe). */
+export function normalizeWordKey(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/^(der|die|das|ein|eine|einen|dem|den)\s+/u, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

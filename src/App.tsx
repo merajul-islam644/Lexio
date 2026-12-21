@@ -11,6 +11,7 @@ import { ReviewSession } from '@/components/learning/ReviewSession';
 import Overview from '@/pages/Overview';
 import LevelPage from '@/pages/LevelPage';
 import LetterPage from '@/pages/LetterPage';
+import MyWordsPage from '@/pages/MyWordsPage';
 import ReviewPage from '@/pages/ReviewPage';
 import SearchPage from '@/pages/SearchPage';
 import SettingsPage from '@/pages/SettingsPage';
@@ -86,6 +87,7 @@ function MainApp() {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/language/:language/:level" element={<LevelPage />} />
             <Route path="/language/:language/:level/:letter" element={<LetterPage />} />
+            <Route path="/my-words" element={<MyWordsPage />} />
             <Route path="/review" element={<ReviewPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/settings" element={<SettingsPage />} />

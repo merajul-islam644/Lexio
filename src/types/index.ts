@@ -107,6 +107,26 @@ export interface QueueItem {
   reason: QueueReason;
 }
 
+/** A captured word waiting in "My words" — not yet placed into a letter page.
+ *  The next lesson consumes fitting entries; the AI decides the letter and
+ *  fills any missing details. cefrLevel/letterKey/difficulty/notes are the
+ *  capture-time hints the learner typed in — shown in the list, and handed
+ *  to the lesson AI as context. */
+export interface PoolWord {
+  id: string;
+  languageCode: string;
+  word: string;
+  meaning: string;
+  exampleSentence: string;
+  sentenceTranslation: string;
+  source: 'user' | 'ai';
+  cefrLevel: string;
+  letterKey: string;
+  difficulty: string;
+  notes: string;
+  addedAt: string;
+}
+
 export interface LetterCount {
   count: number;
   learned: number;

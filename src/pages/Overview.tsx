@@ -3,14 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Search,
-  ArrowRight, BookOpen, CheckCircle2, Clock, Flame, Lock, Pencil, Plus, RotateCcw, Sparkles, Trash2,
+  ArrowRight, BookOpen, CheckCircle2, Clock, Flame, Lock, NotebookPen, Pencil, Plus, RotateCcw, Sparkles, Trash2,
 } from 'lucide-react';
 import { z } from 'zod';
 import { getCefrLevel, getLanguage, getSupportLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { buildQueue, QUEUE_REASONS } from '@/utils/srs';
-import { computeLevelAccess } from '@/lib/levels';
+import { computeLevelAccess, normalizeWordKey } from '@/lib/levels';
 import { latestReviewMap } from '@/services/db';
 import { addDaysStr, computeStreak, daysSinceEpoch, formatDateLong, greetingKey, hourInTZ, todayInTZ } from '@/utils/dates';
 import { fmt, fmtDuration, timeAgo } from '@/utils/format';
@@ -65,8 +65,9 @@ export default function Overview() {
   const words = useAppStore((s) => s.words);
   const reviews = useAppStore((s) => s.reviews);
   const activity = useAppStore((s) => s.activity);
-  const openWordForm = useAppStore((s) => s.openWordForm);
   const saveWord = useAppStore((s) => s.saveWord);
+  const pool = useAppStore((s) => s.pool);
+  const removePoolWord = useAppStore((s) => s.removePoolWord);
   const openReviewSession = useUiStore((s) => s.openReviewSession);
   const navigate = useNavigate();
   const { t } = useLocalization();
@@ -77,6 +78,7 @@ export default function Overview() {
   const gatePassedRef = useRef<string | null>(null);
   const lessonStatusRef = useRef<Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>>({});
   const [lessonStatus, setLessonStatus] = useState<Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>>({});
+  const [poolNote, setPoolNote] = useState<string | null>(null);
   const timeLabels = {
     justNow: t('time.justNow', 'just now'),
     minAgo: t('time.minAgo', '{n}m ago'),
@@ -155,14 +157,6 @@ export default function Overview() {
     toast(t('overview.cancellingLesson', 'Stopping — words already created will stay.'));
   };
 
-  const openDefaultWordForm = () => {
-    openWordForm({
-      languageCode: lang.code,
-      level: 'A1',
-      letterKey: lang.alphabet[0]?.key ?? 'A',
-    });
-  };
-
   /** "Make my lesson": every letter page of the active alphabet gets the
    *  Settings "Words per day" count of fresh words, filed under today's
    *  date row, at the working level. One gateway call per letter (the AI
@@ -191,17 +185,91 @@ export default function Overview() {
       }
     }
     const goal = settings.dailyGoal;
+    setPoolNote(null);
     const todayCount = new Map<string, number>();
     for (const w of stats.mine) {
       if (w.learningDate === today && w.cefrLevel === targetLevel) {
         todayCount.set(w.letterKey, (todayCount.get(w.letterKey) ?? 0) + 1);
       }
     }
+    // My words first: captured words are the lesson's raw material. The AI
+    // decides which letter page each belongs on, fills any missing details
+    // and consumes the entry; leftovers (wrong level, full page) stay in the
+    // pool for a later day. Only then does the AI generate whatever is still
+    // missing on its own.
+    const poolWords = pool.filter((p) => p.languageCode === lang.code);
+    let poolAdded = 0;
+    if (poolWords.length > 0) {
+      setMaking(true);
+      cancelRef.current = false;
+      setPoolNote(t('mywords.poolWorking', 'My words…'));
+      try {
+        const poolSchema = z.array(z.object({
+          word: z.string().min(1),
+          letterKey: z.string().min(1),
+          meaning: z.string().min(1),
+          exampleSentence: z.string(),
+          sentenceTranslation: z.string(),
+          accept: z.boolean(),
+        }));
+        const placements = await chatJson(poolSchema, [
+          { role: 'system', content: `You build daily vocabulary lessons for a ${lang.name} learner. Support language for meanings and translations: ${support.name}. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
+          { role: 'user', content: `Today's lesson is for CEFR level ${targetLevel}. The learner captured these words in their "My words" list: ${poolWords.map((p) => `"${p.word}"${p.meaning.trim() ? ` (meaning: ${p.meaning.trim()})` : ''}`).join('; ')}. For each captured word decide accept=true if it is a real, common ${lang.name} word that fits a level-${targetLevel} learner, otherwise accept=false. For accepted words: letterKey (exactly one character — the letter the word starts with, ignoring articles like der/die/das, from this alphabet: ${lang.alphabet.map((l) => l.key).join('')}), meaning (in ${support.name}), exampleSentence (a SHORT natural sentence in ${lang.name}, max 8 words), sentenceTranslation (of that sentence, in ${support.name}). For accept=false objects give only word and accept. Output ONLY a JSON array, one object per captured word, keys: word, letterKey, meaning, exampleSentence, sentenceTranslation, accept.` },
+        ], { maxTokens: 3000, temperature: 0.4, timeoutMs: 90000 });
+        const byWord = new Map(poolWords.map((p) => [normalizeWordKey(p.word), p]));
+        const existing = new Set(stats.mine.map((w) => `${w.letterKey}|${normalizeWordKey(w.word)}`));
+        for (const pl of placements) {
+          if (!pl.accept) continue;
+          // Match by normalized key — the AI may drop or re-attach articles.
+          const entry = byWord.get(normalizeWordKey(pl.word));
+          if (!entry) continue;
+          const letter = lang.alphabet.find((l) => l.key === pl.letterKey.trim().toUpperCase())
+            ?? (entry.letterKey ? lang.alphabet.find((l) => l.key === entry.letterKey.toUpperCase()) : undefined)
+            ?? lang.alphabet.find((l) => normalizeWordKey(entry.word).startsWith(l.key.toLowerCase()));
+          if (!letter) continue;
+          const wordText = pl.word.trim();
+          const meaning = pl.meaning.trim();
+          if (!wordText || !meaning) continue;
+          const dedupeKey = `${letter.key}|${normalizeWordKey(wordText)}`;
+          if (existing.has(dedupeKey) || (todayCount.get(letter.key) ?? 0) >= goal) continue;
+          existing.add(dedupeKey);
+          try {
+            await saveWord({
+              word: wordText,
+              meaning,
+              exampleSentence: pl.exampleSentence.trim(),
+              sentenceTranslation: pl.sentenceTranslation.trim(),
+              notes: '',
+              difficulty: 'medium',
+              isFrequentlyForgotten: false,
+              learningStatus: 'not_learned',
+              cefrLevel: targetLevel,
+              letterKey: letter.key,
+            }, { languageCode: lang.code, level: targetLevel, letterKey: letter.key }, entry.source);
+            await removePoolWord(entry.id);
+            todayCount.set(letter.key, (todayCount.get(letter.key) ?? 0) + 1);
+            poolAdded += 1;
+          } catch { /* skip the failing word, keep the lesson going */ }
+        }
+        if (poolAdded > 0) setPoolNote(t('overview.fromMyWords', '{n} from My words', { n: poolAdded }));
+        else setPoolNote(null);
+      } catch (poolErr) {
+        console.error('[My words] pool placement failed:', poolErr);
+        setPoolNote(null);
+        toast(t('overview.poolSkipped', 'My words could not be placed — building the lesson without them'));
+      }
+    }
     const plan = lang.alphabet
       .map((l) => ({ letter: l.key, need: Math.max(0, goal - (todayCount.get(l.key) ?? 0)) }))
       .filter((p) => p.need > 0);
     if (plan.length === 0) {
-      toast(t('overview.lessonComplete', 'Today’s lesson is already complete'));
+      setMaking(false);
+      setPoolNote(null);
+      if (poolAdded > 0) {
+        toast.success(t('overview.lessonReady', '{level} lesson ready — {n} new words today', { n: poolAdded, level: targetLevel }));
+      } else {
+        toast(t('overview.lessonComplete', 'Today’s lesson is already complete'));
+      }
       return;
     }
     setMaking(true);
@@ -209,7 +277,7 @@ export default function Overview() {
     lessonStatusRef.current = Object.fromEntries(plan.map((p) => [p.letter, 'queued' as const]));
     setLessonStatus(lessonStatusRef.current);
     toast.info(t('overview.lessonStarted', 'Building today’s {level} lesson for {n} letter pages — a few minutes…', { n: plan.length, level: targetLevel }));
-    const existing = new Set(stats.mine.map((w) => `${w.cefrLevel}|${w.letterKey}|${w.word.toLowerCase()}`));
+    const existing = new Set(stats.mine.map((w) => `${w.letterKey}|${normalizeWordKey(w.word)}`));
     const lessonSchema = z.array(z.object({
       word: z.string().min(1),
       meaning: z.string().min(1),
@@ -230,20 +298,24 @@ export default function Overview() {
         if (!job) return;
         setLetterStatus(job.letter, 'making');
         try {
+          const alreadyThere = stats.mine
+            .filter((w) => w.letterKey === job.letter)
+            .slice(0, 12)
+            .map((w) => w.word);
           const raw = await chatJson(
             lessonSchema,
             [
-              { role: 'system', content: `You build daily vocabulary lessons for a ${lang.name} learner collecting words under CEFR levels and alphabet letters. Support language for meanings and translations: ${support.name}.` },
-              { role: 'user', content: `Today's lesson is for the letter "${job.letter}" ONLY. Create exactly ${job.need} common, useful ${lang.name} words at CEFR level ${targetLevel}, every word starting with the letter "${job.letter}" (alphabet: ${lang.alphabet.map((l) => l.key).join('')}), no articles like der/die/das/le/la in the word itself, no duplicates. For each: word (starts with "${job.letter}"), meaning (in ${support.name}), exampleSentence (natural everyday sentence in ${lang.name}), sentenceTranslation (of that sentence, in ${support.name}). JSON array with keys word, meaning, exampleSentence, sentenceTranslation.` },
+              { role: 'system', content: `You build daily vocabulary lessons for a ${lang.name} learner collecting words under CEFR levels and alphabet letters. Support language for meanings and translations: ${support.name}. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
+              { role: 'user', content: `Today's lesson is for the letter "${job.letter}" ONLY. Create exactly ${job.need} common, useful ${lang.name} words at CEFR level ${targetLevel}, every word starting with the letter "${job.letter}" (alphabet: ${lang.alphabet.map((l) => l.key).join('')}), no articles like der/die/das/le/la in the word itself. Words already saved under "${job.letter}" — do NOT repeat them or close variants: ${alreadyThere.length > 0 ? alreadyThere.join(', ') : '(none)'}. For each NEW word: word (starts with "${job.letter}"), meaning (in ${support.name}), exampleSentence (a SHORT natural sentence in ${lang.name}, max 8 words), sentenceTranslation (of that sentence, in ${support.name}). JSON array with keys word, meaning, exampleSentence, sentenceTranslation.` },
             ],
-            { maxTokens: 1500, temperature: 0.5, timeoutMs: 90000 },
+            { maxTokens: 2000, temperature: 0.5, timeoutMs: 90000 },
           );
           const fresh: { word: string; meaning: string; example: string; translation: string }[] = [];
           for (const r of raw) {
             const word = r.word.trim();
             const meaning = r.meaning.trim();
             if (!word || !meaning) continue;
-            const dedupeKey = `${targetLevel}|${job.letter}|${word.toLowerCase()}`;
+            const dedupeKey = `${job.letter}|${normalizeWordKey(word)}`;
             if (existing.has(dedupeKey)) continue;
             existing.add(dedupeKey);
             fresh.push({ word, meaning, example: r.exampleSentence.trim(), translation: r.sentenceTranslation.trim() });
@@ -252,9 +324,10 @@ export default function Overview() {
           if (fresh.length === 0) {
             // Not an error — some letters (Z, Q in German) simply have no
             // common words the model can offer. Shown as a neutral "–".
+            // Keep this worker alive — it still has queued letters to do.
             emptyLetters += 1;
             setLetterStatus(job.letter, 'empty');
-            return;
+            continue;
           }
           for (const f of fresh) {
             try {
@@ -277,6 +350,8 @@ export default function Overview() {
         } catch {
           failed += 1;
           setLetterStatus(job.letter, 'failed');
+          // One failed letter must not kill this worker — keep going.
+          continue;
         }
       }
     };
@@ -288,8 +363,8 @@ export default function Overview() {
         toast.error(t('overview.lessonNone', 'The AI could not build a lesson — try again'));
       } else {
         toast.success(emptyLetters > 0
-          ? `${t('overview.lessonReady', '{level} lesson ready — {n} new words today', { n: added, level: targetLevel })} · ${emptyLetters} ${t('overview.lettersNoWords', 'letters had no common words')}`
-          : t('overview.lessonReady', '{level} lesson ready — {n} new words today', { n: added, level: targetLevel }));
+          ? `${t('overview.lessonReady', '{level} lesson ready — {n} new words today', { n: added + poolAdded, level: targetLevel })} · ${emptyLetters} ${t('overview.lettersNoWords', 'letters had no common words')}`
+          : t('overview.lessonReady', '{level} lesson ready — {n} new words today', { n: added + poolAdded, level: targetLevel }));
       }
     } catch (err) {
       toast.error(`${t('review.aiErr', 'AI request failed')} — ${err instanceof Error ? err.message : 'unknown error'}`);
@@ -398,7 +473,7 @@ export default function Overview() {
               <EmptyState
                 icon={<BookOpen className="h-[22px] w-[22px]" />}
                 title={t('overview.noWordsTitle', 'No words yet')}
-                text={t('overview.noWordsText', 'Add your first word — it takes under a minute and starts today’s log.')}
+                text={t('overview.noWordsText', 'Capture your first words in My words — a lesson builds from them.')}
                 action={(
                   <div className="flex flex-wrap justify-center gap-2.5">
                     <Button onClick={() => void makeMyLesson()} disabled={making}>
@@ -407,7 +482,10 @@ export default function Overview() {
                         ? t('overview.makingLesson', 'Making {level} lesson… ({done}/{total})', { level: targetLevel, done: 0, total: 0 })
                         : t('overview.makeMyLessonLevel', 'Make my {level} lesson', { level: targetLevel })}
                     </Button>
-                    <Button variant="secondary" onClick={openDefaultWordForm}>{t('overview.addFirstWord', 'Add your first word')}</Button>
+                    <Button variant="secondary" onClick={() => navigate('/my-words')}>
+                      <NotebookPen className="h-4 w-4" />
+                      {t('nav.myWords', 'My words')}
+                    </Button>
                   </div>
                 )}
               />
@@ -428,8 +506,16 @@ export default function Overview() {
                   </div>
                   <Progress value={stats.wordsToday} max={settings.dailyGoal} success={stats.wordsToday >= settings.dailyGoal} />
                 </div>
-                {Object.keys(lessonStatus).length > 0 ? (
+                {poolNote || Object.keys(lessonStatus).length > 0 ? (
                   <div className="flex flex-wrap gap-1" aria-live="polite">
+                    {poolNote ? (
+                      <span className={cn(
+                        'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold',
+                        poolNote.endsWith('…') ? 'animate-pulse border-accent bg-accent-soft text-accent-strong' : 'border-accent bg-accent-soft text-accent-strong',
+                      )}>
+                        {poolNote}
+                      </span>
+                    ) : null}
                     {lang.alphabet.filter((l) => lessonStatus[l.key]).map((l) => {
                       const st = lessonStatus[l.key];
                       return (
@@ -454,8 +540,8 @@ export default function Overview() {
                 ) : null}
                 <div className="flex flex-wrap gap-2.5 border-t border-dashed border-line pt-2.5">
                   {(() => {
-                    // The lesson is only "made" once every letter page of the
-                    // alphabet holds at least one of today's words — counted
+                    // The lesson is "made" once every letter page holds its
+                    // full "Words per day" count of today's words — counted
                     // at the lesson's own level, not mixed across levels.
                     const todayByLetter = new Map<string, number>();
                     for (const w of stats.mine) {
@@ -463,9 +549,9 @@ export default function Overview() {
                         todayByLetter.set(w.letterKey, (todayByLetter.get(w.letterKey) ?? 0) + 1);
                       }
                     }
-                    const lessonComplete = lang.alphabet.every((l) => (todayByLetter.get(l.key) ?? 0) >= 1);
+                    const allAtGoal = lang.alphabet.every((l) => (todayByLetter.get(l.key) ?? 0) >= settings.dailyGoal);
                     const hasFailed = Object.values(lessonStatus).includes('failed');
-                    return lessonComplete && !making ? (
+                    return allAtGoal && !making ? (
                       <Button onClick={continueToday}>
                         <ArrowRight className="h-4 w-4" />
                         {t('overview.continueToday', 'Continue today’s learning')}
@@ -492,9 +578,9 @@ export default function Overview() {
                       </>
                     );
                   })()}
-                  <Button variant="secondary" onClick={openDefaultWordForm}>
-                    <Plus className="h-4 w-4" />
-                    {t('overview.addWord', 'Add a word')}
+                  <Button variant="secondary" onClick={() => navigate('/my-words')}>
+                    <NotebookPen className="h-4 w-4" />
+                    {t('nav.myWords', 'My words')}
                   </Button>
                 </div>
               </>

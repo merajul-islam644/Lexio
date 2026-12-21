@@ -12,7 +12,7 @@ import { todayInTZ, addDaysStr, computeStreak, isValidTimeZone, isValidDateStr, 
 import { nextReview, SRS_DEFAULTS, buildQueue } from '@/utils/srs';
 import { getLanguage, isCefrLevel, isValidLetter } from '@/config/languages';
 import type {
-  ActivityEntry, ActivityType, AppNotification, AppSettings, CefrLevel,
+  ActivityEntry, ActivityType, AppNotification, AppSettings, CefrLevel, PoolWord,
   LearningLanguageRecord, LearningWord, NotificationType, OverviewStats,
   RecallRating, UserProfile, WordFormValues, WordReview,
 } from '@/types';
@@ -443,6 +443,25 @@ export async function logActivity(userId: string, input: {
 export async function readActivity(userId: string, limit = 12): Promise<ActivityEntry[]> {
   const items = await data.activity.list(userId);
   return items.slice(-limit).reverse();
+}
+
+// ------------------------------------------------------------- my words pool
+
+export async function readWordPool(): Promise<PoolWord[]> {
+  return data.wordPool.list();
+}
+
+export async function createPoolWord(input: Omit<PoolWord, 'id' | 'addedAt'>): Promise<PoolWord> {
+  const res = await data.wordPool.create(input);
+  return { ...input, id: res.itemId ?? '', addedAt: new Date().toISOString() };
+}
+
+export async function updatePoolWord(id: string, patch: Partial<PoolWord>): Promise<void> {
+  await data.wordPool.update(id, patch);
+}
+
+export async function deletePoolWord(id: string): Promise<void> {
+  await data.wordPool.delete(id);
 }
 
 // ----------------------------------------------------------------- derived

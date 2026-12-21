@@ -11,7 +11,7 @@ import { createLocalStorageAdapter, isPersistent, setAdapter, uid } from '@/serv
 import { localTimeZone, todayInTZ } from '@/utils/dates';
 import type {
   ActivityEntry, AppNotification, AppSettings, CefrLevel, LearningLanguageRecord,
-  LearningWord, RecallRating, ThemePreference, UserProfile, WordFormValues, WordReview,
+  LearningWord, PoolWord, RecallRating, ThemePreference, UserProfile, WordFormValues, WordReview,
 } from '@/types';
 
 setAdapter(createLocalStorageAdapter());
@@ -21,6 +21,8 @@ export interface WordFormTarget {
   level: CefrLevel;
   letterKey: string;
   word?: LearningWord | null;
+  /** Pool mode: the modal saves a captured word into "My words" instead of a letter page — the lesson decides placement later. */
+  pool?: boolean;
 }
 
 interface AppState {
@@ -34,6 +36,7 @@ interface AppState {
   reviews: WordReview[];
   notifications: AppNotification[];
   activity: ActivityEntry[];
+  pool: PoolWord[];
   storagePersistent: boolean;
 
   // Word form dialog (UI state)
@@ -58,22 +61,26 @@ interface AppState {
   editWord(id: string, patch: Partial<LearningWord> & Partial<WordFormValues>): Promise<LearningWord>;
   deleteWord(id: string): Promise<void>;
   submitReview(word: LearningWord, rating: RecallRating): Promise<void>;
+  addPoolWord(input: { languageCode: string; word: string; meaning?: string; exampleSentence?: string; sentenceTranslation?: string; source: 'user' | 'ai'; cefrLevel?: string; letterKey?: string; difficulty?: string; notes?: string }): Promise<PoolWord>;
+  updatePoolWord(id: string, patch: Partial<PoolWord>): Promise<void>;
+  removePoolWord(id: string): Promise<void>;
   markAllNotificationsRead(): Promise<void>;
   seedDemoData(): Promise<void>;
   clearAllData(): Promise<void>;
 }
 
 async function loadUserData() {
-  const { readProfile, readSettings, readLanguages, readWords, readReviews, readNotifications, readActivity, ensureDailyNotifications } = await import('@/services/db');
+  const { readProfile, readSettings, readLanguages, readWords, readReviews, readNotifications, readActivity, readWordPool, ensureDailyNotifications } = await import('@/services/db');
   const profile = await readProfile();
   if (!profile) return null;
-  const [settings, languages, words, reviews, notifications, activity] = await Promise.all([
+  const [settings, languages, words, reviews, notifications, activity, pool] = await Promise.all([
     db.readSettings(),
     db.readLanguages(profile.id),
     db.readWords(profile.id),
     db.readReviews(profile.id),
     db.readNotifications(profile.id),
     db.readActivity(profile.id, 30),
+    readWordPool().catch(() => [] as PoolWord[]),
   ]);
   const active = languages.find((l) => l.isActive) ?? languages[0] ?? null;
   if (active) {
@@ -88,6 +95,7 @@ async function loadUserData() {
     reviews,
     notifications,
     activity,
+    pool,
   };
 }
 
@@ -102,6 +110,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   reviews: [],
   notifications: [],
   activity: [],
+  pool: [],
   storagePersistent: isPersistent(),
   wordForm: null,
 
@@ -167,7 +176,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   async signOut() {
     await signOutBlocks(); // end the IAM session too, best-effort
     await db.clearSession();
-    set({ hasSession: false, profile: null, words: [], reviews: [], notifications: [], activity: [], languages: [], activeLanguageCode: null });
+    set({ hasSession: false, profile: null, words: [], reviews: [], notifications: [], activity: [], pool: [], languages: [], activeLanguageCode: null });
   },
 
   async updateProfile(patch) {
@@ -317,10 +326,38 @@ export const useAppStore = create<AppState>((set, get) => ({
       reviews: [],
       notifications: [],
       activity: [],
+      pool: [],
       languages: [],
       activeLanguageCode: null,
       settings: db.DEFAULT_SETTINGS,
     });
+  },
+
+  async addPoolWord(input) {
+    const created = await db.createPoolWord({
+      languageCode: input.languageCode,
+      word: input.word,
+      meaning: input.meaning ?? '',
+      exampleSentence: input.exampleSentence ?? '',
+      sentenceTranslation: input.sentenceTranslation ?? '',
+      source: input.source,
+      cefrLevel: input.cefrLevel ?? '',
+      letterKey: input.letterKey ?? '',
+      difficulty: input.difficulty ?? '',
+      notes: input.notes ?? '',
+    });
+    set((s) => ({ pool: [...s.pool, created] }));
+    return created;
+  },
+
+  async updatePoolWord(id, patch) {
+    await db.updatePoolWord(id, patch);
+    set((s) => ({ pool: s.pool.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
+  },
+
+  async removePoolWord(id) {
+    await db.deletePoolWord(id);
+    set((s) => ({ pool: s.pool.filter((p) => p.id !== id) }));
   },
 }));
 

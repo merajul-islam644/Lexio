@@ -7,6 +7,7 @@ import { Sparkles } from 'lucide-react';
 import { getLanguage, getSupportLanguage } from '@/config/languages';
 import { CEFR_IDS } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
+import { normalizeWordKey } from '@/lib/levels';
 import { formatDateLong, formatDateMedium, todayInTZ } from '@/utils/dates';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { chatJson, isAiConfigured, useAiConfigured } from '@/lib/ai';
@@ -42,12 +43,15 @@ export function WordFormDialog() {
   const closeWordForm = useAppStore((s) => s.closeWordForm);
   const saveWord = useAppStore((s) => s.saveWord);
   const editWord = useAppStore((s) => s.editWord);
+  const addPoolWord = useAppStore((s) => s.addPoolWord);
   const profile = useAppStore((s) => s.profile);
   const settings = useAppStore((s) => s.settings);
   const words = useAppStore((s) => s.words);
+  const poolWords = useAppStore((s) => s.pool);
   const open = Boolean(wordForm?.open);
   const language = getLanguage(wordForm?.languageCode ?? null);
   const isEdit = Boolean(wordForm?.word);
+  const isPool = !isEdit && Boolean(wordForm?.pool);
   const support = getSupportLanguage(profile?.preferredSupportLanguage ?? 'en');
   const { t } = useLocalization();
   const aiOk = useAiConfigured();
@@ -195,6 +199,8 @@ export function WordFormDialog() {
         throw e;
       }
     })();
+    // Pool mode keeps placement in the AI lesson's hands — the meta stage
+    // still drafts notes/level/letter for review, but only content is kept.
     const metaJob = (async () => {
       try {
         const res = await chatJson(
@@ -254,6 +260,33 @@ export function WordFormDialog() {
           letterKey: values.letterKey,
         });
         toast('Changes saved');
+      } else if (isPool) {
+        // Hard validation: the same word must not enter the pool twice, and
+        // a word already living in the vocabulary is refused outright.
+        const key = normalizeWordKey(values.word);
+        if (key) {
+          if (poolWords.some((p) => p.languageCode === wordForm.languageCode && normalizeWordKey(p.word) === key)) {
+            toast.error(t('mywords.alreadyInPool', '“{word}” is already waiting in My words', { word: values.word }));
+            return;
+          }
+          if (words.some((w) => w.languageCode === wordForm.languageCode && normalizeWordKey(w.word) === key)) {
+            toast.error(t('mywords.alreadyAdded', '“{word}” is already in your vocabulary', { word: values.word }));
+            return;
+          }
+        }
+        await addPoolWord({
+          languageCode: wordForm.languageCode,
+          word: values.word,
+          meaning: values.meaning,
+          exampleSentence: values.exampleSentence,
+          sentenceTranslation: values.sentenceTranslation,
+          source: 'user',
+          cefrLevel: values.cefrLevel,
+          letterKey: values.letterKey,
+          difficulty: values.difficulty,
+          notes: values.notes,
+        });
+        toast(t('mywords.addedToast', 'Added “{word}” to My words', { word: values.word }));
       } else {
         await saveWord(values, {
           languageCode: wordForm.languageCode,
@@ -406,6 +439,10 @@ export function WordFormDialog() {
             {isEdit ? (
               <span className="rounded-full bg-surface2 px-3 py-1 text-[12px] text-fg2">
                 Learning date {formatDateMedium(editing?.learningDate ?? today, profile?.preferredSupportLanguage ?? 'en')} — editing never moves a word to another day
+              </span>
+            ) : isPool ? (
+              <span className="rounded-full bg-accent-soft px-3 py-1 text-[12px] font-semibold text-accent-strong">
+                {t('mywords.saveNote', 'Will be added to My words — your next lesson places it into a letter page.')}
               </span>
             ) : (
               <span className="rounded-full bg-accent-soft px-3 py-1 text-[12px] font-semibold text-accent-strong">

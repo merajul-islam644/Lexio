@@ -103,15 +103,9 @@ export function DailyAccordion({
                   <div className="min-w-0 flex-1">
                     <p className="text-[14px] font-semibold">{t('letter.emptyTodayTitle', 'Nothing logged today yet')}</p>
                     <p className="text-[13px] text-fg2">
-                      {t('letter.emptyTodayText', 'This section appears every day automatically. Add your first “{letter}” word and it lands right here.', { letter: letterDisplay })}
+                      {t('letter.emptyTodayText', 'This section appears every day automatically — your next lesson fills it in.', { letter: letterDisplay })}
                     </p>
                   </div>
-                  {onAddForToday ? (
-                    <Button size="sm" onClick={onAddForToday}>
-                      <span className="text-base leading-none">+</span>
-                      {t('letter.addWord', 'Add word')}
-                    </Button>
-                  ) : null}
                 </div>
               ) : (
                 group.words.map((w) => renderWord(w))

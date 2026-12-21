@@ -9,6 +9,7 @@ import { Sparkles } from 'lucide-react';
 import { z } from 'zod';
 import { getLanguage, getSupportLanguage, isCefrLevel } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
+import { normalizeWordKey } from '@/lib/levels';
 import { findDuplicate } from '@/services/db';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { chatJson, useAiConfigured } from '@/lib/ai';
@@ -37,6 +38,8 @@ export interface AiWordImportProps {
   level?: CefrLevel | null;
   letter?: string | null;
   mode: 'paste' | 'suggest' | 'topic';
+  /** Pool mode: selections land in "My words" instead of a letter page — the lesson decides placement later. */
+  pool?: boolean;
   onAdded?: () => void;
 }
 
@@ -50,10 +53,12 @@ interface Candidate {
   saved?: boolean;
 }
 
-export function AiWordImport({ open, onOpenChange, languageCode, level = null, letter = null, mode: initialMode, onAdded }: AiWordImportProps) {
+export function AiWordImport({ open, onOpenChange, languageCode, level = null, letter = null, mode: initialMode, pool = false, onAdded }: AiWordImportProps) {
   const profile = useAppStore((s) => s.profile);
   const words = useAppStore((s) => s.words);
   const saveWord = useAppStore((s) => s.saveWord);
+  const addPoolWord = useAppStore((s) => s.addPoolWord);
+  const poolWords = useAppStore((s) => s.pool);
   const aiOk = useAiConfigured();
   const language = getLanguage(languageCode);
   const support = getSupportLanguage(profile?.preferredSupportLanguage ?? 'en');
@@ -182,36 +187,47 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
         return;
       }
       // Mark words already in the vocabulary so they cannot be saved twice.
-      for (const c of allClamped) {
-        if (!profile) break;
-        const dup = await findDuplicate({
-          userId: profile.id,
-          languageCode,
-          cefrLevel: c.level,
-          letterKey: c.letter,
-          word: c.word,
-        });
-        if (dup) c.saved = true;
-      }
-      // Exact match cannot see article/capitalisation variants ("Apfel" vs
-      // "der Apfel") — one AI pass marks those too. Best-effort.
-      const openCandidates = allClamped.filter((c) => !c.saved);
-      const existingList = words.filter((w) => w.languageCode === languageCode).slice(0, 80);
-      if (aiOk && profile && openCandidates.length > 0 && existingList.length > 0) {
-        try {
-          const res = await chatJson(
-            z.object({ variants: z.array(z.string()) }),
-            [
-              { role: 'system', content: `You spot duplicate vocabulary for a ${language.name} learner. Strict: the same word with or without its article, different capitalisation, or a spelling variant counts; genuinely different words never do.` },
-              { role: 'user', content: `Candidates: ${openCandidates.map((c) => c.word).join(', ')}\nExisting entries: ${existingList.map((w) => w.word).join(', ')}\n\nWhich candidates are duplicates or trivial variants of existing entries? Reply {"variants": ["<candidate>", …]} listing only candidate words; empty array when none.` },
-            ],
-            { maxTokens: 400, temperature: 0 },
-          );
-          for (const v of res.variants) {
-            const hit = allClamped.find((c) => !c.saved && c.word.toLowerCase() === v.trim().toLowerCase());
-            if (hit) hit.saved = true;
-          }
-        } catch { /* marking is best-effort; exact filter already ran */ }
+      if (pool) {
+        // Pool mode: refuse anything already waiting in My words OR already
+        // living in the vocabulary — articles and case folded away.
+        const poolKeys = new Set(poolWords.filter((p) => p.languageCode === languageCode).map((p) => normalizeWordKey(p.word)));
+        const vocabKeys = new Set(words.filter((w) => w.languageCode === languageCode).map((w) => normalizeWordKey(w.word)));
+        for (const c of allClamped) {
+          const k = normalizeWordKey(c.word);
+          if (poolKeys.has(k) || vocabKeys.has(k)) c.saved = true;
+        }
+      } else {
+        for (const c of allClamped) {
+          if (!profile) break;
+          const dup = await findDuplicate({
+            userId: profile.id,
+            languageCode,
+            cefrLevel: c.level,
+            letterKey: c.letter,
+            word: c.word,
+          });
+          if (dup) c.saved = true;
+        }
+        // Exact match cannot see article/capitalisation variants ("Apfel" vs
+        // "der Apfel") — one AI pass marks those too. Best-effort.
+        const openCandidates = allClamped.filter((c) => !c.saved);
+        const existingList = words.filter((w) => w.languageCode === languageCode).slice(0, 80);
+        if (aiOk && profile && openCandidates.length > 0 && existingList.length > 0) {
+          try {
+            const res = await chatJson(
+              z.object({ variants: z.array(z.string()) }),
+              [
+                { role: 'system', content: `You spot duplicate vocabulary for a ${language.name} learner. Strict: the same word with or without its article, different capitalisation, or a spelling variant counts; genuinely different words never do.` },
+                { role: 'user', content: `Candidates: ${openCandidates.map((c) => c.word).join(', ')}\nExisting entries: ${existingList.map((w) => w.word).join(', ')}\n\nWhich candidates are duplicates or trivial variants of existing entries? Reply {"variants": ["<candidate>", …]} listing only candidate words; empty array when none.` },
+              ],
+              { maxTokens: 400, temperature: 0 },
+            );
+            for (const v of res.variants) {
+              const hit = allClamped.find((c) => !c.saved && c.word.toLowerCase() === v.trim().toLowerCase());
+              if (hit) hit.saved = true;
+            }
+          } catch { /* marking is best-effort; exact filter already ran */ }
+        }
       }
       setItems([...allClamped]); // refresh rows with the saved-flags from marking
       const fresh = allClamped.filter((c) => !c.saved);
@@ -235,26 +251,43 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
       for (const it of items) {
         if (!checked.has(it.word.toLowerCase()) || it.saved) continue;
         try {
-          await saveWord({
-            word: it.word,
-            meaning: it.meaning,
-            exampleSentence: it.exampleSentence,
-            sentenceTranslation: it.sentenceTranslation,
-            notes: '',
-            difficulty: 'medium',
-            isFrequentlyForgotten: false,
-            learningStatus: 'not_learned',
-            cefrLevel: it.level,
-            letterKey: it.letter,
-          }, {
-            languageCode,
-            level: it.level,
-            letterKey: it.letter,
-          }, 'ai');
+          if (pool) {
+            // Pool mode: into "My words" — the next lesson places them.
+            await addPoolWord({
+              languageCode,
+              word: it.word,
+              meaning: it.meaning,
+              exampleSentence: it.exampleSentence,
+              sentenceTranslation: it.sentenceTranslation,
+              source: 'ai',
+              cefrLevel: it.level,
+              letterKey: it.letter,
+              difficulty: 'medium',
+            });
+          } else {
+            await saveWord({
+              word: it.word,
+              meaning: it.meaning,
+              exampleSentence: it.exampleSentence,
+              sentenceTranslation: it.sentenceTranslation,
+              notes: '',
+              difficulty: 'medium',
+              isFrequentlyForgotten: false,
+              learningStatus: 'not_learned',
+              cefrLevel: it.level,
+              letterKey: it.letter,
+            }, {
+              languageCode,
+              level: it.level,
+              letterKey: it.letter,
+            }, 'ai');
+          }
           ok += 1;
         } catch { /* count the failures, keep going */ }
       }
-      toast(t('ai.batchDoneToast', 'Added {n} words — filed under today.', { n: ok }));
+      toast(pool
+        ? t('mywords.poolDoneToast', 'Added {n} words to My words', { n: ok })
+        : t('ai.batchDoneToast', 'Added {n} words — filed under today.', { n: ok }));
       if (ok > 0) onAdded?.();
       close();
     } finally {
@@ -270,7 +303,7 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
         <DialogHeader title={t('ai.batchTitle', 'AI words')} onClose={close} />
         <DialogBody>
           <div className="mb-3 flex gap-1">
-            {(['suggest', 'paste', 'topic'] as const).map((m) => (
+            {(pool ? (['paste', 'topic'] as const) : (['suggest', 'paste', 'topic'] as const)).map((m) => (
               <button
                 key={m}
                 type="button"

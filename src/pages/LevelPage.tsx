@@ -1,16 +1,11 @@
-import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
 import { getCefrLevel, getLanguage, isCefrLevel } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { useLevelSummaries } from '@/hooks/useLetterCounts';
-import { useAiConfigured } from '@/lib/ai';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { LangMark, StatChip } from '@/components/ui/badge';
 import { LetterGrid } from '@/components/learning/LetterGrid';
-import { AiWordImport } from '@/components/learning/AiWordImport';
 import { Progress } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import NotFoundPage from './NotFoundPage';
 import type { CefrLevel } from '@/types';
 
@@ -20,8 +15,6 @@ export default function LevelPage() {
   const activeLanguageCode = useAppStore((s) => s.activeLanguageCode);
   const settings = useAppStore((s) => s.settings);
   const { t } = useLocalization();
-  const aiOk = useAiConfigured();
-  const [aiTopic, setAiTopic] = useState(false);
 
   // Hooks must run unconditionally — validate after.
   const summaries = useLevelSummaries(words, langParam ?? '');
@@ -61,27 +54,10 @@ export default function LevelPage() {
               {t('levelPage.targetPct', '{pct}% of {target} target', { pct, target })}
             </StatChip>
           ) : null}
-          {aiOk ? (
-            <Button variant="secondary" size="sm" onClick={() => setAiTopic(true)}>
-              <Sparkles className="h-3.5 w-3.5" />
-              {t('ai.topicBtn', 'Topic pack')}
-            </Button>
-          ) : null}
         </div>
       </div>
 
       <LetterGrid language={lang} level={level} summary={summary} />
-
-      {aiTopic ? (
-        <AiWordImport
-          open
-          onOpenChange={(o) => { if (!o) setAiTopic(false); }}
-          languageCode={lang.code}
-          level={level}
-          letter={null}
-          mode="topic"
-        />
-      ) : null}
     </section>
   );
 }

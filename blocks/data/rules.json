@@ -1,548 +1,5 @@
 {
-  "security": [
-    {
-      "schemaName": "UserProfile",
-      "operation": 0,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "UserProfile",
-      "operation": 1,
-      "policyType": 0,
-      "accessLevel": 1,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "UserProfile",
-      "operation": 2,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "UserProfile",
-      "operation": 3,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "LearningLanguage",
-      "operation": 0,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "LearningLanguage",
-      "operation": 1,
-      "policyType": 0,
-      "accessLevel": 1,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "LearningLanguage",
-      "operation": 2,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "LearningLanguage",
-      "operation": 3,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "LearningWord",
-      "operation": 0,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "LearningWord",
-      "operation": 1,
-      "policyType": 0,
-      "accessLevel": 1,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "LearningWord",
-      "operation": 2,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "LearningWord",
-      "operation": 3,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "WordReview",
-      "operation": 0,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "WordReview",
-      "operation": 1,
-      "policyType": 0,
-      "accessLevel": 1,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "WordReview",
-      "operation": 2,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "WordReview",
-      "operation": 3,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "AppNotification",
-      "operation": 0,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "AppNotification",
-      "operation": 1,
-      "policyType": 0,
-      "accessLevel": 1,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "AppNotification",
-      "operation": 2,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "AppNotification",
-      "operation": 3,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "ActivityEntry",
-      "operation": 0,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "ActivityEntry",
-      "operation": 1,
-      "policyType": 0,
-      "accessLevel": 1,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "ActivityEntry",
-      "operation": 2,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "ActivityEntry",
-      "operation": 3,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "AppSettings",
-      "operation": 0,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "AppSettings",
-      "operation": 1,
-      "policyType": 0,
-      "accessLevel": 1,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "AppSettings",
-      "operation": 2,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    },
-    {
-      "schemaName": "AppSettings",
-      "operation": 3,
-      "policyType": 0,
-      "accessLevel": 3,
-      "fieldNames": []
-    }
-  ],
   "policies": [
-    {
-      "schemaName": "UserProfile",
-      "policyName": "UserProfileOwnerRead",
-      "policyDescription": "Signed-in user touches only rows they created (READ)",
-      "policyType": 0,
-      "operation": 0,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "UserProfile",
-      "policyName": "UserProfileOwnerEdit",
-      "policyDescription": "Signed-in user touches only rows they created (EDIT)",
-      "policyType": 0,
-      "operation": 2,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "UserProfile",
-      "policyName": "UserProfileOwnerDelete",
-      "policyDescription": "Signed-in user touches only rows they created (DELETE)",
-      "policyType": 0,
-      "operation": 3,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "LearningLanguage",
-      "policyName": "LearningLanguageOwnerRead",
-      "policyDescription": "Signed-in user touches only rows they created (READ)",
-      "policyType": 0,
-      "operation": 0,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "LearningLanguage",
-      "policyName": "LearningLanguageOwnerEdit",
-      "policyDescription": "Signed-in user touches only rows they created (EDIT)",
-      "policyType": 0,
-      "operation": 2,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "LearningLanguage",
-      "policyName": "LearningLanguageOwnerDelete",
-      "policyDescription": "Signed-in user touches only rows they created (DELETE)",
-      "policyType": 0,
-      "operation": 3,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "LearningWord",
-      "policyName": "LearningWordOwnerRead",
-      "policyDescription": "Signed-in user touches only rows they created (READ)",
-      "policyType": 0,
-      "operation": 0,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "LearningWord",
-      "policyName": "LearningWordOwnerEdit",
-      "policyDescription": "Signed-in user touches only rows they created (EDIT)",
-      "policyType": 0,
-      "operation": 2,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "LearningWord",
-      "policyName": "LearningWordOwnerDelete",
-      "policyDescription": "Signed-in user touches only rows they created (DELETE)",
-      "policyType": 0,
-      "operation": 3,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "WordReview",
-      "policyName": "WordReviewOwnerRead",
-      "policyDescription": "Signed-in user touches only rows they created (READ)",
-      "policyType": 0,
-      "operation": 0,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "WordReview",
-      "policyName": "WordReviewOwnerEdit",
-      "policyDescription": "Signed-in user touches only rows they created (EDIT)",
-      "policyType": 0,
-      "operation": 2,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "WordReview",
-      "policyName": "WordReviewOwnerDelete",
-      "policyDescription": "Signed-in user touches only rows they created (DELETE)",
-      "policyType": 0,
-      "operation": 3,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "AppNotification",
-      "policyName": "AppNotificationOwnerRead",
-      "policyDescription": "Signed-in user touches only rows they created (READ)",
-      "policyType": 0,
-      "operation": 0,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "AppNotification",
-      "policyName": "AppNotificationOwnerEdit",
-      "policyDescription": "Signed-in user touches only rows they created (EDIT)",
-      "policyType": 0,
-      "operation": 2,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
-    {
-      "schemaName": "AppNotification",
-      "policyName": "AppNotificationOwnerDelete",
-      "policyDescription": "Signed-in user touches only rows they created (DELETE)",
-      "policyType": 0,
-      "operation": 3,
-      "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
-      "ruleGroup": {
-        "logicalOperator": 0,
-        "rules": [
-          {
-            "leftSource": 1,
-            "leftOperand": "CreatedBy",
-            "operator": 0,
-            "rightSource": 0,
-            "rightOperand": "UserId"
-          }
-        ],
-        "nestedGroups": []
-      }
-    },
     {
       "schemaName": "ActivityEntry",
       "policyName": "ActivityEntryOwnerRead",
@@ -550,8 +7,6 @@
       "policyType": 0,
       "operation": 0,
       "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
       "ruleGroup": {
         "logicalOperator": 0,
         "rules": [
@@ -560,11 +15,16 @@
             "leftOperand": "CreatedBy",
             "operator": 0,
             "rightSource": 0,
-            "rightOperand": "UserId"
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
           }
         ],
         "nestedGroups": []
-      }
+      },
+      "priority": 0,
+      "isAllowPolicy": true
     },
     {
       "schemaName": "ActivityEntry",
@@ -573,8 +33,6 @@
       "policyType": 0,
       "operation": 2,
       "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
       "ruleGroup": {
         "logicalOperator": 0,
         "rules": [
@@ -583,11 +41,16 @@
             "leftOperand": "CreatedBy",
             "operator": 0,
             "rightSource": 0,
-            "rightOperand": "UserId"
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
           }
         ],
         "nestedGroups": []
-      }
+      },
+      "priority": 0,
+      "isAllowPolicy": true
     },
     {
       "schemaName": "ActivityEntry",
@@ -596,8 +59,6 @@
       "policyType": 0,
       "operation": 3,
       "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
       "ruleGroup": {
         "logicalOperator": 0,
         "rules": [
@@ -606,11 +67,406 @@
             "leftOperand": "CreatedBy",
             "operator": 0,
             "rightSource": 0,
-            "rightOperand": "UserId"
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
           }
         ],
         "nestedGroups": []
-      }
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "AppNotification",
+      "policyName": "AppNotificationOwnerRead",
+      "policyDescription": "Signed-in user touches only rows they created (READ)",
+      "policyType": 0,
+      "operation": 0,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "AppNotification",
+      "policyName": "AppNotificationOwnerEdit",
+      "policyDescription": "Signed-in user touches only rows they created (EDIT)",
+      "policyType": 0,
+      "operation": 2,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "AppNotification",
+      "policyName": "AppNotificationOwnerDelete",
+      "policyDescription": "Signed-in user touches only rows they created (DELETE)",
+      "policyType": 0,
+      "operation": 3,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "LearningLanguage",
+      "policyName": "LearningLanguageOwnerRead",
+      "policyDescription": "Signed-in user touches only rows they created (READ)",
+      "policyType": 0,
+      "operation": 0,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "LearningLanguage",
+      "policyName": "LearningLanguageOwnerEdit",
+      "policyDescription": "Signed-in user touches only rows they created (EDIT)",
+      "policyType": 0,
+      "operation": 2,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "LearningLanguage",
+      "policyName": "LearningLanguageOwnerDelete",
+      "policyDescription": "Signed-in user touches only rows they created (DELETE)",
+      "policyType": 0,
+      "operation": 3,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "LearningWord",
+      "policyName": "LearningWordOwnerRead",
+      "policyDescription": "Signed-in user touches only rows they created (READ)",
+      "policyType": 0,
+      "operation": 0,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "LearningWord",
+      "policyName": "LearningWordOwnerEdit",
+      "policyDescription": "Signed-in user touches only rows they created (EDIT)",
+      "policyType": 0,
+      "operation": 2,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "LearningWord",
+      "policyName": "LearningWordOwnerDelete",
+      "policyDescription": "Signed-in user touches only rows they created (DELETE)",
+      "policyType": 0,
+      "operation": 3,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "UserProfile",
+      "policyName": "UserProfileOwnerRead",
+      "policyDescription": "Signed-in user touches only rows they created (READ)",
+      "policyType": 0,
+      "operation": 0,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "UserProfile",
+      "policyName": "UserProfileOwnerEdit",
+      "policyDescription": "Signed-in user touches only rows they created (EDIT)",
+      "policyType": 0,
+      "operation": 2,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "UserProfile",
+      "policyName": "UserProfileOwnerDelete",
+      "policyDescription": "Signed-in user touches only rows they created (DELETE)",
+      "policyType": 0,
+      "operation": 3,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "WordReview",
+      "policyName": "WordReviewOwnerRead",
+      "policyDescription": "Signed-in user touches only rows they created (READ)",
+      "policyType": 0,
+      "operation": 0,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "WordReview",
+      "policyName": "WordReviewOwnerEdit",
+      "policyDescription": "Signed-in user touches only rows they created (EDIT)",
+      "policyType": 0,
+      "operation": 2,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "WordReview",
+      "policyName": "WordReviewOwnerDelete",
+      "policyDescription": "Signed-in user touches only rows they created (DELETE)",
+      "policyType": 0,
+      "operation": 3,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
     },
     {
       "schemaName": "AppSettings",
@@ -619,8 +475,6 @@
       "policyType": 0,
       "operation": 0,
       "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
       "ruleGroup": {
         "logicalOperator": 0,
         "rules": [
@@ -629,11 +483,16 @@
             "leftOperand": "CreatedBy",
             "operator": 0,
             "rightSource": 0,
-            "rightOperand": "UserId"
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
           }
         ],
         "nestedGroups": []
-      }
+      },
+      "priority": 0,
+      "isAllowPolicy": true
     },
     {
       "schemaName": "AppSettings",
@@ -642,8 +501,6 @@
       "policyType": 0,
       "operation": 2,
       "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
       "ruleGroup": {
         "logicalOperator": 0,
         "rules": [
@@ -652,11 +509,16 @@
             "leftOperand": "CreatedBy",
             "operator": 0,
             "rightSource": 0,
-            "rightOperand": "UserId"
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
           }
         ],
         "nestedGroups": []
-      }
+      },
+      "priority": 0,
+      "isAllowPolicy": true
     },
     {
       "schemaName": "AppSettings",
@@ -665,8 +527,6 @@
       "policyType": 0,
       "operation": 3,
       "fieldNames": [],
-      "priority": 0,
-      "isAllowPolicy": true,
       "ruleGroup": {
         "logicalOperator": 0,
         "rules": [
@@ -675,11 +535,124 @@
             "leftOperand": "CreatedBy",
             "operator": 0,
             "rightSource": 0,
-            "rightOperand": "UserId"
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
           }
         ],
         "nestedGroups": []
-      }
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "WordPool",
+      "policyName": "WordPoolOwnerRead",
+      "policyDescription": "Signed-in user touches only rows they created (READ)",
+      "policyType": 0,
+      "operation": 0,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "WordPool",
+      "policyName": "WordPoolOwnerEdit",
+      "policyDescription": "Signed-in user touches only rows they created (EDIT)",
+      "policyType": 0,
+      "operation": 2,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    },
+    {
+      "schemaName": "WordPool",
+      "policyName": "WordPoolOwnerDelete",
+      "policyDescription": "Signed-in user touches only rows they created (DELETE)",
+      "policyType": 0,
+      "operation": 3,
+      "fieldNames": [],
+      "ruleGroup": {
+        "logicalOperator": 0,
+        "rules": [
+          {
+            "leftSource": 1,
+            "leftOperand": "CreatedBy",
+            "operator": 0,
+            "rightSource": 0,
+            "rightOperand": "UserId",
+            "rightOperands": [],
+            "staticValue": null,
+            "description": null
+          }
+        ],
+        "nestedGroups": []
+      },
+      "priority": 0,
+      "isAllowPolicy": true
+    }
+  ],
+  "security": [
+    {
+      "schemaName": "WordPool",
+      "operation": 0,
+      "policyType": 0,
+      "accessLevel": 3,
+      "fieldNames": []
+    },
+    {
+      "schemaName": "WordPool",
+      "operation": 1,
+      "policyType": 0,
+      "accessLevel": 1,
+      "fieldNames": []
+    },
+    {
+      "schemaName": "WordPool",
+      "operation": 2,
+      "policyType": 0,
+      "accessLevel": 3,
+      "fieldNames": []
+    },
+    {
+      "schemaName": "WordPool",
+      "operation": 3,
+      "policyType": 0,
+      "accessLevel": 3,
+      "fieldNames": []
     }
   ]
 }

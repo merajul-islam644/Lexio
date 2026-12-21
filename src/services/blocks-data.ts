@@ -14,7 +14,7 @@
 import { blocksClient } from '@/lib/blocks/client';
 import type {
   ActivityEntry, AppNotification, AppSettings, CefrLevel, LearningLanguageRecord,
-  LearningWord, UserProfile, WordReview,
+  LearningWord, PoolWord, UserProfile, WordReview,
 } from '@/types';
 
 type BlockRow = Record<string, unknown> & { ItemId?: string };
@@ -25,6 +25,7 @@ const languages = blocksClient.data.collection<BlockRow>('LearningLanguage', { f
 const profiles = blocksClient.data.collection<BlockRow>('UserProfile', { fields: ['displayName','email','avatarUrl','timeZone','preferredSupportLanguage'] });
 const notifications = blocksClient.data.collection<BlockRow>('AppNotification', { fields: ['type','title','message','key','isRead'] });
 const activity = blocksClient.data.collection<BlockRow>('ActivityEntry', { fields: ['type','wordId','detail','at'] });
+const wordPool = blocksClient.data.collection<BlockRow>('WordPool', { fields: ['languageCode','word','meaning','exampleSentence','sentenceTranslation','source','cefrLevel','letterKey','difficulty','notes'] });
 let settingsItemId: string | undefined;
 const settings = blocksClient.data.collection<BlockRow>('AppSettings', { fields: ['theme','dailyGoal','srsJson','levelTargetsJson','expandedLevels','expandedDatesJson','studyTimeJson'] });
 
@@ -159,6 +160,23 @@ export function mapActivity(r: BlockRow, userId: string): ActivityEntry {
   };
 }
 
+export function mapPoolWord(r: BlockRow): PoolWord {
+  return {
+    id: sys.id(r),
+    languageCode: String(r.languageCode ?? ''),
+    word: String(r.word ?? ''),
+    meaning: String(r.meaning ?? ''),
+    exampleSentence: String(r.exampleSentence ?? ''),
+    sentenceTranslation: String(r.sentenceTranslation ?? ''),
+    source: String(r.source ?? 'user') === 'ai' ? 'ai' : 'user',
+    cefrLevel: String(r.cefrLevel ?? ''),
+    letterKey: String(r.letterKey ?? ''),
+    difficulty: String(r.difficulty ?? ''),
+    notes: String(r.notes ?? ''),
+    addedAt: sys.created(r),
+  };
+}
+
 export function mapSettings(r: BlockRow): AppSettings | null {
   if (!r || !r.ItemId) return null;
   const parse = <T,>(v: unknown, fallback: T): T => {
@@ -240,6 +258,14 @@ export const data = {
     update: async (id: string, patch: Partial<ActivityEntry>) =>
       activity.update(id, userFields(patch as BlockRow)),
     delete: async (id: string) => activity.delete(id),
+  },
+  wordPool: {
+    list: async () => (await listAll(wordPool)).map(mapPoolWord),
+    create: async (p: Omit<PoolWord, 'id' | 'addedAt'>) =>
+      unwrap(await wordPool.create(userFields({ ...p } as BlockRow))),
+    update: async (id: string, patch: Partial<PoolWord>) =>
+      wordPool.update(id, userFields(patch as BlockRow)),
+    delete: async (id: string) => wordPool.delete(id),
   },
   settings: {
     get: async (): Promise<AppSettings | null> => mapSettings(one(await listAll(settings)) ?? {}),

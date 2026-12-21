@@ -39,29 +39,28 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <div className="mx-auto w-full max-w-[720px]">
-        <nav aria-label={t('settings.sectionsAria', 'Settings sections')} className="mb-5 flex gap-1 border-b border-line">
-          <NavLink
-            to="/settings/profile"
-            className={({ isActive }) => cn(
-              '-mb-px rounded-t-md border-b-2 px-4 py-2 text-[14px] font-semibold no-underline hover:bg-surface-hover',
-              isActive ? 'border-accent text-accent-strong' : 'border-transparent text-fg2',
-            )}
-          >
-            {t('settings.navProfile', 'Profile')}
-          </NavLink>
-          <NavLink
-            to="/settings/learning"
-            className={({ isActive }) => cn(
-              '-mb-px rounded-t-md border-b-2 px-4 py-2 text-[14px] font-semibold no-underline hover:bg-surface-hover',
-              isActive ? 'border-accent text-accent-strong' : 'border-transparent text-fg2',
-            )}
-          >
-            {t('settings.navLearning', 'Learning')}
-          </NavLink>
-        </nav>
+      <nav aria-label={t('settings.sectionsAria', 'Settings sections')} className="mb-5 flex gap-1 border-b border-line">
+        <NavLink
+          to="/settings/profile"
+          className={({ isActive }) => cn(
+            '-mb-px rounded-t-md border-b-2 px-4 py-2 text-[14px] font-semibold no-underline hover:bg-surface-hover',
+            isActive ? 'border-accent text-accent-strong' : 'border-transparent text-fg2',
+          )}
+        >
+          {t('settings.navProfile', 'Profile')}
+        </NavLink>
+        <NavLink
+          to="/settings/learning"
+          className={({ isActive }) => cn(
+            '-mb-px rounded-t-md border-b-2 px-4 py-2 text-[14px] font-semibold no-underline hover:bg-surface-hover',
+            isActive ? 'border-accent text-accent-strong' : 'border-transparent text-fg2',
+          )}
+        >
+          {t('settings.navLearning', 'Learning')}
+        </NavLink>
+      </nav>
 
-        <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4">
         {tab === 'profile' ? (
           <>
             <ProfileSection />
@@ -78,7 +77,6 @@ export default function SettingsPage() {
             <DataSection />
           </>
         )}
-        </div>
       </div>
     </section>
   );
@@ -109,14 +107,14 @@ function ProfileSection() {
       <div className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Label htmlFor="set-name" className="flex-col items-start gap-0.5"><span>{t('settings.displayName', 'Display name')}</span></Label>
-          <Input id="set-name" className="max-w-[300px] flex-1" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input id="set-name" className="max-w-[520px] flex-1" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Label htmlFor="set-email" className="flex-col items-start gap-0.5">
             <span>{t('settings.email', 'Email')}</span>
             <span className="text-xs font-normal text-fg2">{t('settings.emailNote', 'Never shared — stored locally only')}</span>
           </Label>
-          <Input id="set-email" type="email" className="max-w-[300px] flex-1" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Input id="set-email" type="email" className="max-w-[520px] flex-1" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div>
           <Button
@@ -161,7 +159,7 @@ function RegionSection() {
             <span>{t('settings.supportLang', 'Support language')}</span>
             <span className="text-xs font-normal text-fg2">{t('settings.supportLangNote', 'Used for the Meaning and Sentence translation fields')}</span>
           </Label>
-          <Select id="set-support" className="max-w-[300px] flex-1" value={support} onChange={(e) => setSupport(e.target.value)}>
+          <Select id="set-support" className="max-w-[520px] flex-1" value={support} onChange={(e) => setSupport(e.target.value)}>
             {SUPPORT_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name} · {l.nativeName}</option>)}
           </Select>
         </div>
@@ -170,7 +168,7 @@ function RegionSection() {
             <span>{t('settings.timeZone', 'Time zone')}</span>
             <span className="text-xs font-normal text-fg2">{t('settings.tzNote', 'Decides where “today” begins')}</span>
           </Label>
-          <div className="flex max-w-[340px] flex-1 items-center gap-2">
+          <div className="flex max-w-[520px] flex-1 items-center gap-2">
             <Input id="set-tz" value={tz} onChange={(e) => setTz(e.target.value)} className="flex-1" />
             <Button variant="secondary" size="sm" onClick={() => setTz(localTimeZone())}>{t('settings.detect', 'Detect')}</Button>
           </div>

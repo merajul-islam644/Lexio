@@ -39,28 +39,29 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <nav aria-label={t('settings.sectionsAria', 'Settings sections')} className="mb-5 flex gap-1 border-b border-line">
-        <NavLink
-          to="/settings/profile"
-          className={({ isActive }) => cn(
-            '-mb-px rounded-t-md border-b-2 px-4 py-2 text-[14px] font-semibold no-underline hover:bg-surface-hover',
-            isActive ? 'border-accent text-accent-strong' : 'border-transparent text-fg2',
-          )}
-        >
-          {t('settings.navProfile', 'Profile')}
-        </NavLink>
-        <NavLink
-          to="/settings/learning"
-          className={({ isActive }) => cn(
-            '-mb-px rounded-t-md border-b-2 px-4 py-2 text-[14px] font-semibold no-underline hover:bg-surface-hover',
-            isActive ? 'border-accent text-accent-strong' : 'border-transparent text-fg2',
-          )}
-        >
-          {t('settings.navLearning', 'Learning')}
-        </NavLink>
-      </nav>
+      <div className="mx-auto w-full max-w-[720px]">
+        <nav aria-label={t('settings.sectionsAria', 'Settings sections')} className="mb-5 flex gap-1 border-b border-line">
+          <NavLink
+            to="/settings/profile"
+            className={({ isActive }) => cn(
+              '-mb-px rounded-t-md border-b-2 px-4 py-2 text-[14px] font-semibold no-underline hover:bg-surface-hover',
+              isActive ? 'border-accent text-accent-strong' : 'border-transparent text-fg2',
+            )}
+          >
+            {t('settings.navProfile', 'Profile')}
+          </NavLink>
+          <NavLink
+            to="/settings/learning"
+            className={({ isActive }) => cn(
+              '-mb-px rounded-t-md border-b-2 px-4 py-2 text-[14px] font-semibold no-underline hover:bg-surface-hover',
+              isActive ? 'border-accent text-accent-strong' : 'border-transparent text-fg2',
+            )}
+          >
+            {t('settings.navLearning', 'Learning')}
+          </NavLink>
+        </nav>
 
-      <div className="flex max-w-[720px] flex-col gap-4">
+        <div className="flex flex-col gap-4">
         {tab === 'profile' ? (
           <>
             <ProfileSection />
@@ -77,6 +78,7 @@ export default function SettingsPage() {
             <DataSection />
           </>
         )}
+        </div>
       </div>
     </section>
   );

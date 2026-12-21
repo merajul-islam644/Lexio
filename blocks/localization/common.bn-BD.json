@@ -464,5 +464,8 @@
   "search.pageOf": "পৃষ্ঠা {page} / {total}",
   "search.prevPage": "পূর্ববর্তী",
   "search.nextPage": "পরবর্তী",
-  "search.perPage": "প্রতি পৃষ্ঠায়"
+  "search.perPage": "প্রতি পৃষ্ঠায়",
+  "onboarding.switcherHint": "এই মেনু থেকেই বেছে নিন কোন ভাষায় শিখতে চান — একসাথে একাধিক ভাষাও শিখতে পারেন; প্রতিটা শব্দ তার নিজের ভাষার নিচে থাকবে। যখন খুশি বদলাতে পারবেন!",
+  "onboarding.gotIt": "বুঝেছি",
+  "onboarding.switcherTitle": "বেছে নিন আপনার শেখার ভাষা!"
 }

@@ -472,6 +472,9 @@ export const DEFAULT_DICTIONARY: Record<string, string> = {
   "search.prevPage": "Previous",
   "search.nextPage": "Next",
   "search.perPage": "Per page",
+  "onboarding.switcherHint": "Choose from this menu which language you want to learn — you can learn several at once; every word lives under its own language. Switch anytime!",
+  "onboarding.gotIt": "Got it",
+  "onboarding.switcherTitle": "Pick your learning language!",
 };
 
 /** Blocks Localization modules the app loads at runtime. */

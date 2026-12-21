@@ -6,7 +6,6 @@ import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { useBlocksAuth } from '@/hooks/useBlocksAuth';
 import { LocalizationProvider } from '@/lib/i18n/LocalizationProvider';
-import { isLoginConfigured, loginCallbackUrl } from '@/lib/blocks/config';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ReviewSession } from '@/components/learning/ReviewSession';
 import Overview from '@/pages/Overview';
@@ -17,7 +16,6 @@ import SearchPage from '@/pages/SearchPage';
 import SettingsPage from '@/pages/SettingsPage';
 import ProfilePage from '@/pages/ProfilePage';
 import WelcomePage from '@/pages/WelcomePage';
-import LoginPage from '@/pages/LoginPage';
 import CallbackPage from '@/pages/CallbackPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 
@@ -64,28 +62,9 @@ function MainApp() {
     return <LoadingScreen label="Loading Lexio…" />;
   }
 
-  // Hosted-login gate: unauthenticated users only ever see the sign-in screen.
+  // Hosted-login gate: unauthenticated users see the sign-in card.
   if (blocksAuth === 'signedOut') {
-    if (isLoginConfigured()) {
-      return <LoginPage />;
-    }
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-app px-4">
-        <main
-          className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-float"
-          role="alert"
-        >
-          <h1 className="text-lg font-semibold text-fg">Login is not configured</h1>
-          <p className="mt-2 text-sm text-fg2">
-            Register this exact callback URL on the OIDC client, then set{' '}
-            <code>VITE_BLOCKS_OIDC_CLIENT_ID</code> in <code>.env</code>:
-          </p>
-          <p className="mt-2 break-all rounded-lg border border-line bg-app px-3 py-2 font-mono text-xs text-fg">
-            {loginCallbackUrl()}
-          </p>
-        </main>
-      </div>
-    );
+    return <WelcomePage hasProfile={false} />;
   }
 
   const signedIn = hasSession && Boolean(profile);

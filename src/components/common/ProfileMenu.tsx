@@ -36,7 +36,7 @@ export function ProfileMenu() {
         </div>
         <DropdownMenuItem onSelect={() => navigate('/profile')}>
           <span className="flex text-fg2"><User className="h-4 w-4" /></span>
-          {t('profile.profile', 'Profile')}
+          {t('nav.me', 'Profile')}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

@@ -35,7 +35,7 @@
   "theme.toastSystem": "Theme follows your system",
   "theme.toastOn": "{theme} theme on",
   "profile.menu": "Account menu",
-  "profile.profile": "Profile",
+  "nav.me": "Profile",
   "profile.learningPrefs": "Learning preferences",
   "profile.signOut": "Sign out",
   "profile.signedOutToast": "Signed out",

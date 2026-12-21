@@ -35,7 +35,7 @@
   "theme.toastSystem": "থিম সিস্টেম অনুসরণ করছে",
   "theme.toastOn": "{theme} থিম চালু",
   "profile.menu": "অ্যাকাউন্ট মেনু",
-  "profile.profile": "প্রোফাইল",
+  "nav.me": "প্রোফাইল",
   "profile.learningPrefs": "শেখার পছন্দসমূহ",
   "profile.signOut": "সাইন আউট",
   "profile.signedOutToast": "সাইন আউট হয়েছে",

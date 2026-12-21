@@ -1,37 +1,34 @@
 import { useState } from 'react';
-import { BookOpen, Calendar, Layers, RotateCcw } from 'lucide-react';
+import { BookOpen, Calendar, Layers, LogIn, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
-import { LANGUAGE_CATALOG, SUPPORT_LANGUAGES } from '@/config/languages';
+import { startLogin } from '@/lib/blocks/auth';
+import { isLoginConfigured, loginCallbackUrl } from '@/lib/blocks/config';
 import { useAppStore } from '@/store/useAppStore';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Select } from '@/components/ui/input';
 
-/** Onboarding gate: creates the local account, picks a first language. */
+/** Pre-auth gate: the Lexio sign-in card. After a hosted sign-in the
+ *  workspace is created automatically from the account's own details. */
 export default function WelcomePage({ hasProfile }: { hasProfile: boolean }) {
-  return hasProfile ? <WelcomeBack /> : <WelcomeForm />;
+  return hasProfile ? <WelcomeBack /> : <SignInCard />;
 }
 
-function WelcomeForm() {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [support, setSupport] = useState('en');
-  const [langCode, setLangCode] = useState('de');
-  const [demo, setDemo] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const createAccount = useAppStore((s) => s.createAccount);
+function SignInCard() {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { t } = useLocalization();
+  const configured = isLoginConfigured();
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
+  async function onSignIn() {
+    setError(null);
+    setPending(true);
     try {
-      await createAccount({ displayName: name, email, supportLanguage: support, firstLanguageCode: langCode, withDemo: demo });
+      await startLogin(); // navigates the browser to IAM on success
     } catch (err) {
-      setBusy(false);
-      toast.error(err instanceof Error ? err.message : t('welcome.setupFailedToast', 'Setup failed — please try again'));
+      setPending(false);
+      setError(err instanceof Error ? err.message : 'Could not start sign-in.');
     }
-  };
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-app p-8 [background-image:radial-gradient(52vw_42vh_at_12%_-8%,var(--accent-soft)_0%,transparent_62%),radial-gradient(44vw_38vh_at_105%_4%,var(--accent-softer)_0%,transparent_58%)] max-md:px-5">
@@ -57,48 +54,29 @@ function WelcomeForm() {
           <p className="mt-6 text-[12.5px] text-fg2">{t('welcome.privacy', 'Private by default — your workspace is tied to your Lexio account.')}</p>
         </div>
 
-        <form onSubmit={submit} noValidate className="flex flex-col gap-3.5 rounded-card border border-line bg-surface p-6 shadow-pop">
-          <h2 className="text-[18px] font-semibold">{t('welcome.formTitle', 'Set up your workspace')}</h2>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="wl-name">
-              <span>{t('welcome.name', 'Your name')}</span>
-              <span className="ml-auto text-xs font-normal text-fg3">{t('welcome.optional', 'optional')}</span>
-            </Label>
-            <Input id="wl-name" placeholder="e.g. Nadia" value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="wl-email">
-              <span>{t('welcome.email', 'Email')}</span>
-              <span className="ml-auto text-xs font-normal text-fg3">{t('welcome.optional', 'optional')}</span>
-            </Label>
-            <Input id="wl-email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="wl-support">{t('welcome.writeMeanings', 'I write meanings in')}</Label>
-            <Select id="wl-support" value={support} onChange={(e) => setSupport(e.target.value)}>
-              {SUPPORT_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name} · {l.nativeName}</option>)}
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="wl-lang">{t('welcome.learning', 'I’m learning')}</Label>
-            <Select id="wl-lang" value={langCode} onChange={(e) => setLangCode(e.target.value)}>
-              {LANGUAGE_CATALOG.map((l) => <option key={l.code} value={l.code}>{l.name} · {l.nativeName}</option>)}
-            </Select>
-          </div>
-          <label htmlFor="wl-demo" className="flex min-h-[44px] cursor-pointer items-center gap-2.5">
-            <input
-              id="wl-demo"
-              type="checkbox"
-              className="h-[18px] w-[18px] cursor-pointer accent-accent"
-              checked={demo}
-              onChange={(e) => setDemo(e.target.checked)}
-            />
-            <span className="text-[14px]">{t('welcome.demo', 'Explore first with sample German words')}</span>
-          </label>
-          <Button type="submit" size="lg" disabled={busy} className="mt-1.5">
-            {busy ? t('welcome.settingUp', 'Setting up…') : t('welcome.start', 'Start learning')}
-          </Button>
-        </form>
+        <div className="flex min-h-[320px] flex-col justify-center gap-4 rounded-card border border-line bg-surface p-8 shadow-pop">
+          <h2 className="text-[20px] font-semibold">{t('login.title', 'Sign in to Lexio')}</h2>
+          <p className="text-[13.5px] leading-relaxed text-fg2">
+            {t('login.subtitle', 'Your vocabulary, review schedule and progress are tied to your Lexio account.')}
+          </p>
+
+          {!configured ? (
+            <div role="alert" className="text-[13px] text-fg2">
+              {t('login.setupPrefix', 'Login is not configured in this build. Register this exact callback URL on the OIDC client, then set')}{' '}
+              <code className="break-all rounded-md border border-line bg-app px-2 py-1 font-mono text-xs">{loginCallbackUrl()}</code>{' '}
+              {t('login.setupSuffix', 'in .env:')}
+            </div>
+          ) : (
+            <Button size="lg" className="mt-3" disabled={pending} onClick={() => void onSignIn()}>
+              <LogIn className="h-4 w-4" />
+              {pending ? t('login.redirecting', 'Redirecting…') : t('login.signIn', 'Sign in')}
+            </Button>
+          )}
+
+          {error ? (
+            <p role="alert" className="text-[13px] text-danger-strong">{error}</p>
+          ) : null}
+        </div>
       </div>
     </div>
   );

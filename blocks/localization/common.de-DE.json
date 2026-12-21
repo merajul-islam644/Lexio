@@ -464,5 +464,8 @@
   "search.pageOf": "Seite {page} von {total}",
   "search.prevPage": "Zurück",
   "search.nextPage": "Weiter",
-  "search.perPage": "Pro Seite"
+  "search.perPage": "Pro Seite",
+  "onboarding.switcherHint": "Wähle aus diesem Menü, welche Sprache du lernen möchtest — du kannst sogar mehrere gleichzeitig lernen; jedes Wort gehört zu seiner Sprache. Wechsle jederzeit!",
+  "onboarding.gotIt": "Verstanden",
+  "onboarding.switcherTitle": "Wähle deine Lernsprache!"
 }

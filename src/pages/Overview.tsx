@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, EmptyState, Progress } from '@/components/ui/card';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { AiCoachCard } from '@/components/common/AiCoachCard';
+import { SwitcherHint } from '@/components/common/SwitcherHint';
 import { cn } from '@/utils/cn';
 
 const ENCOURAGEMENTS = [
@@ -294,7 +295,10 @@ export default function Overview() {
             <Search className="h-4 w-4" />
             {t('nav.search', 'Search')}
           </Link>
-          <LanguageSwitcher />
+          <div className="relative">
+            <LanguageSwitcher />
+            <SwitcherHint />
+          </div>
         </div>
       </div>
 

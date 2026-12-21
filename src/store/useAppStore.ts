@@ -6,6 +6,7 @@
 import { create } from 'zustand';
 import * as db from '@/services/db';
 import { signOutBlocks } from '@/lib/blocks/auth';
+import { blocksClient } from '@/lib/blocks/client';
 import { createLocalStorageAdapter, isPersistent, setAdapter, uid } from '@/services/storage';
 import { localTimeZone, todayInTZ } from '@/utils/dates';
 import type {
@@ -107,11 +108,26 @@ export const useAppStore = create<AppState>((set, get) => ({
   async bootstrap() {
     try {
       const hasSession = await db.readSession();
-      if (!hasSession) {
-        set({ booted: true, hasSession: false, profile: null });
-        return;
+      let data = hasSession ? await loadUserData() : null;
+      if (!data) {
+        // No local workspace yet — if the browser holds a Lexio account
+        // session, create the workspace from the account's own details
+        // (the old setup form is gone; sign-in IS the setup).
+        try {
+          const me = await blocksClient.iam.me() as { data?: { firstName?: string; lastName?: string; email?: string } } | null;
+          const d = me?.data;
+          if (d?.email) {
+            await this.createAccount({
+              displayName: [d.firstName, d.lastName].filter(Boolean).join(' ') || d.email.split('@')[0],
+              email: d.email,
+              supportLanguage: 'en',
+              firstLanguageCode: 'de',
+              withDemo: false,
+            });
+            data = await loadUserData();
+          }
+        } catch { /* not signed in to the Lexio account — show the sign-in card */ }
       }
-      const data = await loadUserData();
       if (!data) {
         set({ booted: true, hasSession: false, profile: null });
         return;

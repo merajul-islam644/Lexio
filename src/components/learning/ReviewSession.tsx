@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Eye, RotateCcw, Trophy, X } from 'lucide-react';
+import { Eye, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { z } from 'zod';
 import type { LanguageCatalogEntry, LearningWord, RecallRating } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
+import { chat, chatJson, useAiConfigured, useAiOutputLanguage } from '@/lib/ai';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/input';
 import { Progress } from '@/components/ui/card';
 import { cn } from '@/utils/cn';
 
@@ -29,8 +32,21 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [counts, setCounts] = useState<Record<RecallRating, number>>({ again: 0, hard: 0, good: 0, easy: 0 });
+  const aiOk = useAiConfigured();
+  const outLang = useAiOutputLanguage();
+  const [clozeMap, setClozeMap] = useState<Record<string, string>>({});
+  const [clozeBusy, setClozeBusy] = useState(false);
+  const [sentence, setSentence] = useState('');
+  const [grade, setGrade] = useState<{ verdict: 'correct' | 'close' | 'wrong'; feedback: string } | null>(null);
+  const [gradeBusy, setGradeBusy] = useState(false);
   const done = idx >= words.length;
   const word = words[idx];
+
+  // Fresh practice state per word.
+  useEffect(() => {
+    setSentence('');
+    setGrade(null);
+  }, [idx]);
 
   const rate = async (rating: RecallRating) => {
     if (busy || !word) return;
@@ -47,10 +63,51 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
     }
   };
 
+  /** AI cloze: blanks the target word out of its example sentence. */
+  const ensureCloze = async () => {
+    if (!word || !word.exampleSentence || clozeMap[word.id] || clozeBusy) return;
+    setClozeBusy(true);
+    try {
+      const text = await chat([
+        { role: 'system', content: 'You create recall exercises for language learners.' },
+        { role: 'user', content: `Target language: ${language?.name ?? ''}. Blank out the word "${word.word}" (or the exact inflected form that appears in the sentence) from this sentence, replacing it with _____ (five underscores):\n"${word.exampleSentence}"\nReturn ONLY the cloze sentence, nothing else.` },
+      ], { maxTokens: 500, temperature: 0 });
+      setClozeMap((m) => ({ ...m, [word.id]: text.trim() }));
+    } catch (err) {
+      toast.error(`${t('review.aiErr', 'AI request failed')} — ${err instanceof Error ? err.message : 'unknown error'}`);
+    } finally {
+      setClozeBusy(false);
+    }
+  };
+
+  /** AI grades the learner's own sentence; the rating stays the learner's call. */
+  const checkSentence = async () => {
+    if (!word || !sentence.trim() || gradeBusy) return;
+    setGradeBusy(true);
+    try {
+      const res = await chatJson(
+        z.object({ verdict: z.enum(['correct', 'close', 'wrong']), feedback: z.string().min(1) }),
+        [
+          { role: 'system', content: `You grade a ${language?.name ?? ''} learner's sentence. Target word: "${word.word}" (${word.meaning}). Encourage, never mock.` },
+          { role: 'user', content: `Learner's sentence: "${sentence.trim()}"\nJudge whether the target word is used correctly — form, placement, meaning. verdict: "correct" | "close" | "wrong". feedback: 1–2 short sentences in ${outLang.name} (${outLang.code}) — the learner's interface language — with one concrete improvement. JSON keys: verdict, feedback.` },
+        ],
+        { maxTokens: 600, temperature: 0.2 },
+      );
+      setGrade(res);
+    } catch (err) {
+      toast.error(`${t('review.aiErr', 'AI request failed')} — ${err instanceof Error ? err.message : 'unknown error'}`);
+    } finally {
+      setGradeBusy(false);
+    }
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onDone();
       if (done) return;
+      // While typing in the practice box, never hijack keys as shortcuts.
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
       if (e.key === ' ' && !revealed) {
         e.preventDefault();
         setRevealed(true);
@@ -126,6 +183,20 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
             {!revealed ? (
               <>
                 <p className="-mt-2 text-[13px] text-fg3">{t('review.revealHint', 'Recall the meaning, then reveal it.')}</p>
+                {aiOk && word.exampleSentence ? (
+                  <div className="w-full max-w-[520px]">
+                    {clozeMap[word.id] ? (
+                      <div className="rounded-btn bg-accent-soft px-4 py-2.5 text-left" aria-live="polite">
+                        <p className="text-[13px] font-semibold text-accent-strong">{t('review.clozeHint', 'Fill the blank yourself, then reveal.')}</p>
+                        <p className="mt-1 text-[15px]" lang={language?.code}>{clozeMap[word.id]}</p>
+                      </div>
+                    ) : null}
+                    <Button size="sm" variant="secondary" disabled={clozeBusy} onClick={() => void ensureCloze()} className="mt-2">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      {clozeBusy ? t('ai.thinking', 'Thinking…') : t('review.cloze', 'Cloze hint')}
+                    </Button>
+                  </div>
+                ) : null}
                 <Button size="lg" onClick={() => setRevealed(true)}>
                   <Eye className="h-[18px] w-[18px]" />
                   {t('review.reveal', 'Reveal meaning')}
@@ -144,6 +215,43 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
                   ) : null}
                   {word.notes ? <p className="text-[12.5px] italic text-fg2">{word.notes}</p> : null}
                 </div>
+                {aiOk ? (
+                  <div className="w-full rounded-btn border border-dashed border-line p-3.5 text-left">
+                    <label htmlFor="rs-sentence" className="text-[12.5px] font-semibold text-fg2">
+                      {t('review.writePrompt', 'Write your own sentence with this word (optional)')}
+                    </label>
+                    <Textarea
+                      id="rs-sentence"
+                      rows={2}
+                      className="mt-1.5"
+                      value={sentence}
+                      onChange={(e) => setSentence(e.target.value)}
+                      placeholder={t('review.writePlaceholder', `Write a sentence in ${language?.name ?? 'the target language'}…`)}
+                    />
+                    <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                      <Button size="sm" variant="secondary" disabled={gradeBusy || !sentence.trim()} onClick={() => void checkSentence()}>
+                        <Sparkles className="h-3.5 w-3.5" />
+                        {gradeBusy ? t('ai.thinking', 'Thinking…') : t('review.checkSentence', 'Check my sentence')}
+                      </Button>
+                      {grade ? (
+                        <span className={cn(
+                          'text-[13px] font-semibold',
+                          grade.verdict === 'correct' && 'text-success-strong',
+                          grade.verdict === 'close' && 'text-warning-strong',
+                          grade.verdict === 'wrong' && 'text-danger-strong',
+                        )}>
+                          {grade.verdict === 'correct'
+                            ? `✅ ${t('review.verdictCorrect', 'Good sentence!')}`
+                            : grade.verdict === 'close'
+                              ? `🟡 ${t('review.verdictClose', 'Almost —')}`
+                              : `🔴 ${t('review.verdictWrong', 'Not quite —')}`}
+                          {' '}
+                          {grade.feedback}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
                 <div className="mt-1.5 flex w-full flex-col gap-2.5">
                   <p className="text-[12.5px] font-semibold text-fg2">{t('review.ratePrompt', 'How well did you recall it?')}</p>
                   <div className="grid grid-cols-4 gap-2 max-sm:grid-cols-2">

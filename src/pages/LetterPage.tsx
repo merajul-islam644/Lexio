@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, Plus } from 'lucide-react';
+import { BookOpen, Plus, Sparkles } from 'lucide-react';
 import { getLanguage, getSupportLanguage, isCefrLevel, isValidLetter } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { formatDateLong, todayInTZ } from '@/utils/dates';
 import { fmt } from '@/utils/format';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
+import { useAiConfigured } from '@/lib/ai';
+import { AiWordImport } from '@/components/learning/AiWordImport';
 import type { CefrLevel, LearningWord } from '@/types';
 import { StatChip } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,6 +34,8 @@ export default function LetterPage() {
   const [visibleCount, setVisibleCount] = useState(INITIAL_DATES);
   const [flashId, setFlashId] = useState<string | null>(null);
   const [booted, setBooted] = useState(false);
+  const aiOk = useAiConfigured();
+  const [aiImport, setAiImport] = useState<'suggest' | 'paste' | null>(null);
   const wordRefs = useRef(new Map<string, HTMLDivElement>());
 
   const lang = getLanguage(langParam);
@@ -124,10 +128,18 @@ export default function LetterPage() {
             </div>
           </div>
         </div>
-        <Button onClick={openAdd} className="self-end max-md:self-stretch">
-          <Plus className="h-4 w-4" />
-          {t('letter.addWord', 'Add word')}
-        </Button>
+        <div className="flex items-center gap-2.5 self-end max-md:self-stretch">
+          {aiOk ? (
+            <Button variant="secondary" onClick={() => setAiImport('suggest')}>
+              <Sparkles className="h-4 w-4" />
+              {t('ai.letterBtn', 'AI words')}
+            </Button>
+          ) : null}
+          <Button onClick={openAdd}>
+            <Plus className="h-4 w-4" />
+            {t('letter.addWord', 'Add word')}
+          </Button>
+        </div>
       </div>
 
       {!booted ? (
@@ -141,7 +153,17 @@ export default function LetterPage() {
           icon={<BookOpen className="h-[22px] w-[22px]" />}
           title={t('letter.emptyTitle', 'No words under {letter} yet', { letter: letterDisplay })}
           text={t('letter.emptyText', 'Add your first “{letter}” word — it will be filed under today’s date.', { letter: letterDisplay })}
-          action={<Button onClick={openAdd}><Plus className="h-4 w-4" /> {t('letter.addWord', 'Add word')}</Button>}
+          action={(
+            <div className="flex flex-wrap justify-center gap-2.5">
+              {aiOk ? (
+                <Button variant="secondary" onClick={() => setAiImport('suggest')}>
+                  <Sparkles className="h-4 w-4" />
+                  {t('ai.letterBtn', 'AI words')}
+                </Button>
+              ) : null}
+              <Button onClick={openAdd}><Plus className="h-4 w-4" /> {t('letter.addWord', 'Add word')}</Button>
+            </div>
+          )}
         />
       ) : (
         <>
@@ -183,6 +205,18 @@ export default function LetterPage() {
           ) : null}
         </>
       )}
+
+      {aiImport ? (
+        <AiWordImport
+          open
+          onOpenChange={(o) => { if (!o) setAiImport(null); }}
+          languageCode={lang.code}
+          level={levelParam as CefrLevel}
+          letter={letterKey}
+          mode={aiImport}
+          onAdded={() => setVisibleCount((c) => Math.max(c, INITIAL_DATES))}
+        />
+      ) : null}
     </section>
   );
 }

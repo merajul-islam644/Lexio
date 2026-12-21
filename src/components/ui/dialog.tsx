@@ -15,7 +15,7 @@ function DialogContent({ className, children, size = 'md', ...props }: React.Com
       <DialogPrimitive.Overlay className="fixed inset-0 z-[90] overflow-y-auto bg-[rgba(13,16,26,0.44)] backdrop-blur-[2px] transition-opacity data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 dark:bg-[rgba(2,4,10,0.6)]" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed left-1/2 top-[5vh] z-[90] flex max-h-[90vh] w-[calc(100%-32px)] -translate-x-1/2 flex-col rounded-card border border-line bg-surface shadow-float outline-none',
+          'fixed left-1/2 top-1/2 z-[90] flex max-h-[90vh] w-[calc(100%-32px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-card border border-line bg-surface shadow-float outline-none',
           size === 'sm' && 'max-w-[400px]',
           size === 'md' && 'max-w-[560px]',
           size === 'lg' && 'max-w-[760px]',

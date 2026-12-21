@@ -463,8 +463,8 @@ export default function Overview() {
           </Card>
       </Card>
 
-      <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)] items-start gap-4 max-lg:grid-cols-1">
-        <div className="flex min-w-0 flex-col gap-4">
+      <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)] items-stretch gap-4 max-lg:grid-cols-1">
+        <div className="flex min-w-0 flex-col gap-4 [&>*]:h-full [&>*]:min-h-0 [&_>*.rounded-card]:flex [&_>*.rounded-card]:flex-col">
           <Card>
             <CardHeader>
               <CardTitle>{t('overview.byLevel', 'Vocabulary by level')}</CardTitle>
@@ -506,7 +506,7 @@ export default function Overview() {
           </Card>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4 max-lg:order-first">
+        <div className="flex min-w-0 flex-col gap-4 max-lg:order-first [&>*]:h-full [&>*]:min-h-0 [&_>*.rounded-card]:flex [&_>*.rounded-card]:flex-col">
           <Card>
             <CardHeader>
               <CardTitle>{t('overview.queueTitle', 'Review queue')}</CardTitle>

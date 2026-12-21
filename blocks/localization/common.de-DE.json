@@ -443,5 +443,21 @@
   "settings.targetWords": "Wörter",
   "settings.deleteAllNote": "Entfernt alle Wörter, Wiederholungen und Einstellungen aus deinem Konto. Der Bestätigungsdialog fragt vorher nach.",
   "settings.setActive": "Lernen beginnen",
-  "settings.switchedToast": "Du lernst jetzt {name}"
+  "settings.switchedToast": "Du lernst jetzt {name}",
+  "overview.makeMyLesson": "Meine Lektion erstellen",
+  "overview.makingLesson": "Lektion wird erstellt… ({done}/{total})",
+  "overview.lessonReady": "Lektion bereit — {n} neue Wörter heute",
+  "overview.lessonComplete": "Die Lektion von heute ist schon komplett",
+  "overview.lessonNone": "Die KI konnte keine Lektion erstellen — versuch es nochmal",
+  "overview.lessonStarted": "Die heutige Lektion für {n} Buchstaben-Seiten wird erstellt — ein paar Minuten…",
+  "overview.batchSkipped": "Buchstaben-Gruppen übersprungen — führe Make my lesson erneut aus",
+  "overview.tryAgain": "Erneut versuchen",
+  "overview.cancelLesson": "Abbrechen",
+  "overview.cancellingLesson": "Es wird gestoppt — erstellte Wörter bleiben.",
+  "overview.lessonCancelled": "Lektion gestoppt — {n} Wörter hinzugefügt. Starte „Make my lesson“ jederzeit erneut, um weiterzumachen.",
+  "overview.noWordsForLetter": "Keine gebräuchlichen Wörter für diesen Buchstaben gefunden",
+  "overview.lettersNoWords": "Buchstaben hatten keine gebräuchlichen Wörter",
+  "coach.stageInsight": "Einblick",
+  "coach.stageFocus": "Vorschläge",
+  "coach.generating": "Wird erstellt… ({done}/{total})"
 }

@@ -10,6 +10,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { formatDateLong, formatDateMedium, todayInTZ } from '@/utils/dates';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { chatJson, isAiConfigured, useAiConfigured } from '@/lib/ai';
+import { cn } from '@/utils/cn';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
@@ -51,7 +52,10 @@ export function WordFormDialog() {
   const { t } = useLocalization();
   const aiOk = useAiConfigured();
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiContentBusy, setAiContentBusy] = useState(false);
+  const [aiMetaBusy, setAiMetaBusy] = useState(false);
   const [aiVariant, setAiVariant] = useState<string | null>(null);
+  const [variantBusy, setVariantBusy] = useState(false);
   const variantCheckedRef = useRef('');
 
   const defaultValues = useMemo<FormValues>(() => ({
@@ -127,6 +131,7 @@ export function WordFormDialog() {
     const timer = setTimeout(async () => {
       variantCheckedRef.current = checkKey;
       setAiVariant(null);
+      setVariantBusy(true);
       try {
         const candidates = words
           .filter((w) => w.languageCode === (wordForm?.languageCode ?? '')
@@ -146,7 +151,7 @@ export function WordFormDialog() {
         if (res.variantOf) {
           setAiVariant(t('ai.variantOf', 'AI: looks like a variant of “{word}” — same word?', { word: res.variantOf }));
         }
-      } catch { setAiVariant(null); }
+      } catch { setAiVariant(null); } finally { setVariantBusy(false); }
     }, 900);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -154,8 +159,9 @@ export function WordFormDialog() {
 
   if (!open || !wordForm || !language) return null;
 
-  /** One gateway call drafts the whole form around the typed word; the
-   * learner reviews everything before saving (AI suggests, human saves). */
+  /** AI fill, streamed as two parallel stages: content (meaning, example,
+   *  translation) and meta (notes, level, letter, difficulty). Each stage
+   *  fills its fields the moment it lands; the learner reviews before save. */
   const aiFill = async () => {
     const wordText = getValues('word').trim();
     if (!wordText) {
@@ -163,46 +169,73 @@ export function WordFormDialog() {
       return;
     }
     setAiBusy(true);
-    try {
-      const alphabet = language.alphabet.map((l) => l.key).join('');
-      const out = await chatJson(
-        z.object({
-          meaning: z.string().min(1),
-          exampleSentence: z.string(),
-          sentenceTranslation: z.string(),
-          notes: z.string(),
-          cefrLevel: z.string(),
-          letterKey: z.string(),
-          difficulty: z.string(),
-        }),
-        [
-          { role: 'system', content: `You help a language learner capture vocabulary precisely. Target language: ${language.name}. Support language for meanings, translations and notes: ${support.name}. The learner files words under CEFR levels (A1–C2) and alphabet letters.` },
-          { role: 'user', content: `Word: "${wordText}"\nProvide: meaning (concise, in ${support.name}); exampleSentence (a natural everyday sentence in ${language.name}); sentenceTranslation (that sentence in ${support.name}); notes (one short grammar or pronunciation hint in ${support.name}); cefrLevel (A1|A2|B1|B2|C1|C2 — the typical vocabulary level of this word); letterKey (exactly one character — the word's first letter ignoring articles like der/die/das/a/an/le/la, from this alphabet: ${alphabet}); difficulty (easy|medium|hard for a typical learner).` },
-        ],
-        { maxTokens: 1200, temperature: 0.3 },
-      );
-      if (out.meaning.trim()) setValue('meaning', out.meaning.trim(), { shouldValidate: true });
-      setValue('exampleSentence', out.exampleSentence.trim());
-      setValue('sentenceTranslation', out.sentenceTranslation.trim());
-      setValue('notes', out.notes.trim());
-      if (out.difficulty === 'easy' || out.difficulty === 'medium' || out.difficulty === 'hard') {
-        setValue('difficulty', out.difficulty satisfies Difficulty);
+    setAiContentBusy(true);
+    setAiMetaBusy(true);
+    const alphabet = language.alphabet.map((l) => l.key).join('');
+    const contentJob = (async () => {
+      try {
+        const res = await chatJson(
+          z.object({
+            meaning: z.string().min(1),
+            exampleSentence: z.string(),
+            sentenceTranslation: z.string(),
+          }),
+          [
+            { role: 'system', content: `You help a language learner capture vocabulary precisely. Target language: ${language.name}. Support language for meanings and translations: ${support.name}.` },
+            { role: 'user', content: `Word: "${wordText}"\nProvide: meaning (concise, in ${support.name}); exampleSentence (a natural everyday sentence in ${language.name}); sentenceTranslation (that sentence in ${support.name}). JSON keys: meaning, exampleSentence, sentenceTranslation.` },
+          ],
+          { maxTokens: 1200, temperature: 0.3, timeoutMs: 90000 },
+        );
+        if (res.meaning.trim()) setValue('meaning', res.meaning.trim(), { shouldValidate: true });
+        setValue('exampleSentence', res.exampleSentence.trim());
+        setValue('sentenceTranslation', res.sentenceTranslation.trim());
+        setAiContentBusy(false);
+      } catch (e) {
+        setAiContentBusy(false);
+        throw e;
       }
-      if (CEFR_IDS.includes(out.cefrLevel as CefrLevel)) setValue('cefrLevel', out.cefrLevel as CefrLevel);
-      const aiLetter = language.alphabet.find((l) => l.key.toLowerCase() === out.letterKey.trim().toLowerCase());
-      if (aiLetter) {
-        setValue('letterKey', aiLetter.key);
-      } else {
-        const first = (wordText.replace(/^[^\p{L}\p{N}]+/u, '')[0] ?? '').toUpperCase();
-        const fallback = language.alphabet.find((l) => l.key.toUpperCase() === first);
-        if (fallback) setValue('letterKey', fallback.key);
+    })();
+    const metaJob = (async () => {
+      try {
+        const res = await chatJson(
+          z.object({
+            notes: z.string(),
+            cefrLevel: z.string(),
+            letterKey: z.string(),
+            difficulty: z.string(),
+          }),
+          [
+            { role: 'system', content: `You help a language learner capture vocabulary precisely. Target language: ${language.name}. Support language for notes: ${support.name}.` },
+            { role: 'user', content: `Word: "${wordText}"\nProvide: notes (one short grammar or pronunciation hint in ${support.name}); cefrLevel (A1|A2|B1|B2|C1|C2 — the typical vocabulary level of this word); letterKey (exactly one character — the word's first letter ignoring articles like der/die/das/a/an/le/la, from this alphabet: ${alphabet}); difficulty (easy|medium|hard for a typical learner). JSON keys: notes, cefrLevel, letterKey, difficulty.` },
+          ],
+          { maxTokens: 1200, temperature: 0.3, timeoutMs: 90000 },
+        );
+        setValue('notes', res.notes.trim());
+        if (res.difficulty === 'easy' || res.difficulty === 'medium' || res.difficulty === 'hard') {
+          setValue('difficulty', res.difficulty satisfies Difficulty);
+        }
+        if (CEFR_IDS.includes(res.cefrLevel as CefrLevel)) setValue('cefrLevel', res.cefrLevel as CefrLevel);
+        const aiLetter = language.alphabet.find((l) => l.key.toLowerCase() === res.letterKey.trim().toLowerCase());
+        if (aiLetter) {
+          setValue('letterKey', aiLetter.key);
+        } else {
+          const first = (wordText.replace(/^[^\p{L}\p{N}]+/u, '')[0] ?? '').toUpperCase();
+          const fallback = language.alphabet.find((l) => l.key.toUpperCase() === first);
+          if (fallback) setValue('letterKey', fallback.key);
+        }
+        setAiMetaBusy(false);
+      } catch (e) {
+        setAiMetaBusy(false);
+        throw e;
       }
-      toast(t('ai.filledToast', 'AI draft filled — review it, then save.'));
-    } catch (err) {
-      toast.error(`${t('ai.fillErr', 'AI assist failed')} — ${err instanceof Error ? err.message : 'unknown error'}`);
-    } finally {
-      setAiBusy(false);
-    }
+    })();
+    const results = await Promise.allSettled([contentJob, metaJob]);
+    const failedAny = results.some((r) => r.status === 'rejected');
+    const doneAny = results.some((r) => r.status === 'fulfilled');
+    if (doneAny && !failedAny) toast(t('ai.filledToast', 'AI draft filled — review it, then save.'));
+    else if (doneAny && failedAny) toast(t('ai.partialToast', 'Partly filled — the rest did not come through.'));
+    else toast.error(`${t('ai.fillErr', 'AI assist failed')} — try again`);
+    setAiBusy(false);
   };
 
   const onSubmit = handleSubmit(async (values) => {
@@ -250,7 +283,18 @@ export function WordFormDialog() {
                   <Sparkles className="h-3.5 w-3.5" />
                   {aiBusy ? t('ai.thinking', 'Thinking…') : t('ai.fillAll', 'AI fill')}
                 </Button>
-                <span className="text-[12px] text-fg3">{t('ai.fillHint', 'Drafts meaning, example, translation, notes, level and letter — you review before saving.')}</span>
+                {aiBusy ? (
+                  <span className="flex items-center gap-1" aria-live="polite">
+                    <span className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-bold', aiContentBusy ? 'animate-pulse border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface2 text-success-strong')}>
+                      {t('ai.stageContent', 'Meaning & example')}{aiContentBusy ? ' ⟳' : ' ✓'}
+                    </span>
+                    <span className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-bold', aiMetaBusy ? 'animate-pulse border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface2 text-success-strong')}>
+                      {t('ai.stageMeta', 'Notes & level')}{aiMetaBusy ? ' ⟳' : ' ✓'}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-[12px] text-fg3">{t('ai.fillHint', 'Drafts meaning, example, translation, notes, level and letter — you review before saving.')}</span>
+                )}
               </>
             ) : (
               <span className="text-[12px] text-fg3">{t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.')}</span>
@@ -267,6 +311,7 @@ export function WordFormDialog() {
                 {...register('word')} />
               {errors.word ? <p role="alert" className="text-[12.5px] text-danger-strong">{errors.word.message}</p> : null}
               {duplicate ? <p className="text-[12.5px] text-warning-strong">{duplicate}</p> : null}
+              {variantBusy ? <p className="text-[12px] text-fg3" role="status">✨ {t('ai.variantChecking', 'Checking for variants…')}</p> : null}
               {aiVariant ? <p className="text-[12.5px] text-warning-strong">✨ {aiVariant}</p> : null}
             </div>
 

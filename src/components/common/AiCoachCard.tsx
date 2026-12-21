@@ -159,7 +159,7 @@ export function AiCoachCard(props: AiCoachCardProps) {
         <Button size="sm" variant="secondary" disabled={busy} onClick={() => void generate()}>
           <Sparkles className="h-3.5 w-3.5" />
           {busy
-            ? t('coach.generating', 'Generating… ({done}/{total})', { done: doneCount, total: 2 })
+            ? t('coach.generating', 'Generating… ({completed}/{total})', { completed: doneCount, total: 2 })
             : (insight || focus.length ? t('coach.regenerate', 'Regenerate') : t('coach.get', 'Get insight'))}
         </Button>
         {busy ? (

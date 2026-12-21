@@ -479,7 +479,7 @@ export default function Overview() {
                     <Button onClick={() => void makeMyLesson()} disabled={making}>
                       <Sparkles className="h-4 w-4" />
                       {making
-                        ? t('overview.makingLesson', 'Making {level} lesson… ({done}/{total})', { level: targetLevel, done: 0, total: 0 })
+                        ? t('overview.makingLesson', 'Making {level} lesson… ({completed}/{total})', { level: targetLevel, completed: 0, total: 0 })
                         : t('overview.makeMyLessonLevel', 'Make my {level} lesson', { level: targetLevel })}
                     </Button>
                     <Button variant="secondary" onClick={() => navigate('/my-words')}>
@@ -561,9 +561,9 @@ export default function Overview() {
                         <Button onClick={() => void makeMyLesson()} disabled={making}>
                           <Sparkles className="h-4 w-4" />
                           {making
-                            ? t('overview.makingLesson', 'Making {level} lesson… ({done}/{total})', {
+                            ? t('overview.makingLesson', 'Making {level} lesson… ({completed}/{total})', {
                                 level: targetLevel,
-                                done: Object.values(lessonStatus).filter((s) => s === 'done').length,
+                                completed: Object.values(lessonStatus).filter((s) => s === 'done').length,
                                 total: Object.keys(lessonStatus).length,
                               })
                             : hasFailed

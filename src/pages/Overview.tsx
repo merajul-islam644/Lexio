@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -34,6 +34,14 @@ const ENCOURAGEMENTS = [
   'Every review makes the next one light.',
   'Write it once, meet it again soon.',
 ];
+
+/** Lesson-builder run state that must survive Overview unmounts — the
+ *  workers keep generating while the user browses other pages, and the
+ *  store-level progress UI shows it when they come back. */
+type LessonLetterStatus = 'queued' | 'making' | 'done' | 'empty' | 'failed';
+const lessonCancelRef = { current: false };
+const lessonStatusRef = { current: {} as Record<string, LessonLetterStatus> };
+const lessonGatePassedRef = { current: null as string | null };
 
 const ACTIVITY_META: Record<ActivityType, { icon: React.ReactNode; key?: string; text?: string }> = {
   word_added: { icon: <Plus className="h-3.5 w-3.5" />, key: 'activity.added', text: 'Added “{word}”' },
@@ -72,13 +80,12 @@ export default function Overview() {
   const navigate = useNavigate();
   const { t } = useLocalization();
   const aiOk = useAiConfigured();
-  const [making, setMaking] = useState(false);
-  const cancelRef = useRef(false);
+  const lessonRun = useAppStore((s) => s.lessonRun);
+  const setLessonRun = useAppStore((s) => s.setLessonRun);
+  const making = lessonRun.making;
+  const lessonStatus = lessonRun.statuses;
+  const poolNote = lessonRun.note;
   const [gate, setGate] = useState<null | { variant: 'incomplete'; words: LearningWord[] } | { variant: 'quiz'; questions: GateQuestion[] }>(null);
-  const gatePassedRef = useRef<string | null>(null);
-  const lessonStatusRef = useRef<Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>>({});
-  const [lessonStatus, setLessonStatus] = useState<Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>>({});
-  const [poolNote, setPoolNote] = useState<string | null>(null);
   const timeLabels = {
     justNow: t('time.justNow', 'just now'),
     minAgo: t('time.minAgo', '{n}m ago'),
@@ -153,7 +160,7 @@ export default function Overview() {
 
   /** Stop claiming new letters; in-flight ones finish (their words stay). */
   const cancelLesson = () => {
-    cancelRef.current = true;
+    lessonCancelRef.current = true;
     toast(t('overview.cancellingLesson', 'Stopping — words already created will stay.'));
   };
 
@@ -172,7 +179,7 @@ export default function Overview() {
     // quick check passed before a new lesson is generated. Once passed for
     // a given day it stays open for the rest of the session.
     const yesterday = addDaysStr(today, -1);
-    if (gatePassedRef.current !== yesterday) {
+    if (lessonGatePassedRef.current !== yesterday) {
       const lessonWords = stats.mine.filter((w) => w.learningDate === yesterday);
       if (lessonWords.length > 0) {
         const unlearned = lessonWords.filter((w) => w.learningStatus !== 'learned');
@@ -185,7 +192,7 @@ export default function Overview() {
       }
     }
     const goal = settings.dailyGoal;
-    setPoolNote(null);
+    setLessonRun({ note: null });
     const todayCount = new Map<string, number>();
     for (const w of stats.mine) {
       if (w.learningDate === today && w.cefrLevel === targetLevel) {
@@ -200,9 +207,9 @@ export default function Overview() {
     const poolWords = pool.filter((p) => p.languageCode === lang.code);
     let poolAdded = 0;
     if (poolWords.length > 0) {
-      setMaking(true);
-      cancelRef.current = false;
-      setPoolNote(t('mywords.poolWorking', 'My words…'));
+      setLessonRun({ making: true });
+      lessonCancelRef.current = false;
+      setLessonRun({ note: t('mywords.poolWorking', 'My words…') });
       try {
         const poolSchema = z.array(z.object({
           word: z.string().min(1),
@@ -251,11 +258,11 @@ export default function Overview() {
             poolAdded += 1;
           } catch { /* skip the failing word, keep the lesson going */ }
         }
-        if (poolAdded > 0) setPoolNote(t('overview.fromMyWords', '{n} from My words', { n: poolAdded }));
-        else setPoolNote(null);
+        if (poolAdded > 0) setLessonRun({ note: t('overview.fromMyWords', '{n} from My words', { n: poolAdded }) });
+        else setLessonRun({ note: null });
       } catch (poolErr) {
         console.error('[My words] pool placement failed:', poolErr);
-        setPoolNote(null);
+        setLessonRun({ note: null });
         toast(t('overview.poolSkipped', 'My words could not be placed — building the lesson without them'));
       }
     }
@@ -263,8 +270,8 @@ export default function Overview() {
       .map((l) => ({ letter: l.key, need: Math.max(0, goal - (todayCount.get(l.key) ?? 0)) }))
       .filter((p) => p.need > 0);
     if (plan.length === 0) {
-      setMaking(false);
-      setPoolNote(null);
+      setLessonRun({ making: false });
+      setLessonRun({ note: null });
       if (poolAdded > 0) {
         toast.success(t('overview.lessonReady', '{level} lesson ready — {n} new words today', { n: poolAdded, level: targetLevel }));
       } else {
@@ -272,10 +279,10 @@ export default function Overview() {
       }
       return;
     }
-    setMaking(true);
-    cancelRef.current = false;
+    setLessonRun({ making: true });
+    lessonCancelRef.current = false;
     lessonStatusRef.current = Object.fromEntries(plan.map((p) => [p.letter, 'queued' as const]));
-    setLessonStatus(lessonStatusRef.current);
+    setLessonRun({ statuses: lessonStatusRef.current });
     toast.info(t('overview.lessonStarted', 'Building today’s {level} lesson for {n} letter pages — a few minutes…', { n: plan.length, level: targetLevel }));
     const existing = new Set(stats.mine.map((w) => `${w.letterKey}|${normalizeWordKey(w.word)}`));
     const lessonSchema = z.array(z.object({
@@ -289,11 +296,11 @@ export default function Overview() {
     let emptyLetters = 0;
     const setLetterStatus = (letter: string, st: 'queued' | 'making' | 'done' | 'empty' | 'failed') => {
       lessonStatusRef.current = { ...lessonStatusRef.current, [letter]: st };
-      setLessonStatus(lessonStatusRef.current);
+      setLessonRun({ statuses: lessonStatusRef.current });
     };
     const worker = async () => {
       for (;;) {
-        if (cancelRef.current) return;
+        if (lessonCancelRef.current) return;
         const job = plan.find((p) => lessonStatusRef.current[p.letter] === 'queued');
         if (!job) return;
         setLetterStatus(job.letter, 'making');
@@ -357,7 +364,7 @@ export default function Overview() {
     };
     try {
       await Promise.all([worker(), worker(), worker()]);
-      if (cancelRef.current) {
+      if (lessonCancelRef.current) {
         toast(t('overview.lessonCancelled', 'Lesson stopped — {n} words added. Run “Make my lesson” again to continue.', { n: added }));
       } else if (added === 0 && failed > 0 && emptyLetters === 0) {
         toast.error(t('overview.lessonNone', 'The AI could not build a lesson — try again'));
@@ -369,9 +376,45 @@ export default function Overview() {
     } catch (err) {
       toast.error(`${t('review.aiErr', 'AI request failed')} — ${err instanceof Error ? err.message : 'unknown error'}`);
     } finally {
-      setMaking(false);
+      setLessonRun({ making: false });
     }
   };
+
+  /** Live lesson-builder strip (pool note + per-letter chips) — shared by
+   *  the empty and non-empty Today's-learning states so streaming progress
+   *  is visible on a brand-new workspace too. */
+  const progressStrip = (poolNote || Object.keys(lessonStatus).length > 0) ? (
+    <div className="flex flex-wrap gap-1" aria-live="polite">
+      {poolNote ? (
+        <span className={cn(
+          'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold',
+          poolNote.endsWith('…') ? 'animate-pulse border-accent bg-accent-soft text-accent-strong' : 'border-accent bg-accent-soft text-accent-strong',
+        )}>
+          {poolNote}
+        </span>
+      ) : null}
+      {lang.alphabet.filter((l) => lessonStatus[l.key]).map((l) => {
+        const st = lessonStatus[l.key];
+        return (
+          <span
+            key={l.key}
+            title={st === 'empty' ? t('overview.noWordsForLetter', 'No common words available for this letter') : undefined}
+            className={cn(
+              'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold',
+              st === 'making' && 'animate-pulse border-accent bg-accent-soft text-accent-strong',
+              st === 'done' && 'border-line bg-surface2 text-success-strong',
+              st === 'failed' && 'border-line bg-surface2 text-danger-strong',
+              st === 'empty' && 'border-line bg-surface2 text-fg3',
+              st === 'queued' && 'border-line bg-surface2 text-fg3',
+            )}
+          >
+            {l.key}
+            {st === 'making' ? ' ⟳' : st === 'done' ? ' ✓' : st === 'failed' ? ' !' : st === 'empty' ? ' –' : ''}
+          </span>
+        );
+      })}
+    </div>
+  ) : null;
 
   return (
     <section className="animate-page-in">
@@ -475,17 +518,29 @@ export default function Overview() {
                 title={t('overview.noWordsTitle', 'No words yet')}
                 text={t('overview.noWordsText', 'Capture your first words in My words — a lesson builds from them.')}
                 action={(
-                  <div className="flex flex-wrap justify-center gap-2.5">
-                    <Button onClick={() => void makeMyLesson()} disabled={making}>
-                      <Sparkles className="h-4 w-4" />
-                      {making
-                        ? t('overview.makingLesson', 'Making {level} lesson… ({completed}/{total})', { level: targetLevel, completed: 0, total: 0 })
-                        : t('overview.makeMyLessonLevel', 'Make my {level} lesson', { level: targetLevel })}
-                    </Button>
-                    <Button variant="secondary" onClick={() => navigate('/my-words')}>
-                      <NotebookPen className="h-4 w-4" />
-                      {t('nav.myWords', 'My words')}
-                    </Button>
+                  <div className="flex flex-col items-center gap-3">
+                    {progressStrip ? <div className="flex justify-center">{progressStrip}</div> : null}
+                    <div className="flex flex-wrap justify-center gap-2.5">
+                      <Button onClick={() => void makeMyLesson()} disabled={making}>
+                        <Sparkles className="h-4 w-4" />
+                        {making
+                          ? t('overview.makingLesson', 'Making {level} lesson… ({completed}/{total})', {
+                              level: targetLevel,
+                              completed: Object.values(lessonStatus).filter((s) => s === 'done').length,
+                              total: Object.keys(lessonStatus).length,
+                            })
+                          : t('overview.makeMyLessonLevel', 'Make my {level} lesson', { level: targetLevel })}
+                      </Button>
+                      {making ? (
+                        <Button variant="ghost" onClick={cancelLesson}>
+                          {t('overview.cancelLesson', 'Cancel')}
+                        </Button>
+                      ) : null}
+                      <Button variant="secondary" onClick={() => navigate('/my-words')}>
+                        <NotebookPen className="h-4 w-4" />
+                        {t('nav.myWords', 'My words')}
+                      </Button>
+                    </div>
                   </div>
                 )}
               />
@@ -695,7 +750,7 @@ export default function Overview() {
             setGate({ variant: 'quiz', questions: buildGateQuiz(lessonWords, lessonWords) });
           }}
           onPass={() => {
-            gatePassedRef.current = addDaysStr(today, -1);
+            lessonGatePassedRef.current = addDaysStr(today, -1);
             setGate(null);
             void makeMyLesson();
           }}

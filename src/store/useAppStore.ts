@@ -27,6 +27,7 @@ export interface WordFormTarget {
 
 interface AppState {
   booted: boolean;
+  booting: boolean;
   profile: UserProfile | null;
   hasSession: boolean;
   settings: AppSettings;
@@ -38,6 +39,16 @@ interface AppState {
   activity: ActivityEntry[];
   pool: PoolWord[];
   storagePersistent: boolean;
+
+  // Lesson-builder run state — store-level so the live per-letter progress
+  // survives navigating away from Overview mid-run (and the button cannot
+  // be double-clicked into a second concurrent run).
+  lessonRun: {
+    making: boolean;
+    statuses: Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>;
+    note: string | null;
+  };
+  setLessonRun(patch: Partial<{ making: boolean; statuses: Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>; note: string | null }>): void;
 
   // Word form dialog (UI state)
   wordForm: (WordFormTarget & { open: boolean }) | null;
@@ -101,6 +112,7 @@ async function loadUserData() {
 
 export const useAppStore = create<AppState>((set, get) => ({
   booted: false,
+  booting: false,
   profile: null,
   hasSession: false,
   settings: db.DEFAULT_SETTINGS,
@@ -112,23 +124,48 @@ export const useAppStore = create<AppState>((set, get) => ({
   activity: [],
   pool: [],
   storagePersistent: isPersistent(),
+  lessonRun: { making: false, statuses: {}, note: null },
   wordForm: null,
 
   async bootstrap() {
+    // Strict Mode / hot reloads can double-invoke bootstrap — one boot at a
+    // time, or two racing bootstraps would create two workspaces for a new
+    // account.
+    if (get().booting) return;
+    set({ booting: true });
     try {
       const hasSession = await db.readSession();
       let data = hasSession ? await loadUserData() : null;
       if (!data) {
         // No local workspace yet — if the browser holds a Lexio account
         // session, create the workspace from the account's own details
-        // (the old setup form is gone; sign-in IS the setup).
+        // (the old setup form is gone; sign-in IS the setup). Session
+        // identity comes from the cookie-backed auth/me endpoint — iam.me()
+        // would need a bearer token this hosted flow never holds. The
+        // answer is flat OIDC claims ({ sub, name, email, … }).
         try {
-          const me = await blocksClient.iam.me() as { data?: { firstName?: string; lastName?: string; email?: string } } | null;
-          const d = me?.data;
-          if (d?.email) {
-            await this.createAccount({
-              displayName: [d.firstName, d.lastName].filter(Boolean).join(' ') || d.email.split('@')[0],
-              email: d.email,
+          const me = await blocksClient.auth.userInfo() as {
+            email?: string;
+            preferred_username?: string;
+            name?: string;
+            firstName?: string;
+            lastName?: string;
+          } | null;
+          const d = (me ?? {}) as {
+            email?: string;
+            preferred_username?: string;
+            firstName?: string;
+            lastName?: string;
+            name?: string;
+          };
+          const email = d.email ?? d.preferred_username;
+          if (email) {
+            const parts = String(d.name ?? '').split(' ').filter(Boolean);
+            // get(), never this — bootstrap is invoked as a bare function
+            // (destructured off the store), so `this` would be undefined.
+            await get().createAccount({
+              displayName: [d.firstName ?? parts[0], d.lastName ?? parts.slice(1).join(' ')].filter(Boolean).join(' ') || email.split('@')[0],
+              email,
               supportLanguage: 'en',
               firstLanguageCode: 'de',
               withDemo: false,
@@ -146,6 +183,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       // Expired session, offline gateway, any boot failure — never hang on the
       // loading screen; the auth gate routes to sign-in and booting retries there.
       set({ booted: true, hasSession: false, profile: null });
+    } finally {
+      set({ booting: false });
     }
   },
 
@@ -315,6 +354,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     const activity = await db.readActivity(profile.id, 30);
     const active = languages.find((l) => l.isActive) ?? languages[0] ?? null;
     set({ words, languages, activity, activeLanguageCode: active?.languageCode ?? get().activeLanguageCode });
+  },
+
+  setLessonRun(patch) {
+    set((s) => ({ lessonRun: { ...s.lessonRun, ...patch } }));
   },
 
   async clearAllData() {

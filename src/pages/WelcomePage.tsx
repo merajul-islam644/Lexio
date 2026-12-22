@@ -40,7 +40,7 @@ function SignInCard() {
             </span>
             <span className="text-[20px] font-bold tracking-tight">Lexio</span>
           </div>
-          <h1 className="text-[34px] font-bold leading-[1.15] tracking-tight max-[860px]:text-[27px]">
+          <h1 className="max-w-[400px] text-[34px] font-bold leading-[1.15] tracking-tight max-[860px]:text-[27px]">
             {t('welcome.heroTitle', 'Learn a language, one word at a time')}
           </h1>
           <p className="mt-3 max-w-[400px] text-[15.5px] text-fg2">

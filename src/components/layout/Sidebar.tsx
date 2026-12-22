@@ -63,7 +63,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
             <BookOpen className="h-[18px] w-[18px]" />
           </span>
         </div>
-        <nav aria-label="CEFR levels" className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-3">
+        <nav aria-label={t('nav.primaryNav', 'Primary navigation')} className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-3">
           <NavLink to="/overview" title={t('nav.overview', 'Overview')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
             <HomeIcon />
           </NavLink>
@@ -72,23 +72,26 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
               key={level.id}
               to={`/language/${active?.code ?? 'en'}/${level.id}`}
               title={`${level.id} ${t(`level.${level.id}`, level.label)}`}
-              className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-[10px] font-bold text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}
+              className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}
             >
-              {level.id}
+              {/* The same progression icon as the expanded menu — the rail
+                  stays all-icons; the code lives in the tooltip. */}
+              {LEVEL_ICONS[level.id]}
             </NavLink>
           ))}
-        </nav>
-        <div className="flex flex-col items-center border-t border-line py-2.5">
-          <NavLink to="/my-words" title={t('nav.myWords', 'My words')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
-            <NotebookPen className="h-[17px] w-[17px]" />
+          {/* Same serial order as the expanded menu — the utilities live in
+              one continuous stack after the levels instead of splitting off
+              to a bottom cluster that strands them a screen away. */}
+          <NavLink to="/my-words" title={t('nav.myWords', 'My words')} className={({ isActive }) => cn('mt-1 flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
+            <NotebookPen className="h-[17px] w-[17px]" strokeWidth={1.75} />
           </NavLink>
           <NavLink to="/review" title={t('nav.reviewQueue', 'Review queue')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
-            <RotateCcw className="h-[17px] w-[17px]" />
+            <RotateCcw className="h-[17px] w-[17px]" strokeWidth={1.75} />
           </NavLink>
           <NavLink to="/settings" title={t('nav.settings', 'Settings')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
-            <Settings className="h-[17px] w-[17px]" />
+            <Settings className="h-[17px] w-[17px]" strokeWidth={1.75} />
           </NavLink>
-        </div>
+        </nav>
       </aside>
     );
   }

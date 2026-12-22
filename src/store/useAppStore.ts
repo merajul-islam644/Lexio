@@ -219,6 +219,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     await db.addLanguage(profile.id, input.firstLanguageCode);
     if (input.withDemo) await db.seedDemoData(profile.id, profile.timeZone);
     await db.writeSession();
+    // First-login moment: a brand-new workspace was just born (this only
+    // runs when no workspace existed) — arm the language-switcher welcome
+    // animation so the learner's very first Overview visit celebrates it.
+    try { localStorage.setItem('ll.switcher-hint-armed', '1'); } catch {}
     const data = await loadUserData();
     set({ hasSession: true, ...(data ?? { profile: null, hasSession: false }) });
   },

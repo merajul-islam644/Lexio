@@ -2,24 +2,26 @@ import { useEffect, useState } from 'react';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { Button } from '@/components/ui/button';
 
-const HINT_KEY = 'll.switcher-hint-done';
+const ARM_KEY = 'll.switcher-hint-armed';
 
 /** First-login onboarding: an animated cartoon callout with a bouncing arrow
- *  pointing at the Overview page's learning-language switcher. Shows once
- *  per browser until dismissed. */
+ *  pointing at the Overview page's learning-language switcher. A brand-new
+ *  workspace (signup + very first login) arms the hint in createAccount; it
+ *  then shows on the Overview until the learner taps Got it. Existing
+ *  accounts and repeat logins never re-arm it. */
 export function SwitcherHint() {
   const { t } = useLocalization();
   const [show, setShow] = useState(false);
 
   useEffect(() => {
     try {
-      if (localStorage.getItem(HINT_KEY) !== '1') setShow(true);
+      if (localStorage.getItem(ARM_KEY) === '1') setShow(true);
     } catch { /* storage blocked — skip the hint */ }
   }, []);
 
   const dismiss = () => {
     setShow(false);
-    try { localStorage.setItem(HINT_KEY, '1'); } catch { /* ignore */ }
+    try { localStorage.removeItem(ARM_KEY); } catch { /* ignore */ }
   };
 
   if (!show) return null;

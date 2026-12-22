@@ -324,8 +324,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   async editWord(id, patch) {
     const profile = get().profile;
     if (!profile) throw new db.DataError('No profile');
+    // The update round-trips through the gateway, whose CreatedDate can sit
+    // a beat away from the local createdAt this session sorted by — keeping
+    // the store's original createdAt keeps every ordering exactly where it
+    // was, so an edit never visually moves a word.
+    const existing = get().words.find((w) => w.id === id);
     const updated = await db.updateWord(profile.id, id, patch);
-    set((s) => ({ words: sortWords(s.words.map((w) => (w.id === id ? updated : w))) }));
+    const stable = existing ? { ...updated, createdAt: existing.createdAt } : updated;
+    set((s) => ({ words: sortWords(s.words.map((w) => (w.id === id ? stable : w))) }));
     return updated;
   },
 

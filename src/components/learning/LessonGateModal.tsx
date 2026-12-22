@@ -145,7 +145,7 @@ export function LessonGateModal({ variant, level, unlearned = [], questions = []
                 {unlearned.map((w) => {
                   const done = markedIds.includes(w.id);
                   return (
-                    <div key={w.id} className={cn('flex items-center gap-3 px-3 py-2.5', done && 'opacity-55')}>
+                    <div key={w.id} className="flex items-center gap-3 px-3 py-2.5">
                       <span className="inline-flex h-[22px] min-w-8 items-center justify-center rounded-md bg-surface2 px-1.5 text-[11px] font-bold text-fg2">{w.letterKey}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[14px] font-semibold">{w.word}</span>
@@ -156,14 +156,19 @@ export function LessonGateModal({ variant, level, unlearned = [], questions = []
                         variant={done ? 'ghost' : 'default'}
                         disabled={done || markingId === w.id}
                         aria-pressed={done}
-                        className={done ? 'text-success-strong' : undefined}
+                        className={done ? 'border border-success-soft bg-success-soft text-success-strong' : undefined}
                         onClick={() => void markLearned(w)}
                       >
-                        {done
-                          ? t('status.learned', 'Learned')
-                          : markingId === w.id
-                            ? t('words.saving', 'Saving…')
-                            : t('letter.markLearned', 'Mark as learned')}
+                        {done ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            {t('status.learned', 'Learned')}
+                          </>
+                        ) : markingId === w.id ? (
+                          t('words.saving', 'Saving…')
+                        ) : (
+                          t('letter.markLearned', 'Mark as learned')
+                        )}
                       </Button>
                     </div>
                   );

@@ -4,7 +4,7 @@
  *  letter, so the learner can read it top to bottom a few times and warm up
  *  pronunciation before memorizing anything. Meanings can be hidden for a
  *  recall pass once the words feel familiar. */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { CheckCircle2, Eye, EyeOff, X } from 'lucide-react';
 import type { LanguageCatalogEntry, LearningWord } from '@/types';
@@ -29,17 +29,32 @@ interface LetterGroup {
   words: LearningWord[];
 }
 
+/** Pure composition order: alphabet pages in the language's own letter
+ *  order, each letter's words in the order they were added that day. */
+function buildGroups(words: LearningWord[], language: LanguageCatalogEntry): LetterGroup[] {
+  const order = new Map(language.alphabet.map((l, i) => [l.key, i]));
+  const sorted = [...words].sort((a, b) =>
+    (order.get(a.letterKey) ?? 999) - (order.get(b.letterKey) ?? 999) ||
+    a.createdAt.localeCompare(b.createdAt));
+  const out: LetterGroup[] = [];
+  for (const w of sorted) {
+    const last = out[out.length - 1];
+    if (last && last.letter === w.letterKey) last.words.push(w);
+    else out.push({ letter: w.letterKey, words: [w] });
+  }
+  return out;
+}
+
 export function DayReading({ open, onOpenChange, words, language, title, dateLabel }: DayReadingProps) {
   const { t } = useLocalization();
   const editWord = useAppStore((s) => s.editWord);
   const [showMeanings, setShowMeanings] = useState(true);
   const [markingId, setMarkingId] = useState<string | null>(null);
-
-  // Re-open starts fresh with meanings visible — the first pass is reading
-  // with support; hiding is a deliberate second-act choice.
-  useEffect(() => {
-    if (open) setShowMeanings(true);
-  }, [open]);
+  // Positions are snapshotted when the page opens and never re-sorted: a
+  // mark-as-learned (or any edit) refreshes word data in place, and only
+  // genuinely new words are appended — nothing jumps under the learner's
+  // eye mid-read.
+  const [groups, setGroups] = useState<LetterGroup[]>([]);
 
   /** Mark straight from the reading page — the point of the button is that
    *  the learner never has to leave the flow. Store update re-renders this
@@ -57,21 +72,39 @@ export function DayReading({ open, onOpenChange, words, language, title, dateLab
     }
   };
 
-  // Composition order: alphabet pages in the language's own letter order,
-  // each letter's words in the order they were added that day.
-  const groups = useMemo<LetterGroup[]>(() => {
-    const order = new Map(language.alphabet.map((l, i) => [l.key, i]));
-    const sorted = [...words].sort((a, b) =>
-      (order.get(a.letterKey) ?? 999) - (order.get(b.letterKey) ?? 999) ||
-      a.createdAt.localeCompare(b.createdAt));
-    const out: LetterGroup[] = [];
-    for (const w of sorted) {
-      const last = out[out.length - 1];
-      if (last && last.letter === w.letterKey) last.words.push(w);
-      else out.push({ letter: w.letterKey, words: [w] });
+  // Re-open starts fresh: meanings visible, composition re-snapshotted from
+  // the words present at that moment.
+  useEffect(() => {
+    if (open) {
+      setShowMeanings(true);
+      setGroups(buildGroups(words, language));
     }
-    return out;
-  }, [words, language]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Live merge while open: refresh word objects by id (learned flips, edits
+  // land) at their existing positions; words that did not exist at open
+  // time — a lesson still filing words in — append to their letter group.
+  useEffect(() => {
+    if (!open) return;
+    setGroups((prev) => {
+      if (prev.length === 0) return buildGroups(words, language);
+      const latest = new Map(words.map((w) => [w.id, w]));
+      const next = prev.map((g) => ({
+        letter: g.letter,
+        words: g.words.map((old) => latest.get(old.id) ?? old),
+      }));
+      const placed = new Set(next.flatMap((g) => g.words.map((w) => w.id)));
+      for (const w of words) {
+        if (placed.has(w.id)) continue;
+        placed.add(w.id);
+        const g = next.find((x) => x.letter === w.letterKey);
+        if (g) g.words.push(w);
+        else next.push({ letter: w.letterKey, words: [w] });
+      }
+      return next;
+    });
+  }, [words, language, open]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -161,9 +194,9 @@ export function DayReading({ open, onOpenChange, words, language, title, dateLab
                         <Button
                           size="xs"
                           variant={learned ? 'ghost' : 'secondary'}
-                          disabled={markingId === w.id}
+                          disabled={markingId === w.id || learned}
                           aria-pressed={learned}
-                          className={learned ? 'text-success-strong' : undefined}
+                          className={learned ? 'border border-success-soft bg-success-soft text-success-strong' : undefined}
                           title={learned
                             ? t('status.learned', 'Learned')
                             : t('letter.markLearned', 'Mark as learned')}

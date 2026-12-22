@@ -7,18 +7,15 @@ import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { useLevelSummaries } from '@/hooks/useLetterCounts';
 import { computeLevelAccess } from '@/lib/levels';
-import { formatDateLong, todayInTZ } from '@/utils/dates';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { cn } from '@/utils/cn';
 
 const rowClasses =
-  'flex min-h-[38px] w-full items-center gap-2.5 rounded-btn px-2.5 py-2 text-[13.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg';
+  'flex min-h-[34px] w-full items-center gap-2.5 rounded-btn px-2.5 py-1.5 text-[13px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg';
 const activeRowClasses = 'bg-accent-soft text-accent-strong font-semibold hover:bg-accent-soft hover:text-accent-strong';
-const levelTagClasses = 'inline-flex h-[22px] min-w-8 shrink-0 items-center justify-center px-1.5 text-[11px] font-bold tracking-wide text-fg2';
 
-/** CEFR rows: a strict 4-column grid — icon | code | label | count — so every
- *  column aligns vertically across all six rows. */
-const levelRowClasses = 'grid grid-cols-[16px_24px_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-btn px-2.5 py-2 text-[13.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg';
+/** CEFR rows: icon | name | count — compact, no codes. */
+const levelRowClasses = 'grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-btn px-2.5 py-1.5 text-[13px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg';
 
 /** Meaningful progression icon per CEFR level. */
 const LEVEL_ICONS: Record<CefrLevel, React.ReactNode> = {
@@ -48,7 +45,6 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
     () => computeLevelAccess(words, activeLanguageCode ?? '', settings.levelTargets),
     [words, activeLanguageCode, settings.levelTargets],
   );
-  const today = profile ? formatDateLong(todayInTZ(profile.timeZone), profile.preferredSupportLanguage) : '';
   const poolCount = pool.filter((p) => p.languageCode === (activeLanguageCode ?? '')).length;
   const { t } = useLocalization();
 
@@ -134,17 +130,13 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
         </div>
       </div>
 
-      <nav aria-label={t('nav.cefrLevels', 'CEFR levels')} className="flex-1 overflow-y-auto px-2.5 pb-4 pt-3">
-        <NavLink to="/overview" className={({ isActive }) => cn(rowClasses, isActive && activeRowClasses)}>
-          <span className="flex text-fg3 [&_svg]:h-[17px] [&_svg]:w-[17px]"><HomeIcon /></span>
+      <nav aria-label={t('nav.primaryNav', 'Primary navigation')} className="flex-1 overflow-y-auto px-2.5 pb-4 pt-3">
+        <NavLink to="/overview" className={({ isActive }) => cn(rowClasses, 'text-fg', isActive && activeRowClasses)}>
+          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]"><HomeIcon /></span>
           <span className="min-w-0 flex-1 truncate">{t('nav.overview', 'Overview')}</span>
         </NavLink>
 
-        <p className="pb-1.5 pl-2.5 pt-3.5 text-[11px] font-bold uppercase tracking-[0.06em] text-fg3">
-          {t('nav.cefrLevels', 'CEFR levels')}
-        </p>
-
-        <div className="flex flex-col gap-0.5">
+        <div className="mt-1.5 flex flex-col gap-0.5">
           {CEFR_LEVELS.map((level) => (
             <NavLink
               key={level.id}
@@ -158,13 +150,13 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
                 const blocker = access.blockerFor(level.id);
                 return (
                   <>
-                    <span className={cn('flex items-center justify-center', isActive ? 'text-accent-strong' : 'text-fg3')}>
+                    <span className={cn('flex items-center justify-center', isActive ? 'text-accent-strong' : 'text-fg')}>
                       {LEVEL_ICONS[level.id]}
                     </span>
-                    <span className={cn('text-[11px] font-bold tracking-wide', isActive ? 'text-accent-strong' : 'text-fg2')}>
-                      {level.id}
+                    <span className={cn('truncate text-[13.5px] font-semibold', isActive ? 'text-accent-strong' : 'text-fg')}>
+                      {t(`level.${level.id}`, level.label)}
+                      <span className="font-normal text-[11px] text-fg3"> [{level.id}]</span>
                     </span>
-                    <span className="truncate">{t(`level.${level.id}`, level.label)}</span>
                     {isLocked ? (
                       <span
                         className="flex items-center justify-end text-fg3"
@@ -188,25 +180,39 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
             </NavLink>
           ))}
         </div>
-      </nav>
 
-      <div className="flex flex-col gap-2 border-t border-line p-2.5">
-        {today ? <p className="px-2.5 py-1 text-xs text-fg2">{today}</p> : null}
-        <NavLink to="/my-words" className={({ isActive }) => cn(rowClasses, 'text-fg2', isActive && activeRowClasses)}>
-          <span className="flex text-fg3 [&_svg]:h-[17px] [&_svg]:w-[17px]"><NotebookPen /></span>
+        <NavLink to="/my-words" className={({ isActive }) => cn(rowClasses, 'mt-1 text-fg', isActive && activeRowClasses)}>
+          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]"><NotebookPen /></span>
           <span className="flex-1">{t('nav.myWords', 'My words')}</span>
           {poolCount > 0 ? (
             <span className="text-right text-[11.5px] font-semibold tabular-nums text-fg3">{poolCount}</span>
           ) : null}
         </NavLink>
-        <NavLink to="/review" className={({ isActive }) => cn(rowClasses, 'text-fg2', isActive && activeRowClasses)}>
-          <span className="flex text-fg3 [&_svg]:h-[17px] [&_svg]:w-[17px]"><RotateCcw /></span>
+        <NavLink to="/review" className={({ isActive }) => cn(rowClasses, 'text-fg', isActive && activeRowClasses)}>
+          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]"><RotateCcw /></span>
           <span className="flex-1">{t('nav.reviewQueue', 'Review queue')}</span>
         </NavLink>
-        <NavLink to="/settings" className={({ isActive }) => cn(rowClasses, 'text-fg2', isActive && activeRowClasses)}>
-          <span className="flex text-fg3 [&_svg]:h-[17px] [&_svg]:w-[17px]"><Settings /></span>
+        <NavLink to="/settings" className={({ isActive }) => cn(rowClasses, 'text-fg', isActive && activeRowClasses)}>
+          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]"><Settings /></span>
           <span className="flex-1">{t('nav.settings', 'Settings')}</span>
         </NavLink>
+      </nav>
+
+      <div className="flex flex-col gap-2 border-t border-line p-2.5">
+        {profile ? (
+          <div className="flex items-center gap-2.5 px-1 py-0.5">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12.5px] font-bold text-accent-strong"
+            >
+              {(profile.displayName || 'L').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13.5px] font-semibold text-fg">{profile.displayName}</span>
+              <span className="block truncate text-[11.5px] text-fg3">{profile.email || t('profile.noEmail', 'No email set')}</span>
+            </span>
+          </div>
+        ) : null}
         {!storagePersistent ? (
           <p role="note" className="rounded-btn bg-warning-soft px-2.5 py-2 text-[11.5px] text-warning-strong">
             {t('nav.privacyNote', 'Private browsing blocks saving — data will not persist.')}

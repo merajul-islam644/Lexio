@@ -154,22 +154,24 @@ export default function Overview() {
   const greetingSlot = greetingKey(hourInTZ(profile.timeZone));
   const greeting = t(GREETING_KEYS[greetingSlot].key, GREETING_KEYS[greetingSlot].fallback);
 
-  // Reading practice: every word filed under today's date, alphabet-ordered
-  // inside the dialog. The button only appears once a lesson actually ran
-  // today — AI-added words among today's set (manual capture alone doesn't
-  // open the reading page) — or while a lesson is being built right now, in
-  // which case the dialog grows live as the workers file words in.
+  // Reading practice: the lesson to read is today's words while they exist
+  // (or while a lesson is being built), otherwise the most recent day that
+  // has words — the last made lesson stays readable on days the learner
+  // hasn't added anything yet. The button only appears once a lesson
+  // actually ran for that day (AI-added activity proof).
   const todayWords = stats.mine.filter((w) => w.learningDate === today);
-  const todayWordIds = new Set(todayWords.map((w) => w.id));
-  const todayWordTexts = new Set(todayWords.map((w) => w.word));
+  const readingDay = todayWords.length > 0 || making ? today : stats.mine[0]?.learningDate ?? null;
+  const readingWords = readingDay ? stats.mine.filter((w) => w.learningDate === readingDay) : [];
+  const readingIds = new Set(readingWords.map((w) => w.id));
+  const readingTexts = new Set(readingWords.map((w) => w.word));
   // Entries logged before the read-back fix carry wordId: "" — fall back to
-  // the word text + today's date for those.
-  const lessonMadeToday = activity.some((a) => {
+  // the word text + the reading day for those.
+  const lessonMade = activity.some((a) => {
     if (a.type !== 'word_added_ai') return false;
-    if (a.wordId && todayWordIds.has(a.wordId)) return true;
-    return a.at.slice(0, 10) === today && todayWordTexts.has(a.detail);
+    if (a.wordId && readingIds.has(a.wordId)) return true;
+    return a.at.slice(0, 10) === readingDay && readingTexts.has(a.detail);
   });
-  const readTodayBtn = todayWords.length > 0 && (lessonMadeToday || making) ? (
+  const readTodayBtn = readingWords.length > 0 && (lessonMade || making) ? (
     <Button variant="secondary" onClick={() => setReading(true)}>
       <BookOpenText className="h-4 w-4" />
       {t('read.button', 'Read today’s words')}
@@ -772,10 +774,12 @@ export default function Overview() {
         <DayReading
           open={reading}
           onOpenChange={setReading}
-          words={todayWords}
+          words={readingWords}
           language={lang}
-          title={t('read.title', 'Read today’s words')}
-          dateLabel={formatDateLong(today, profile.preferredSupportLanguage)}
+          title={readingDay === today
+            ? t('read.title', 'Read today’s words')
+            : t('read.titleDate', 'Words from {date}', { date: formatDateLong(readingDay, profile.preferredSupportLanguage) })}
+          dateLabel={formatDateLong(readingDay, profile.preferredSupportLanguage)}
         />
       ) : null}
 

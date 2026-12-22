@@ -365,7 +365,7 @@
   "welcome.opening": "Opening…",
   "welcome.signInFailedToast": "Could not sign in — please try again",
   "login.title": "Sign in to Lexio",
-  "login.subtitle": "Your vocabulary, review schedule and progress are tied to your Lexio account.",
+  "login.subtitle": "Your words, meanings, review schedule and progress — all tied to your Lexio account.",
   "login.setupPrefix": "Login is not configured in this build. Register this exact callback URL on the OIDC client, then set",
   "login.setupSuffix": "in .env:",
   "login.signIn": "Sign in",

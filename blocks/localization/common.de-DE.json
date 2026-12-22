@@ -365,7 +365,7 @@
   "welcome.opening": "Wird geöffnet …",
   "welcome.signInFailedToast": "Anmeldung fehlgeschlagen — bitte nochmal versuchen",
   "login.title": "Bei Lexio anmelden",
-  "login.subtitle": "Dein Wortschatz, dein Wiederholungsplan und deine Fortschritte gehören zu deinem Lexio-Konto.",
+  "login.subtitle": "Deine Wörter, Bedeutungen, dein Wiederholungsplan und deine Fortschritte — alles an dein Lexio-Konto gebunden.",
   "login.setupPrefix": "Anmeldung ist in diesem Build nicht konfiguriert. Registriere genau diese Callback-URL am OIDC-Client und setze",
   "login.setupSuffix": "in der .env:",
   "login.signIn": "Anmelden",

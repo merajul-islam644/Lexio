@@ -1,0 +1,255 @@
+- generic [ref=f6e1]:
+  - generic [ref=f6e3]:
+    - generic [ref=f6e232]:
+      - generic [ref=f6e233]:
+        - generic [ref=f6e234]:
+          - link [ref=f6e235] [cursor=pointer]:
+            - /url: /app/8d4ec2f8-9d41-41ac-b2c3-58dd84406abb/console
+            - img "Logo" [ref=f6e236]
+          - button [ref=f6e237] [cursor=pointer]
+        - generic [ref=f6e238]:
+          - paragraph [ref=f6e239]: Workspace
+          - generic [ref=f6e240]:
+            - button "Project Testing Functions" [disabled] [ref=f6e241]:
+              - generic [ref=f6e245]:
+                - generic [ref=f6e246]: Project
+                - generic [ref=f6e247]: Testing Functions
+            - button "Environment stg" [disabled] [ref=f6e248]:
+              - generic [ref=f6e253]:
+                - generic [ref=f6e254]: Environment
+                - generic [ref=f6e255]: stg
+        - navigation [ref=f6e258]:
+          - link "Overview" [ref=f6e260] [cursor=pointer]:
+            - /url: /app/8d4ec2f8-9d41-41ac-b2c3-58dd84406abb/dashboard
+          - button "Secrets & Configs" [ref=f6e268] [cursor=pointer]
+          - button "Identity & Access" [ref=f6e278] [cursor=pointer]
+          - button "Data" [ref=f6e289] [cursor=pointer]
+          - generic [ref=f6e299]:
+            - button "Logic" [ref=f6e300] [cursor=pointer]
+            - generic [ref=f6e517]:
+              - link "Schedules" [ref=f6e518] [cursor=pointer]:
+                - /url: /app/8d4ec2f8-9d41-41ac-b2c3-58dd84406abb/schedule
+              - link "Workflow" [ref=f6e525] [cursor=pointer]:
+                - /url: /app/8d4ec2f8-9d41-41ac-b2c3-58dd84406abb/workflow
+              - link "Functions" [ref=f6e531] [cursor=pointer]:
+                - /url: ""
+              - link "Proxy" [ref=f6e535] [cursor=pointer]:
+                - /url: /app/8d4ec2f8-9d41-41ac-b2c3-58dd84406abb/proxy
+          - button "Localization" [ref=f6e311] [cursor=pointer]
+          - link "Email Management" [ref=f6e322] [cursor=pointer]:
+            - /url: /app/8d4ec2f8-9d41-41ac-b2c3-58dd84406abb/email-management
+          - button "Monitor" [ref=f6e329] [cursor=pointer]
+          - button "Logs & Traces" [ref=f6e338] [cursor=pointer]
+          - link "AI Credits" [ref=f6e347] [cursor=pointer]:
+            - /url: /app/8d4ec2f8-9d41-41ac-b2c3-58dd84406abb/ai-credits
+      - generic [ref=f6e355]:
+        - banner [ref=f6e356]:
+          - generic [ref=f6e357]:
+            - link [ref=f6e358] [cursor=pointer]:
+              - /url: /app/8d4ec2f8-9d41-41ac-b2c3-58dd84406abb/console
+              - button "Back to console" [ref=f6e359]
+            - button "Change theme" [ref=f6e362] [cursor=pointer]
+            - generic [ref=f6e369]:
+              - img [aria-hidden] [ref=f6e370] [cursor=pointer]
+              - generic [ref=f6e395]: "1"
+            - button "Change language" [ref=f6e374] [cursor=pointer]:
+              - generic [ref=f6e375]: en
+            - button "SELISE Blocks apps" [ref=f6e379] [cursor=pointer]
+            - button "Open user menu" [ref=f6e391] [cursor=pointer]:
+              - img "Meraj Zoarder" [ref=f6e392]
+        - generic [ref=f6e568]:
+          - generic [ref=f6e569]:
+            - generic [ref=f6e570]:
+              - heading "Functions" [level=1] [ref=f6e572]
+              - paragraph [ref=f6e573]:
+                - generic [ref=f6e574]:
+                  - link "Live ›" [ref=f6e575] [cursor=pointer]:
+                    - /url: /app/8d4ec2f8-9d41-41ac-b2c3-58dd84406abb/functions/-/dashboard
+                  - generic [ref=f6e578]: 16 hours ago by someone
+                  - generic [ref=f6e933]: 2 changes not deployed
+            - generic [ref=f6e580]:
+              - link "Dashboard" [ref=f6e581] [cursor=pointer]:
+                - /url: /app/8d4ec2f8-9d41-41ac-b2c3-58dd84406abb/functions/-/dashboard
+              - button "More" [ref=f6e589] [cursor=pointer]
+              - button "Deploy" [ref=f6e593] [cursor=pointer]
+          - generic [ref=f6e600]:
+            - status [ref=f6e601]: Ready
+            - region "Code editor" [ref=f6e602]:
+              - generic [ref=f6e603]:
+                - navigation "Views" [ref=f6e604]:
+                  - button "Files" [ref=f6e605] [cursor=pointer]
+                  - button "Search" [ref=f6e611] [cursor=pointer]
+                  - button "Changes , 2 changes not deployed" [pressed] [ref=f6e934] [cursor=pointer]:
+                    - generic [ref=f6e621]: Changes
+                    - generic [ref=f6e935]:
+                      - generic [aria-hidden] [ref=f6e936]: "2"
+                      - generic [ref=f6e937]: ", 2 changes not deployed"
+                  - button "Runs" [ref=f6e622] [cursor=pointer]
+                  - button "Events" [ref=f6e626] [cursor=pointer]
+                  - button "Logs" [ref=f6e631] [cursor=pointer]
+                  - button "Problems" [ref=f6e636] [cursor=pointer]
+                  - button "Guide" [ref=f6e640] [cursor=pointer]
+                  - button "Open settings" [pressed] [ref=f6e644] [cursor=pointer]
+                - complementary "Changes" [ref=f6e3073]:
+                  - generic [ref=f6e3074]:
+                    - generic [ref=f6e3075]:
+                      - button "Save version" [ref=f6e3076] [cursor=pointer]
+                      - button "Refresh" [ref=f6e3079] [cursor=pointer]
+                      - button "More actions" [ref=f6e3086] [cursor=pointer]
+                    - generic [ref=f6e3091]:
+                      - generic [ref=f6e3092]:
+                        - textbox "Describe your changes" [ref=f6e3093]
+                        - generic [ref=f6e3094]:
+                          - button "Save version" [ref=f6e3095] [cursor=pointer]
+                          - button "More save options" [ref=f6e3099] [cursor=pointer]
+                        - paragraph [ref=f6e3102]: Saving does not deploy. Use the arrow for Save version and deploy.
+                      - region "Changes" [ref=f6e3103]:
+                        - generic [ref=f6e3104]:
+                          - button "Changes" [expanded] [ref=f6e3105] [cursor=pointer]
+                          - generic [ref=f6e3109]: "2"
+                          - button "Discard all changes" [ref=f6e3111] [cursor=pointer]
+                        - button "textstats.json .blocks/functions A" [ref=f6e3116] [cursor=pointer]:
+                          - generic [aria-hidden] [ref=f6e3117]: "{}"
+                          - generic [ref=f6e3118]: textstats.json
+                          - generic [ref=f6e3119]: .blocks/functions
+                          - generic [ref=f6e3120]: A
+                        - button "textstats.ts functions A" [ref=f6e3122] [cursor=pointer]:
+                          - generic [aria-hidden] [ref=f6e3123]: TS
+                          - generic [ref=f6e3124]: textstats.ts
+                          - generic [ref=f6e3125]: functions
+                          - generic [ref=f6e3126]: A
+                      - region "Versions" [ref=f6e3127]:
+                        - generic [ref=f6e3128]:
+                          - button "Versions" [expanded] [ref=f6e3129] [cursor=pointer]
+                          - generic [ref=f6e3133]: Live is v1
+                        - list [ref=f6e3134]:
+                          - listitem [ref=f6e3135]:
+                            - generic [ref=f6e3137]: 2 changes, not saved
+                            - generic [ref=f6e3139]: Draft · you · now
+                          - listitem [ref=f6e3140] [cursor=pointer]:
+                            - 'button "hello function: prod-os staging lifecycle test Live v1 · fdafcd5d-2369-40e7-9972-7bd5a3ed8e69 · 16 hours ago" [ref=f6e3142]':
+                              - generic [ref=f6e3143]:
+                                - generic [ref=f6e3144]: "hello function: prod-os staging lifecycle test"
+                                - generic [ref=f6e3145]: Live
+                              - generic [ref=f6e3146]: v1 · fdafcd5d-2369-40e7-9972-7bd5a3ed8e69 · 16 hours ago
+                      - region "File history" [ref=f6e3147]:
+                        - button "File history" [ref=f6e3149] [cursor=pointer]
+                - button "Resize file list (double-click to reset)" [ref=f6e713]
+                - generic [ref=f6e716]:
+                  - generic [ref=f6e717]:
+                    - generic [ref=f6e718]:
+                      - generic [ref=f6e719]:
+                        - button "hello.ts" [ref=f6e720] [cursor=pointer]:
+                          - generic [aria-hidden] [ref=f6e721]: TS
+                        - button "Close hello.ts" [ref=f6e723] [cursor=pointer]
+                      - generic [ref=f6e951]:
+                        - button "textstats.ts A" [ref=f6e952] [cursor=pointer]:
+                          - generic [aria-hidden] [ref=f6e953]: TS
+                          - generic [ref=f6e954]: textstats.ts
+                          - generic [ref=f6e955]: A
+                        - button "Close textstats.ts" [ref=f6e956] [cursor=pointer]
+                      - generic [ref=f6e2784]:
+                        - button "Settings" [ref=f6e2785] [cursor=pointer]
+                        - button "Close Settings" [ref=f6e2790] [cursor=pointer]
+                    - generic [ref=f6e727]:
+                      - button "Open settings" [pressed] [ref=f6e728] [cursor=pointer]
+                      - button "Color theme" [ref=f6e732] [cursor=pointer]
+                      - button "Split right" [ref=f6e739] [cursor=pointer]
+                  - generic [ref=f6e2924]:
+                    - navigation "File path" [ref=f6e2925]:
+                      - generic [ref=f6e2926]: Settings
+                      - generic [ref=f6e2929]: Functions
+                      - generic [ref=f6e2932]: textstats
+                      - generic [ref=f6e2935]: Trigger
+                    - generic [ref=f6e2936]:
+                      - searchbox "Search settings" [ref=f6e2941]
+                      - generic [ref=f6e2942]: Open with Ctrl+,
+                    - generic [ref=f6e2943]:
+                      - navigation "Settings" [ref=f6e2944]:
+                        - generic [ref=f6e2945]:
+                          - button "All functions" [ref=f6e2946] [cursor=pointer]
+                          - combobox "Switch function" [ref=f6e2950]:
+                            - option "hello"
+                            - option "textstats" [selected]
+                        - group [ref=f6e2951]:
+                          - button "Trigger Web address" [ref=f6e2952] [cursor=pointer]:
+                            - generic [ref=f6e2955]: Trigger
+                            - generic [ref=f6e2956]: Web address
+                          - button "Middleware 1" [ref=f6e2957] [cursor=pointer]:
+                            - generic [ref=f6e2962]: Middleware
+                            - generic [ref=f6e2963]: "1"
+                          - button "Uses" [ref=f6e2964] [cursor=pointer]
+                          - button "Limits" [ref=f6e2974] [cursor=pointer]
+                          - button "Pause" [ref=f6e2979] [cursor=pointer]
+                      - generic [ref=f6e2985]:
+                        - heading "Trigger" [level=2] [ref=f6e2986]
+                        - paragraph [ref=f6e2987]: How this function starts. Turn on one or more.
+                        - region "Web address (HTTP)" [ref=f6e2988]:
+                          - generic [ref=f6e2989]:
+                            - checkbox "Web address (HTTP) Call it from any app or website." [checked] [ref=f6e2990]
+                            - generic [ref=f6e2991]:
+                              - generic [ref=f6e2992]: Web address (HTTP)
+                              - generic [ref=f6e2997]: Call it from any app or website.
+                          - generic [ref=f6e2998]:
+                            - generic [ref=f6e2999]: Web address
+                            - generic [ref=f6e3000]: Apps call this address. Click the end part to change it. Add ? to make a part optional, for example /orders/:id?.
+                            - generic [ref=f6e3001]:
+                              - generic [ref=f6e3002]: …/api/fn
+                              - textbox "Web address" [ref=f6e3003]:
+                                - /placeholder: /textstats
+                              - button "Copy the address" [ref=f6e3004] [cursor=pointer]
+                          - generic [ref=f6e3008]:
+                            - generic [ref=f6e3009]: Accepts
+                            - generic [ref=f6e3010]:
+                              - button "GET" [ref=f6e3011] [cursor=pointer]
+                              - button "POST" [ref=f6e3012] [cursor=pointer]
+                              - button "PUT" [ref=f6e3013] [cursor=pointer]
+                              - button "PATCH" [ref=f6e3014] [cursor=pointer]
+                              - button "DELETE" [ref=f6e3015] [cursor=pointer]
+                          - generic [ref=f6e3016]:
+                            - generic [ref=f6e3017]: Who can call it
+                            - group "Who can call it" [ref=f6e3019]:
+                              - button "Public" [active] [pressed] [ref=f6e3020] [cursor=pointer]
+                              - button "Signed-in" [ref=f6e3021] [cursor=pointer]
+                              - button "Restricted" [ref=f6e3022] [cursor=pointer]
+                            - generic [ref=f6e3023]: Anyone can call it, no sign-in needed.
+                            - generic [ref=f6e3072]: Its permission fn::textstats::43g26vnl is kept for when it goes Restricted again.
+                        - region "When something happens" [ref=f6e3042]:
+                          - generic [ref=f6e3043]:
+                            - checkbox "When something happens Run when something happens in Blocks." [disabled] [ref=f6e3044]
+                            - generic [ref=f6e3045]:
+                              - generic [ref=f6e3046]: When something happens
+                              - generic [ref=f6e3050]: Run when something happens in Blocks.
+                          - generic [ref=f6e3051]:
+                            - generic [ref=f6e3052]: No actions yet. Create an action in Actions and turn on Functions for it.
+                            - link "Open Actions" [ref=f6e3053] [cursor=pointer]:
+                              - /url: /app/8d4ec2f8-9d41-41ac-b2c3-58dd84406abb/secret-management/actions
+                        - region "On a schedule" [ref=f6e3059]:
+                          - generic [ref=f6e3060]:
+                            - checkbox "On a schedule Planned Run at set times. Planned for a later release." [disabled] [ref=f6e3061]
+                            - generic [ref=f6e3062]:
+                              - generic [ref=f6e3063]:
+                                - generic [ref=f6e3068]: On a schedule
+                                - generic [ref=f6e3069]: Planned
+                              - generic [ref=f6e3070]: Run at set times. Planned for a later release.
+                        - paragraph [ref=f6e3071]: "Background jobs (ctx.queue.add, ctx.send.function) need no setting: every function can run them."
+              - generic "Status" [ref=f6e752]:
+                - generic [ref=f6e753]:
+                  - button "Live · v1" [ref=f6e754] [cursor=pointer]
+                  - button "2 changes not deployed" [ref=f6e1014] [cursor=pointer]
+                  - generic [ref=f6e757]: Saved
+                  - generic "Some editor checks or Guide entries are older than the Functions service. Reload the page; the deploy still checks everything." [ref=f6e761]: Editor checks out of date
+                - generic [ref=f6e765]:
+                  - button "0 errors, 0 warnings" [ref=f6e766] [cursor=pointer]:
+                    - generic [ref=f6e771]: "0"
+                    - generic [ref=f6e774]: "0"
+                  - 'button "Theme: Dark+" [ref=f6e780] [cursor=pointer]'
+    - region "Notifications (F8)":
+      - list
+    - region "Notifications (F8)":
+      - list
+  - link "Sign in" [ref=f6e2] [cursor=pointer]:
+    - /url: /login
+  - generic [ref=f6e856]:
+    - alert
+    - alert

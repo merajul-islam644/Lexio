@@ -92,24 +92,33 @@ export function DailyAccordion({
               id={panelId}
               role="region"
               aria-label={t('letter.wordsFromAria', 'Words from {date}', { date: formatDateMedium(group.date, locale) })}
-              hidden={!open}
-              className="border-t border-line px-4 pb-3.5 max-md:px-3.5"
-            >
-              {count === 0 && group.date === today ? (
-                <div className="flex items-center gap-3.5 py-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface2 text-fg2">
-                    <BookOpen className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[14px] font-semibold">{t('letter.emptyTodayTitle', 'Nothing logged today yet')}</p>
-                    <p className="text-[13px] text-fg2">
-                      {t('letter.emptyTodayText', 'This section appears every day automatically — your next lesson fills it in.', { letter: letterDisplay })}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                group.words.map((w) => renderWord(w))
+              className={cn(
+                'grid transition-[grid-template-rows] duration-300 ease-out',
+                open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
               )}
+            >
+              <div className="overflow-hidden">
+                <div
+                  aria-hidden={!open}
+                  className={cn('border-t border-line px-4 pb-3.5 max-md:px-3.5', !open && 'invisible')}
+                >
+                  {count === 0 && group.date === today ? (
+                    <div className="flex items-center gap-3.5 py-4">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface2 text-fg2">
+                        <BookOpen className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[14px] font-semibold">{t('letter.emptyTodayTitle', 'Nothing logged today yet')}</p>
+                        <p className="text-[13px] text-fg2">
+                          {t('letter.emptyTodayText', 'This section appears every day automatically — your next lesson fills it in.', { letter: letterDisplay })}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    group.words.map((w) => renderWord(w))
+                  )}
+                </div>
+              </div>
             </div>
           </section>
         );

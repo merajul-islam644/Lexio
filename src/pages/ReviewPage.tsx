@@ -34,6 +34,8 @@ export default function ReviewPage() {
   const { t } = useLocalization();
 
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const [pageSize, setPageSize] = useState(10);
+  const [page, setPage] = useState(1);
   const lang = getLanguage(activeLanguageCode);
   const today = profile ? todayInTZ(profile.timeZone) : '';
 
@@ -52,10 +54,15 @@ export default function ReviewPage() {
     return out;
   }, [lang, words, reviews, today, filters]);
 
+  const totalPages = Math.max(1, Math.ceil(queue.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const visible = queue.slice((safePage - 1) * pageSize, safePage * pageSize);
+
   if (!lang || !profile) return null;
   const hasFilters = Object.values(filters).some(Boolean);
 
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => {
+    setPage(1);
     setFilters((f) => {
       const next = { ...f, [key]: value };
       if (key === 'level') next.letter = '';
@@ -132,31 +139,55 @@ export default function ReviewPage() {
             : t('review.emptyText', 'Nothing is due right now. Words join the queue when they come due or slip.')}
         />
       ) : (
-        <div className="flex flex-col gap-2.5">
-          {queue.map(({ word, reason }) => (
-            <div
-              key={word.id}
-              className="grid grid-cols-[minmax(0,1.4fr)_auto_auto_auto] items-center gap-4 rounded-xl border border-line bg-surface px-4 py-3 max-md:grid-cols-1 max-md:gap-2"
-            >
-              <div className="min-w-0">
-                <p className="text-[15.5px] font-bold" lang={lang.code}>{word.word}</p>
-                <p className="mt-0.5 truncate text-[13px] text-fg2">{word.meaning}</p>
+        <>
+          <div className="flex flex-col gap-2.5">
+            {visible.map(({ word, reason }) => (
+              <div
+                key={word.id}
+                className="grid grid-cols-[minmax(0,1.4fr)_auto_auto_auto] items-center gap-4 rounded-xl border border-line bg-surface px-4 py-3 max-md:grid-cols-1 max-md:gap-2"
+              >
+                <div className="min-w-0">
+                  <p className="text-[15.5px] font-bold" lang={lang.code}>{word.word}</p>
+                  <p className="mt-0.5 truncate text-[13px] text-fg2">{word.meaning}</p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Badge variant={REASON_VARIANT[reason]}>{t(`queue.${reason}`, QUEUE_REASONS[reason])}</Badge>
+                  <DifficultyBadge difficulty={word.difficulty} />
+                  {word.isFrequentlyForgotten ? <ForgottenBadge /> : null}
+                </div>
+                <p className="whitespace-nowrap text-[12px] text-fg2 max-md:whitespace-normal">
+                  {word.cefrLevel} / {word.letterKey} · {t('review.addedOn', 'added {date}', { date: formatDateMedium(word.learningDate) })}
+                </p>
+                <Button size="sm" variant="secondary" aria-label={t('review.reviewAria', 'Review {word}', { word: word.word })} onClick={() => openReviewSession([word], t('overview.quickReview', 'Quick review'))}>
+                  <RotateCcw className="h-[15px] w-[15px]" />
+                  {t('review.reviewBtn', 'Review')}
+                </Button>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                <Badge variant={REASON_VARIANT[reason]}>{t(`queue.${reason}`, QUEUE_REASONS[reason])}</Badge>
-                <DifficultyBadge difficulty={word.difficulty} />
-                {word.isFrequentlyForgotten ? <ForgottenBadge /> : null}
-              </div>
-              <p className="whitespace-nowrap text-[12px] text-fg2 max-md:whitespace-normal">
-                {word.cefrLevel} / {word.letterKey} · {t('review.addedOn', 'added {date}', { date: formatDateMedium(word.learningDate) })}
-              </p>
-              <Button size="sm" variant="secondary" aria-label={t('review.reviewAria', 'Review {word}', { word: word.word })} onClick={() => openReviewSession([word], t('overview.quickReview', 'Quick review'))}>
-                <RotateCcw className="h-[15px] w-[15px]" />
-                {t('review.reviewBtn', 'Review')}
+            ))}
+          </div>
+          {queue.length > pageSize ? (
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
+              <span className="text-[13px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
+              <Button size="sm" variant="secondary" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+                ‹ {t('search.prevPage', 'Previous')}
               </Button>
+              <Button size="sm" variant="secondary" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+                {t('search.nextPage', 'Next')} ›
+              </Button>
+              <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+                {t('search.perPage', 'Per page')}
+                <Select
+                  value={String(pageSize)}
+                  onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+                  className="w-[70px] py-1 text-[12.5px]"
+                  aria-label={t('search.perPage', 'Per page')}
+                >
+                  {[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+                </Select>
+              </label>
             </div>
-          ))}
-        </div>
+          ) : null}
+        </>
       )}
     </section>
   );

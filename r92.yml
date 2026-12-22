@@ -1,0 +1,130 @@
+- generic [active] [ref=f8e1]:
+  - generic [ref=f8e3]:
+    - generic [ref=f8e232]:
+      - generic [ref=f8e233]:
+        - generic [ref=f8e234]:
+          - link [ref=f8e235] [cursor=pointer]:
+            - /url: /app/e4241693-c343-4074-a1f7-ce6662791ad0/console
+            - img "Logo" [ref=f8e236]
+          - button [ref=f8e237] [cursor=pointer]
+        - generic [ref=f8e238]:
+          - paragraph [ref=f8e239]: Workspace
+          - generic [ref=f8e240]:
+            - button "Project Testing Functions" [disabled] [ref=f8e241]:
+              - generic [ref=f8e245]:
+                - generic [ref=f8e246]: Project
+                - generic [ref=f8e247]: Testing Functions
+            - button "Environment prod" [disabled] [ref=f8e248]:
+              - generic [ref=f8e253]:
+                - generic [ref=f8e254]: Environment
+                - generic [ref=f8e255]: prod
+        - navigation [ref=f8e258]:
+          - link "Overview" [ref=f8e260] [cursor=pointer]:
+            - /url: ""
+          - button "Secrets & Configs" [ref=f8e268] [cursor=pointer]
+          - button "Identity & Access" [ref=f8e278] [cursor=pointer]
+          - button "Data" [ref=f8e289] [cursor=pointer]
+          - button "Logic" [ref=f8e300] [cursor=pointer]
+          - button "Localization" [ref=f8e311] [cursor=pointer]
+          - link "Email Management" [ref=f8e322] [cursor=pointer]:
+            - /url: /app/e4241693-c343-4074-a1f7-ce6662791ad0/email-management
+          - button "Monitor" [ref=f8e329] [cursor=pointer]
+          - button "Logs & Traces" [ref=f8e338] [cursor=pointer]
+          - link "AI Credits" [ref=f8e347] [cursor=pointer]:
+            - /url: /app/e4241693-c343-4074-a1f7-ce6662791ad0/ai-credits
+      - generic [ref=f8e355]:
+        - banner [ref=f8e356]:
+          - generic [ref=f8e357]:
+            - link [ref=f8e358] [cursor=pointer]:
+              - /url: /app/e4241693-c343-4074-a1f7-ce6662791ad0/console
+              - button "Back to console" [ref=f8e359]
+            - button "Change theme" [ref=f8e362] [cursor=pointer]
+            - generic [ref=f8e369]:
+              - img [aria-hidden] [ref=f8e370] [cursor=pointer]
+              - generic [ref=f8e515]: "1"
+            - button "Change language" [ref=f8e374] [cursor=pointer]:
+              - generic [ref=f8e375]: en
+            - button "SELISE Blocks apps" [ref=f8e379] [cursor=pointer]
+            - button "Open user menu" [ref=f8e391] [cursor=pointer]:
+              - img "Meraj Zoarder" [ref=f8e392]
+        - main [ref=f8e395]:
+          - generic [ref=f8e396]:
+            - generic [ref=f8e397]:
+              - generic [ref=f8e398]:
+                - heading "Testing Functions" [level=1] [ref=f8e399]
+                - generic [ref=f8e400]: prod
+              - generic [ref=f8e401]:
+                - paragraph [ref=f8e402]: "X-Blocks-Key:"
+                - generic [ref=f8e403]:
+                  - generic [ref=f8e404]:
+                    - generic [ref=f8e405]: Pb4
+                    - generic [ref=f8e406]: "**************"
+                    - generic [ref=f8e407]: "427"
+                  - button "Copy" [ref=f8e409] [cursor=pointer]
+            - generic [ref=f8e411]:
+              - button "Bootstrap" [ref=f8e412] [cursor=pointer]
+              - button "Delete" [ref=f8e419] [cursor=pointer]
+          - generic [ref=f8e425]:
+            - generic [ref=f8e426]:
+              - generic [ref=f8e427]:
+                - heading "Domains" [level=3] [ref=f8e428]
+                - paragraph [ref=f8e429]: Domains where your apps are deployed. Apps on a verified domain call Blocks through its API base URL.
+              - button "Add Domain" [ref=f8e432] [cursor=pointer]
+            - generic [ref=f8e434]:
+              - textbox "Search domains..." [ref=f8e440]
+              - table [ref=f8e442]:
+                - rowgroup [ref=f8e443]:
+                  - row [ref=f8e444]:
+                    - columnheader "Domain" [ref=f8e445]
+                    - columnheader "DNS Status" [ref=f8e446]
+                    - columnheader "Cookie Domain" [ref=f8e447]
+                    - columnheader "API Base URL" [ref=f8e448]
+                    - columnheader "Actions" [ref=f8e449]
+                - rowgroup [ref=f8e450]:
+                  - row [ref=f8e451]:
+                    - cell "https://pioxop.slsblx.com Copy" [ref=f8e452]:
+                      - generic [ref=f8e454]:
+                        - generic [ref=f8e455]: https://pioxop.slsblx.com
+                        - button "Copy" [ref=f8e457] [cursor=pointer]
+                    - cell "Verified" [ref=f8e459]
+                    - cell "slsblx.com Copy" [ref=f8e461]:
+                      - generic [ref=f8e462]:
+                        - generic [ref=f8e463]: slsblx.com
+                        - button "Copy" [ref=f8e465] [cursor=pointer]
+                    - cell [ref=f8e467]:
+                      - generic [ref=f8e468]:
+                        - code [ref=f8e469]: https://api.seliseblocks.com
+                        - button "Copy" [ref=f8e471] [cursor=pointer]
+                    - cell [ref=f8e473]:
+                      - generic [ref=f8e474]:
+                        - button "Delete domain" [ref=f8e475] [cursor=pointer]
+                        - button "Connect app" [ref=f8e476] [cursor=pointer]
+              - navigation "Domains pagination" [ref=f8e477]:
+                - generic [ref=f8e479]:
+                  - generic [ref=f8e480]: Page 1 of 1
+                  - generic [ref=f8e481]:
+                    - button "Go to first page" [disabled] [ref=f8e482]
+                    - button "Go to previous page" [disabled] [ref=f8e486]
+                    - button "Go to next page" [disabled] [ref=f8e489]
+                    - button "Go to last page" [disabled] [ref=f8e492]
+          - generic [ref=f8e497]:
+            - generic [ref=f8e499]:
+              - heading "Repositories" [level=3] [ref=f8e500]
+              - paragraph [ref=f8e501]: Repositories deployed for this project
+            - table [ref=f8e504]:
+              - rowgroup [ref=f8e505]:
+                - row [ref=f8e506]:
+                  - columnheader "Name" [ref=f8e507]
+                  - columnheader "Deployment Domain" [ref=f8e508]
+                  - columnheader "Custom domains" [ref=f8e509]
+                  - columnheader "Last Deployment Date" [ref=f8e510]
+                  - columnheader "Actions" [ref=f8e511]
+              - rowgroup [ref=f8e512]:
+                - row [ref=f8e513]:
+                  - cell "No repositories found for this project." [ref=f8e514]
+    - region "Notifications (F8)":
+      - list
+    - region "Notifications (F8)":
+      - list
+  - link "Sign in" [ref=f8e2] [cursor=pointer]:
+    - /url: /login

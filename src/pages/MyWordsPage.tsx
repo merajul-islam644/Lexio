@@ -16,6 +16,7 @@ import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { cn } from '@/utils/cn';
 import { Button } from '@/components/ui/button';
 import { Card, EmptyState } from '@/components/ui/card';
+import { Select } from '@/components/ui/input';
 import { AiWordImport } from '@/components/learning/AiWordImport';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 
@@ -40,6 +41,8 @@ export default function MyWordsPage() {
   const [fillingId, setFillingId] = useState<string | null>(null);
   const [topicOpen, setTopicOpen] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; word: string } | null>(null);
+  const [pageSize, setPageSize] = useState(10);
+  const [page, setPage] = useState(1);
 
   const lang = getLanguage(activeLanguageCode);
   const support = getSupportLanguage(profile?.preferredSupportLanguage ?? 'en');
@@ -59,6 +62,9 @@ export default function MyWordsPage() {
       .sort((a, b) => b.addedAt.localeCompare(a.addedAt)),
     [pool, lang],
   );
+  const totalPages = Math.max(1, Math.ceil(mine.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const visible = mine.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   if (!profile || !lang) return null;
 
@@ -151,8 +157,9 @@ export default function MyWordsPage() {
             text={t('mywords.emptyText', 'Capture a word whenever you meet one — your next lesson will pick it up.')}
           />
         ) : (
+          <>
           <div className="flex flex-col divide-y divide-dashed divide-line rounded-xl border border-line">
-            {mine.map((p) => {
+            {visible.map((p) => {
               const pending = !p.meaning.trim();
               const difficultyLabel = p.difficulty
                 ? p.difficulty.charAt(0).toUpperCase() + p.difficulty.slice(1)
@@ -199,6 +206,29 @@ export default function MyWordsPage() {
               );
             })}
           </div>
+          {mine.length > pageSize ? (
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
+              <span className="text-[13px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
+              <Button size="sm" variant="secondary" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+                ‹ {t('search.prevPage', 'Previous')}
+              </Button>
+              <Button size="sm" variant="secondary" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+                {t('search.nextPage', 'Next')} ›
+              </Button>
+              <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+                {t('search.perPage', 'Per page')}
+                <Select
+                  value={String(pageSize)}
+                  onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+                  className="w-[70px] py-1 text-[12.5px]"
+                  aria-label={t('search.perPage', 'Per page')}
+                >
+                  {[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+                </Select>
+              </label>
+            </div>
+          ) : null}
+          </>
         )}
       </Card>
 

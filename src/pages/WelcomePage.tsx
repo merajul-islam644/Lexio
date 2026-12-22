@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, Calendar, Layers, LogIn, RotateCcw } from 'lucide-react';
+import { BookOpen, Calendar, Languages, LogIn, RotateCcw, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { startLogin } from '@/lib/blocks/auth';
 import { isLoginConfigured, loginCallbackUrl } from '@/lib/blocks/config';
@@ -41,15 +41,16 @@ function SignInCard() {
             <span className="text-[20px] font-bold tracking-tight">Lexio</span>
           </div>
           <h1 className="text-[34px] font-bold leading-[1.15] tracking-tight max-[860px]:text-[27px]">
-            {t('welcome.heroTitle', 'Your personal vocabulary workspace')}
+            {t('welcome.heroTitle', 'Learn a language, one word at a time')}
           </h1>
           <p className="mt-3 max-w-[400px] text-[15.5px] text-fg2">
-            {t('welcome.heroSub', 'Organize words by CEFR level and letter, log today’s learning, and revisit what slips away.')}
+            {t('welcome.heroSub', 'Daily lessons, real alphabets, meanings in your own language, and smart review that keeps words from slipping away.')}
           </p>
           <ul className="mt-6 flex max-w-[420px] flex-col gap-3 p-0">
-            <Point icon={<Calendar className="h-4 w-4" />} text={t('welcome.point1', 'A daily log per letter — today’s words file themselves under today’s date')} />
-            <Point icon={<Layers className="h-4 w-4" />} text={t('welcome.point2', 'CEFR A1–C2, with each language’s real alphabet, not just A–Z')} />
-            <Point icon={<RotateCcw className="h-4 w-4" />} text={t('welcome.point3', 'Spaced review for hard and often-forgotten words')} />
+            <Point icon={<Calendar className="h-4 w-4" />} text={t('welcome.point1', 'A fresh lesson every day — new words file themselves under today’s date')} />
+            <Point icon={<Languages className="h-4 w-4" />} text={t('welcome.point2', 'Every alphabet, written the real way — Bengali, Arabic, Japanese, Hindi… not just A–Z')} />
+            <Point icon={<RotateCcw className="h-4 w-4" />} text={t('welcome.point3', 'Spaced review — hard and forgotten words come back right before you lose them')} />
+            <Point icon={<Sparkles className="h-4 w-4" />} text={t('welcome.point4', 'Meanings in your language — write them in Bengali, English, Hindi, Spanish or Arabic')} />
           </ul>
           <p className="mt-6 text-[12.5px] text-fg2">{t('welcome.privacy', 'Private by default — your workspace is tied to your Lexio account.')}</p>
         </div>
@@ -57,7 +58,7 @@ function SignInCard() {
         <div className="flex min-h-[320px] flex-col justify-center gap-4 rounded-card border border-line bg-surface p-8 shadow-pop">
           <h2 className="text-[20px] font-semibold">{t('login.title', 'Sign in to Lexio')}</h2>
           <p className="text-[13.5px] leading-relaxed text-fg2">
-            {t('login.subtitle', 'Your vocabulary, review schedule and progress are tied to your Lexio account.')}
+            {t('login.subtitle', 'Your words, meanings, review schedule and progress — all tied to your Lexio account.')}
           </p>
 
           {!configured ? (

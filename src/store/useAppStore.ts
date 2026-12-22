@@ -260,7 +260,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
       : theme;
     document.documentElement.dataset.theme = resolved;
-    try { localStorage.setItem('ll.theme', resolved); } catch {}
+    // Store the learner's preference, not the resolved value — a System
+    // choice must stay System, and an untouched app must stay on its light
+    // default instead of freezing whatever the OS happened to be. The
+    // marker records that the picker was actually used, so legacy rows
+    // still sitting on the old 'system' default can migrate to light
+    // without ever overriding an explicit System choice.
+    try {
+      localStorage.setItem('ll.theme', theme);
+      localStorage.setItem('ll.theme-set', '1');
+    } catch {}
     void get().updateSettings({ theme });
   },
 

@@ -18,7 +18,7 @@ import type {
 } from '@/types';
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  theme: 'system',
+  theme: 'light',
   dailyGoal: 5,
   levelTargets: {},
   srs: { ...SRS_DEFAULTS },
@@ -130,9 +130,20 @@ export async function readSettings(): Promise<AppSettings> {
     lastKnownSettings = lastKnownSettings ?? DEFAULT_SETTINGS;
     return lastKnownSettings;
   }
+  // Legacy migration: rows created while the default was 'system' still
+  // carry it without the learner ever touching the picker — those move to
+  // the app's light default. Rows whose learner used the picker (marker in
+  // localStorage) keep their System choice.
+  let theme = s.theme ?? DEFAULT_SETTINGS.theme;
+  if (theme === 'system') {
+    let pickerUsed = false;
+    try { pickerUsed = localStorage.getItem('ll.theme-set') === '1'; } catch {}
+    if (!pickerUsed) theme = 'light';
+  }
   const merged: AppSettings = {
     ...DEFAULT_SETTINGS,
     ...s,
+    theme,
     srs: { ...SRS_DEFAULTS, ...(s.srs ?? {}) },
     levelTargets: { ...(s.levelTargets ?? {}) },
     expandedDates: { ...(s.expandedDates ?? {}) },

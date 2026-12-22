@@ -140,18 +140,34 @@ export function LessonGateModal({ variant, level, unlearned = [], questions = []
                 {t('overview.gateIncompleteText', '{n} word(s) from yesterday’s lesson still need to be marked as learned.', { n: remaining.length })}
               </p>
               <div className="mt-2.5 flex flex-col divide-y divide-dashed divide-line rounded-xl border border-line">
-                {remaining.map((w) => (
-                  <div key={w.id} className="flex items-center gap-3 px-3 py-2.5">
-                    <span className="inline-flex h-[22px] min-w-8 items-center justify-center rounded-md bg-surface2 px-1.5 text-[11px] font-bold text-fg2">{w.letterKey}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-semibold">{w.word}</span>
-                      <span className="block truncate text-[12.5px] text-fg2">{w.meaning}</span>
-                    </span>
-                    <Button size="sm" disabled={markingId === w.id} onClick={() => void markLearned(w)}>
-                      {markingId === w.id ? t('words.saving', 'Saving…') : t('letter.markLearned', 'Mark as learned')}
-                    </Button>
-                  </div>
-                ))}
+                {/* Every word keeps its row in place — marking only flips the
+                    button, so the list never jumps under the learner's hand. */}
+                {unlearned.map((w) => {
+                  const done = markedIds.includes(w.id);
+                  return (
+                    <div key={w.id} className={cn('flex items-center gap-3 px-3 py-2.5', done && 'opacity-55')}>
+                      <span className="inline-flex h-[22px] min-w-8 items-center justify-center rounded-md bg-surface2 px-1.5 text-[11px] font-bold text-fg2">{w.letterKey}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[14px] font-semibold">{w.word}</span>
+                        <span className="block truncate text-[12.5px] text-fg2">{w.meaning}</span>
+                      </span>
+                      <Button
+                        size="sm"
+                        variant={done ? 'ghost' : 'default'}
+                        disabled={done || markingId === w.id}
+                        aria-pressed={done}
+                        className={done ? 'text-success-strong' : undefined}
+                        onClick={() => void markLearned(w)}
+                      >
+                        {done
+                          ? t('status.learned', 'Learned')
+                          : markingId === w.id
+                            ? t('words.saving', 'Saving…')
+                            : t('letter.markLearned', 'Mark as learned')}
+                      </Button>
+                    </div>
+                  );
+                })}
               </div>
             </>
           ) : quizFailed ? (

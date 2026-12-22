@@ -3,6 +3,7 @@
  *  the insight renders the moment it lands, suggestions right after, each
  *  stage shown as a live chip. On-demand, never automatic. */
 import { useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import { z } from 'zod';
 import type { LanguageCatalogEntry, LearningWord } from '@/types';
@@ -30,6 +31,7 @@ type Stage = 'idle' | 'making' | 'done' | 'failed';
 
 export function AiCoachCard(props: AiCoachCardProps) {
   const { t } = useLocalization();
+  const navigate = useNavigate();
   const aiOk = useAiConfigured();
   const outLang = useAiOutputLanguage();
   const [busy, setBusy] = useState(false);
@@ -40,7 +42,25 @@ export function AiCoachCard(props: AiCoachCardProps) {
   const [focus, setFocus] = useState<string[]>([]);
   const [err, setErr] = useState('');
 
-  if (!aiOk) return null;
+  // Never hidden: without a gateway the card explains itself and offers the
+  // one-click way to set it up.
+  if (!aiOk) {
+    return (
+      <Card>
+        <CardHeader className="mb-1.5">
+          <CardTitle>{t('coach.title', 'AI coach')}</CardTitle>
+        </CardHeader>
+        <p className="text-[13px] text-fg2">
+          {t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.')}
+        </p>
+        <div className="mt-2.5">
+          <Button size="sm" variant="secondary" onClick={() => navigate('/settings')}>
+            {t('ai.setup', 'Set up AI Gateway')}
+          </Button>
+        </div>
+      </Card>
+    );
+  }
 
   const generate = async () => {
     setBusy(true);

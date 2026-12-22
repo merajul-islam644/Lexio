@@ -2,13 +2,14 @@
  *  lesson must be finished — every word marked as learned — and a quick
  *  3-question check (MCQ + sentence) must be passed. */
 import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import type { LearningWord } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
-import { Dialog, DialogBody, DialogContent, DialogHeader } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { cn } from '@/utils/cn';
 
 export type GateQuestion =
@@ -53,6 +54,7 @@ export function LessonGateModal({ variant, level, unlearned = [], questions = []
   const editWord = useAppStore((s) => s.editWord);
   const { t } = useLocalization();
   const [markedIds, setMarkedIds] = useState<string[]>([]);
+  const [markingId, setMarkingId] = useState<string | null>(null);
   const [idx, setIdx] = useState(0);
   const [verdict, setVerdict] = useState<'none' | 'correct' | 'wrong'>('none');
   const [sentence, setSentence] = useState('');
@@ -70,15 +72,33 @@ export function LessonGateModal({ variant, level, unlearned = [], questions = []
   }, [variant, finishedQuiz, onPass]);
 
   const markLearned = async (w: LearningWord) => {
-    try {
-      await editWord(w.id, { learningStatus: 'learned' });
+    if (markedIds.includes(w.id) || markingId) return;
+    setMarkingId(w.id);
+    const finish = () => {
       const next = [...markedIds, w.id];
       setMarkedIds(next);
       if (next.length === unlearned.length) {
         // every word handled — the gate moves on to the quick check
         setTimeout(() => onAllLearned(), 700);
       }
-    } catch { /* stay until marked */ }
+    };
+    try {
+      await editWord(w.id, { learningStatus: 'learned' });
+      finish();
+    } catch {
+      // The gateway's WAF occasionally drops single requests mid-burst —
+      // one quiet retry, then tell the learner honestly instead of leaving
+      // a button that silently does nothing.
+      try {
+        await new Promise((r) => setTimeout(r, 1200));
+        await editWord(w.id, { learningStatus: 'learned' });
+        finish();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : t('words.couldNotUpdateToast', 'Could not update the word'));
+      }
+    } finally {
+      setMarkingId(null);
+    }
   };
 
   const checkMcq = (option: string) => {
@@ -107,8 +127,8 @@ export function LessonGateModal({ variant, level, unlearned = [], questions = []
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent size="sm">
-        <DialogHeader title={variant === 'incomplete'
+      <DialogContent size="lg">
+        <DialogHeader onClose={onClose} title={variant === 'incomplete'
           ? t('overview.gateTitle', 'Finish yesterday’s lesson first')
           : level
             ? t('overview.gateQuizTitleLevel', 'Quick check — then your {level} lesson unlocks', { level })
@@ -127,8 +147,8 @@ export function LessonGateModal({ variant, level, unlearned = [], questions = []
                       <span className="block truncate text-[14px] font-semibold">{w.word}</span>
                       <span className="block truncate text-[12.5px] text-fg2">{w.meaning}</span>
                     </span>
-                    <Button size="sm" onClick={() => void markLearned(w)}>
-                      {t('letter.markLearned', 'Mark as learned')}
+                    <Button size="sm" disabled={markingId === w.id} onClick={() => void markLearned(w)}>
+                      {markingId === w.id ? t('words.saving', 'Saving…') : t('letter.markLearned', 'Mark as learned')}
                     </Button>
                   </div>
                 ))}
@@ -222,6 +242,11 @@ export function LessonGateModal({ variant, level, unlearned = [], questions = []
             </div>
           ) : null}
         </DialogBody>
+        <DialogFooter className="justify-end">
+          <Button variant="secondary" onClick={onClose}>
+            {t('action.cancel', 'Cancel')}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

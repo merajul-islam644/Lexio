@@ -390,6 +390,7 @@ export const DEFAULT_DICTIONARY: Record<string, string> = {
   "notFound.backOverview": "Back to Overview",
   "ai.thinking": "Thinking…",
   "ai.notConfigured": "AI assist is off — set a gateway under Settings → AI Gateway.",
+  "ai.setup": "Set up AI Gateway",
   "ai.needWord": "Type the word first — AI drafts the rest around it.",
   "ai.fillAll": "AI fill",
   "ai.fillHint": "Drafts meaning, example, translation, notes, level and letter — you review before saving.",

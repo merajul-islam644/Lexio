@@ -383,6 +383,7 @@
   "notFound.backOverview": "Zurück zur Übersicht",
   "ai.thinking": "Denkt nach…",
   "ai.notConfigured": "KI-Assistenz ist aus — richte ein Gateway unter Einstellungen → KI-Gateway ein.",
+  "ai.setup": "KI-Gateway einrichten",
   "ai.needWord": "Tippe zuerst das Wort — die KI entwirft den Rest darum.",
   "ai.fillAll": "KI-Ausfüllen",
   "ai.fillHint": "Entwirft Bedeutung, Beispiel, Übersetzung, Notizen, Stufe und Buchstaben — du prüfst vor dem Speichern.",

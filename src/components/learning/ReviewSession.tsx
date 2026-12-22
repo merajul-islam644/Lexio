@@ -66,6 +66,10 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
   /** AI cloze: blanks the target word out of its example sentence. */
   const ensureCloze = async () => {
     if (!word || !word.exampleSentence || clozeMap[word.id] || clozeBusy) return;
+    if (!aiOk) {
+      toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'));
+      return;
+    }
     setClozeBusy(true);
     try {
       const text = await chat([
@@ -83,6 +87,10 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
   /** AI grades the learner's own sentence; the rating stays the learner's call. */
   const checkSentence = async () => {
     if (!word || !sentence.trim() || gradeBusy) return;
+    if (!aiOk) {
+      toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'));
+      return;
+    }
     setGradeBusy(true);
     try {
       const res = await chatJson(
@@ -183,7 +191,7 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
             {!revealed ? (
               <>
                 <p className="-mt-2 text-[13px] text-fg3">{t('review.revealHint', 'Recall the meaning, then reveal it.')}</p>
-                {aiOk && word.exampleSentence ? (
+                {word.exampleSentence ? (
                   <div className="w-full max-w-[520px]">
                     {clozeMap[word.id] ? (
                       <div className="rounded-btn bg-accent-soft px-4 py-2.5 text-left" aria-live="polite">
@@ -215,24 +223,23 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
                   ) : null}
                   {word.notes ? <p className="text-[12.5px] italic text-fg2">{word.notes}</p> : null}
                 </div>
-                {aiOk ? (
-                  <div className="w-full rounded-btn border border-dashed border-line p-3.5 text-left">
-                    <label htmlFor="rs-sentence" className="text-[12.5px] font-semibold text-fg2">
-                      {t('review.writePrompt', 'Write your own sentence with this word (optional)')}
-                    </label>
-                    <Textarea
-                      id="rs-sentence"
-                      rows={2}
-                      className="mt-1.5"
-                      value={sentence}
-                      onChange={(e) => setSentence(e.target.value)}
-                      placeholder={t('review.writePlaceholder', `Write a sentence in ${language?.name ?? 'the target language'}…`)}
-                    />
-                    <div className="mt-2 flex flex-wrap items-center gap-2.5">
-                      <Button size="sm" variant="secondary" disabled={gradeBusy || !sentence.trim()} onClick={() => void checkSentence()}>
-                        <Sparkles className="h-3.5 w-3.5" />
-                        {gradeBusy ? t('ai.thinking', 'Thinking…') : t('review.checkSentence', 'Check my sentence')}
-                      </Button>
+                <div className="w-full rounded-btn border border-dashed border-line p-3.5 text-left">
+                  <label htmlFor="rs-sentence" className="text-[12.5px] font-semibold text-fg2">
+                    {t('review.writePrompt', 'Write your own sentence with this word (optional)')}
+                  </label>
+                  <Textarea
+                    id="rs-sentence"
+                    rows={2}
+                    className="mt-1.5"
+                    value={sentence}
+                    onChange={(e) => setSentence(e.target.value)}
+                    placeholder={t('review.writePlaceholder', `Write a sentence in ${language?.name ?? 'the target language'}…`)}
+                  />
+                  <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                    <Button size="sm" variant="secondary" disabled={gradeBusy || !sentence.trim()} onClick={() => void checkSentence()}>
+                      <Sparkles className="h-3.5 w-3.5" />
+                      {gradeBusy ? t('ai.thinking', 'Thinking…') : t('review.checkSentence', 'Check my sentence')}
+                    </Button>
                       {grade ? (
                         <span className={cn(
                           'text-[13px] font-semibold',
@@ -251,7 +258,6 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
                       ) : null}
                     </div>
                   </div>
-                ) : null}
                 <div className="mt-1.5 flex w-full flex-col gap-2.5">
                   <p className="text-[12.5px] font-semibold text-fg2">{t('review.ratePrompt', 'How well did you recall it?')}</p>
                   <div className="grid grid-cols-4 gap-2 max-sm:grid-cols-2">

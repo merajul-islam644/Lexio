@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
 import { Search as SearchIcon } from 'lucide-react';
 import { z } from 'zod';
 import { getLanguage, getSupportLanguage } from '@/config/languages';
@@ -248,19 +249,24 @@ export default function SearchPage() {
           <Field label={t('search.addedTo', 'Added to')}>
             <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="py-1.5 text-[13px]" />
           </Field>
-          {aiOk ? (
-            <Field label={t('search.semantic', 'Semantic (AI)')}>
-              <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-[13px]">
-                <input
-                  type="checkbox"
-                  className="h-[18px] w-[18px] cursor-pointer accent-accent"
-                  checked={semantic}
-                  onChange={(e) => { setSemantic(e.target.checked); setAiMatches(null); setAiErr(''); }}
-                />
-                {t('search.semanticOn', 'Match by meaning')}
-              </label>
-            </Field>
-          ) : null}
+          <Field label={t('search.semantic', 'Semantic (AI)')}>
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-[13px]">
+              <input
+                type="checkbox"
+                className="h-[18px] w-[18px] cursor-pointer accent-accent"
+                checked={semantic}
+                onChange={(e) => {
+                  if (e.target.checked && !aiOk) {
+                    toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'));
+                    e.target.checked = false;
+                    return;
+                  }
+                  setSemantic(e.target.checked); setAiMatches(null); setAiErr('');
+                }}
+              />
+              {t('search.semanticOn', 'Match by meaning')}
+            </label>
+          </Field>
           <div className="flex items-end">
             <button
               type="button"

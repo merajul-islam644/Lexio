@@ -145,7 +145,18 @@ export function WordCard({ word, language, onEdit, onReview, flash = false, show
                   {t('word.aiTip', 'Remember tip (AI)')}
                 </DropdownMenuItem>
               </>
-            ) : null}
+            ) : (
+              <>
+                <DropdownMenuItem onSelect={() => toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'))}>
+                  <span className="flex text-fg2"><Sparkles className="h-4 w-4" /></span>
+                  {t('word.aiInsights', 'Word insights (AI)')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'))}>
+                  <span className="flex text-fg2"><Sparkles className="h-4 w-4" /></span>
+                  {t('word.aiTip', 'Remember tip (AI)')}
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem danger onSelect={() => setConfirming(true)}>
               <span className="flex"><TrashIcon /></span>

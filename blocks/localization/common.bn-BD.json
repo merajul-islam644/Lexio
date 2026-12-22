@@ -383,6 +383,7 @@
   "notFound.backOverview": "ওভারভিউতে ফিরুন",
   "ai.thinking": "ভাবছে…",
   "ai.notConfigured": "AI সহায়তা বন্ধ আছে — Settings-এর AI Gateway সেট করুন।",
+  "ai.setup": "AI Gateway সেট আপ করুন",
   "ai.needWord": "আগে শব্দটা লিখুন — AI বাকিটা এর চারপাশে সাজাবে।",
   "ai.fillAll": "AI দিয়ে ভরান",
   "ai.fillHint": "অর্থ, উদাহরণ, অনুবাদ, নোট, স্তর ও অক্ষর খসড়া করে — সেভের আগে আপনি দেখে নেবেন।",

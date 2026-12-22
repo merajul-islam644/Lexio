@@ -129,12 +129,20 @@ export default function MyWordsPage() {
           </div>
         </div>
         <div className="flex items-center gap-2.5 self-end max-md:self-stretch">
-          {aiOk ? (
-            <Button variant="secondary" onClick={() => setTopicOpen(true)}>
-              <Sparkles className="h-4 w-4" />
-              {t('mywords.topicPack', 'Topic pack')}
-            </Button>
-          ) : null}
+          <Button
+            variant="secondary"
+            title={aiOk ? undefined : t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.')}
+            onClick={() => {
+              if (!aiOk) {
+                toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'));
+                return;
+              }
+              setTopicOpen(true);
+            }}
+          >
+            <Sparkles className="h-4 w-4" />
+            {t('mywords.topicPack', 'Topic pack')}
+          </Button>
           <Button
             onClick={() => openWordForm({
               languageCode: lang.code,

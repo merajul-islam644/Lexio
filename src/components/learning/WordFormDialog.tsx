@@ -306,27 +306,36 @@ export function WordFormDialog() {
         <DialogHeader title={isEdit ? t('wordform.titleEdit', 'Edit “{word}”', { word: editing?.word ?? '' }) : t('wordform.titleAdd', 'Add a word')} onClose={closeWordForm} />
         <DialogBody>
           <div className="mb-3 flex flex-wrap items-center gap-2.5">
-            {aiOk ? (
-              <>
-                <Button type="button" variant="secondary" size="sm" disabled={aiBusy} onClick={() => void aiFill()}>
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {aiBusy ? t('ai.thinking', 'Thinking…') : t('ai.fillAll', 'AI fill')}
-                </Button>
-                {aiBusy ? (
-                  <span className="flex items-center gap-1" aria-live="polite">
-                    <span className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-bold', aiContentBusy ? 'animate-pulse border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface2 text-success-strong')}>
-                      {t('ai.stageContent', 'Meaning & example')}{aiContentBusy ? ' ⟳' : ' ✓'}
-                    </span>
-                    <span className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-bold', aiMetaBusy ? 'animate-pulse border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface2 text-success-strong')}>
-                      {t('ai.stageMeta', 'Notes & level')}{aiMetaBusy ? ' ⟳' : ' ✓'}
-                    </span>
-                  </span>
-                ) : (
-                  <span className="text-[12px] text-fg3">{t('ai.fillHint', 'Drafts meaning, example, translation, notes, level and letter — you review before saving.')}</span>
-                )}
-              </>
-            ) : (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={aiBusy}
+              title={aiOk ? undefined : t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.')}
+              onClick={() => {
+                if (!aiOk) {
+                  toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'));
+                  return;
+                }
+                void aiFill();
+              }}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {aiBusy ? t('ai.thinking', 'Thinking…') : t('ai.fillAll', 'AI fill')}
+            </Button>
+            {aiBusy ? (
+              <span className="flex items-center gap-1" aria-live="polite">
+                <span className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-bold', aiContentBusy ? 'animate-pulse border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface2 text-success-strong')}>
+                  {t('ai.stageContent', 'Meaning & example')}{aiContentBusy ? ' ⟳' : ' ✓'}
+                </span>
+                <span className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-bold', aiMetaBusy ? 'animate-pulse border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface2 text-success-strong')}>
+                  {t('ai.stageMeta', 'Notes & level')}{aiMetaBusy ? ' ⟳' : ' ✓'}
+                </span>
+              </span>
+            ) : !aiOk ? (
               <span className="text-[12px] text-fg3">{t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.')}</span>
+            ) : (
+              <span className="text-[12px] text-fg3">{t('ai.fillHint', 'Drafts meaning, example, translation, notes, level and letter — you review before saving.')}</span>
             )}
           </div>
           <form id="word-form" onSubmit={(e) => { void onSubmit(e); }} noValidate className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-x-4">

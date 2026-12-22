@@ -57,6 +57,7 @@
   "action.cancel": "Abbrechen",
   "action.delete": "Löschen",
   "action.edit": "Bearbeiten",
+  "action.close": "Schließen",
   "filter.level": "CEFR-Stufe",
   "filter.allLevels": "Alle Stufen",
   "filter.letter": "Buchstabe",
@@ -550,5 +551,17 @@
   "ai.topic.shopping": "Einkaufen",
   "ai.topic.weather": "Wetter",
   "ai.topic.health": "Gesundheit",
-  "ai.topic.home": "Zuhause"
+  "ai.topic.home": "Zuhause",
+  "read.button": "Heutige Wörter lesen",
+  "read.title": "Heutige Wörter lesen",
+  "read.letters": "{n} Buchstaben",
+  "read.letterSection": "Buchstabe {letter}",
+  "read.hide": "Bedeutungen ausblenden",
+  "read.show": "Bedeutungen einblenden",
+  "read.hideTitle": "Verdecke die Bedeutungen und lies noch einmal — wie viele kennst du schon?",
+  "read.hint": "Lies alles ein paar Mal von oben nach unten — sprich jedes Wort laut aus, bevor du es dir einprägst.",
+  "read.pickDate": "Einen früheren Tag lesen",
+  "read.searchDates": "Daten suchen",
+  "read.noDates": "Keine passenden Daten",
+  "read.titleDate": "Wörter vom {date}"
 }

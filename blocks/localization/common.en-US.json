@@ -57,6 +57,7 @@
   "action.cancel": "Cancel",
   "action.delete": "Delete",
   "action.edit": "Edit",
+  "action.close": "Close",
   "filter.level": "CEFR level",
   "filter.allLevels": "All levels",
   "filter.letter": "Letter",
@@ -550,5 +551,17 @@
   "ai.topic.shopping": "Shopping",
   "ai.topic.weather": "Weather",
   "ai.topic.health": "Health",
-  "ai.topic.home": "Home"
+  "ai.topic.home": "Home",
+  "read.button": "Read today’s words",
+  "read.title": "Read today’s words",
+  "read.letters": "{n} letters",
+  "read.letterSection": "Letter {letter}",
+  "read.hide": "Hide meanings",
+  "read.show": "Show meanings",
+  "read.hideTitle": "Hide the meanings and read again — how many do you already know?",
+  "read.hint": "Read everything top to bottom, a few times — say each word out loud before you memorize it.",
+  "read.pickDate": "Read a past day",
+  "read.searchDates": "Search dates",
+  "read.noDates": "No matching dates",
+  "read.titleDate": "Words from {date}"
 }

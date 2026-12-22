@@ -75,6 +75,10 @@ interface AppState {
   removePoolWord(id: string): Promise<void>;
   markAllNotificationsRead(): Promise<void>;
   seedDemoData(): Promise<void>;
+  /** Re-read Recent activity from the gateway — callers that log entries in
+   *  bulk (lesson builder, batch imports) refresh so the list is never stale
+   *  until the next full boot. */
+  refreshActivity(): Promise<void>;
 }
 
 async function loadUserData() {
@@ -93,7 +97,10 @@ async function loadUserData() {
     db.readWords(profile.id),
     db.readReviews(profile.id),
     db.readNotifications(profile.id),
-    db.readActivity(profile.id, 30),
+    // The list fetch already pages through everything; a wide window keeps
+    // today's lesson provenance (AI-added markers) in memory for the
+    // Overview reading gate even after other languages' lessons run.
+    db.readActivity(profile.id, 500),
     readWordPool().catch(() => [] as PoolWord[]),
   ]);
   const active = languages.find((l) => l.isActive) ?? languages[0] ?? null;
@@ -138,7 +145,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     // account.
     if (get().booting) return;
     set({ booting: true });
-    try {
+    const attempt = async (): Promise<void> => {
       const hasSession = await db.readSession();
       let data = hasSession ? await loadUserData() : null;
       if (!data) {
@@ -184,10 +191,19 @@ export const useAppStore = create<AppState>((set, get) => ({
         return;
       }
       set({ booted: true, hasSession: true, ...data });
+    };
+    try {
+      await attempt();
     } catch {
-      // Expired session, offline gateway, any boot failure — never hang on the
-      // loading screen; the auth gate routes to sign-in and booting retries there.
-      set({ booted: true, hasSession: false, profile: null });
+      // One quiet retry before giving up: a single dropped request (the
+      // gateway's WAF occasionally swallows one mid-burst) must never kick
+      // a signed-in user to the sign-in card.
+      await new Promise((r) => setTimeout(r, 1500));
+      try {
+        await attempt();
+      } catch {
+        set({ booted: true, hasSession: false, profile: null });
+      }
     } finally {
       set({ booting: false });
     }
@@ -350,13 +366,22 @@ export const useAppStore = create<AppState>((set, get) => ({
     await db.seedDemoData(profile.id, profile.timeZone);
     const words = await db.readWords(profile.id);
     const languages = await db.readLanguages(profile.id);
-    const activity = await db.readActivity(profile.id, 30);
+    const activity = await db.readActivity(profile.id, 500);
     const active = languages.find((l) => l.isActive) ?? languages[0] ?? null;
     set({ words, languages, activity, activeLanguageCode: active?.languageCode ?? get().activeLanguageCode });
   },
 
   setLessonRun(patch) {
     set((s) => ({ lessonRun: { ...s.lessonRun, ...patch } }));
+  },
+
+  async refreshActivity() {
+    const profile = get().profile;
+    if (!profile) return;
+    try {
+      const activity = await db.readActivity(profile.id, 500);
+      set({ activity });
+    } catch { /* keep the current list on a failed read */ }
   },
 
   async addPoolWord(input) {

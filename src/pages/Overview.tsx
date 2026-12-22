@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Search,
-  ArrowRight, BookOpen, CheckCircle2, Clock, Flame, Lock, NotebookPen, Pencil, Plus, RotateCcw, Sparkles, Trash2,
+  ArrowRight, BookOpen, BookOpenText, CheckCircle2, Clock, Flame, Lock, NotebookPen, Pencil, Plus, RotateCcw, Sparkles, Trash2,
 } from 'lucide-react';
 import { z } from 'zod';
 import { getCefrLevel, getLanguage, getSupportLanguage } from '@/config/languages';
@@ -24,6 +24,7 @@ import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { AiCoachCard } from '@/components/common/AiCoachCard';
 import { SwitcherHint } from '@/components/common/SwitcherHint';
 import { LessonGateModal, buildGateQuiz, type GateQuestion } from '@/components/learning/LessonGateModal';
+import { DayReading } from '@/components/learning/DayReading';
 
 import { cn } from '@/utils/cn';
 
@@ -82,10 +83,12 @@ export default function Overview() {
   const aiOk = useAiConfigured();
   const lessonRun = useAppStore((s) => s.lessonRun);
   const setLessonRun = useAppStore((s) => s.setLessonRun);
+  const refreshActivity = useAppStore((s) => s.refreshActivity);
   const making = lessonRun.making;
   const lessonStatus = lessonRun.statuses;
   const poolNote = lessonRun.note;
   const [gate, setGate] = useState<null | { variant: 'incomplete'; words: LearningWord[] } | { variant: 'quiz'; questions: GateQuestion[] }>(null);
+  const [reading, setReading] = useState(false);
   const timeLabels = {
     justNow: t('time.justNow', 'just now'),
     minAgo: t('time.minAgo', '{n}m ago'),
@@ -150,6 +153,28 @@ export default function Overview() {
 
   const greetingSlot = greetingKey(hourInTZ(profile.timeZone));
   const greeting = t(GREETING_KEYS[greetingSlot].key, GREETING_KEYS[greetingSlot].fallback);
+
+  // Reading practice: every word filed under today's date, alphabet-ordered
+  // inside the dialog. The button only appears once a lesson actually ran
+  // today — AI-added words among today's set (manual capture alone doesn't
+  // open the reading page) — or while a lesson is being built right now, in
+  // which case the dialog grows live as the workers file words in.
+  const todayWords = stats.mine.filter((w) => w.learningDate === today);
+  const todayWordIds = new Set(todayWords.map((w) => w.id));
+  const todayWordTexts = new Set(todayWords.map((w) => w.word));
+  // Entries logged before the read-back fix carry wordId: "" — fall back to
+  // the word text + today's date for those.
+  const lessonMadeToday = activity.some((a) => {
+    if (a.type !== 'word_added_ai') return false;
+    if (a.wordId && todayWordIds.has(a.wordId)) return true;
+    return a.at.slice(0, 10) === today && todayWordTexts.has(a.detail);
+  });
+  const readTodayBtn = todayWords.length > 0 && (lessonMadeToday || making) ? (
+    <Button variant="secondary" onClick={() => setReading(true)}>
+      <BookOpenText className="h-4 w-4" />
+      {t('read.button', 'Read today’s words')}
+    </Button>
+  ) : null;
 
   const continueToday = () => {
     const todays = stats.mine.filter((w) => w.learningDate === today);
@@ -336,24 +361,46 @@ export default function Overview() {
             setLetterStatus(job.letter, 'empty');
             continue;
           }
+          let savedHere = 0;
+          const saveOne = (f: { word: string; meaning: string; example: string; translation: string }) =>
+            saveWord({
+              word: f.word,
+              meaning: f.meaning,
+              exampleSentence: f.example,
+              sentenceTranslation: f.translation,
+              notes: '',
+              difficulty: 'medium',
+              isFrequentlyForgotten: false,
+              learningStatus: 'not_learned',
+              cefrLevel: targetLevel,
+              letterKey: job.letter,
+            }, { languageCode: lang.code, level: targetLevel, letterKey: job.letter }, 'ai');
           for (const f of fresh) {
             try {
-              await saveWord({
-                word: f.word,
-                meaning: f.meaning,
-                exampleSentence: f.example,
-                sentenceTranslation: f.translation,
-                notes: '',
-                difficulty: 'medium',
-                isFrequentlyForgotten: false,
-                learningStatus: 'not_learned',
-                cefrLevel: targetLevel,
-                letterKey: job.letter,
-              }, { languageCode: lang.code, level: targetLevel, letterKey: job.letter }, 'ai');
+              await saveOne(f);
               added += 1;
-            } catch { /* skip the failing word, keep the lesson going */ }
+              savedHere += 1;
+            } catch {
+              // The gateway's WAF occasionally drops single requests
+              // mid-burst (seen live: one word insert and one activity log
+              // out of hundreds). One quiet retry after a short pause
+              // usually gets it through.
+              await new Promise((r) => setTimeout(r, 1500));
+              try {
+                await saveOne(f);
+                added += 1;
+                savedHere += 1;
+              } catch { /* skip the failing word, keep the lesson going */ }
+            }
           }
-          setLetterStatus(job.letter, 'done');
+          if (savedHere === 0) {
+            // The AI offered words but not one actually persisted — calling
+            // this letter "done" would lie about the workspace's contents.
+            failed += 1;
+            setLetterStatus(job.letter, 'failed');
+          } else {
+            setLetterStatus(job.letter, 'done');
+          }
         } catch {
           failed += 1;
           setLetterStatus(job.letter, 'failed');
@@ -377,6 +424,9 @@ export default function Overview() {
       toast.error(`${t('review.aiErr', 'AI request failed')} — ${err instanceof Error ? err.message : 'unknown error'}`);
     } finally {
       setLessonRun({ making: false });
+      // The run logged dozens of activity entries — pull the fresh list so
+      // Recent activity tells the real story without a page refresh.
+      void refreshActivity();
     }
   };
 
@@ -535,10 +585,6 @@ export default function Overview() {
                           {t('overview.cancelLesson', 'Cancel')}
                         </Button>
                       ) : null}
-                      <Button variant="secondary" onClick={() => navigate('/my-words')}>
-                        <NotebookPen className="h-4 w-4" />
-                        {t('nav.myWords', 'My words')}
-                      </Button>
                     </div>
                   </div>
                 )}
@@ -601,10 +647,7 @@ export default function Overview() {
                       </>
                     );
                   })()}
-                  <Button variant="secondary" onClick={() => navigate('/my-words')}>
-                    <NotebookPen className="h-4 w-4" />
-                    {t('nav.myWords', 'My words')}
-                  </Button>
+                  {readTodayBtn}
                 </div>
               </>
             )}
@@ -722,6 +765,17 @@ export default function Overview() {
             void makeMyLesson();
           }}
           onClose={() => setGate(null)}
+        />
+      ) : null}
+
+      {reading ? (
+        <DayReading
+          open={reading}
+          onOpenChange={setReading}
+          words={todayWords}
+          language={lang}
+          title={t('read.title', 'Read today’s words')}
+          dateLabel={formatDateLong(today, profile.preferredSupportLanguage)}
         />
       ) : null}
 

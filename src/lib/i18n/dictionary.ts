@@ -64,6 +64,7 @@ export const DEFAULT_DICTIONARY: Record<string, string> = {
   "action.cancel": "Cancel",
   "action.delete": "Delete",
   "action.edit": "Edit",
+  "action.close": "Close",
   "filter.level": "CEFR level",
   "filter.allLevels": "All levels",
   "filter.letter": "Letter",
@@ -558,6 +559,18 @@ export const DEFAULT_DICTIONARY: Record<string, string> = {
   "ai.topic.weather": "Weather",
   "ai.topic.health": "Health",
   "ai.topic.home": "Home",
+  "read.button": "Read today’s words",
+  "read.title": "Read today’s words",
+  "read.letters": "{n} letters",
+  "read.letterSection": "Letter {letter}",
+  "read.hide": "Hide meanings",
+  "read.show": "Show meanings",
+  "read.hideTitle": "Hide the meanings and read again — how many do you already know?",
+  "read.hint": "Read everything top to bottom, a few times — say each word out loud before you memorize it.",
+  "read.pickDate": "Read a past day",
+  "read.searchDates": "Search dates",
+  "read.noDates": "No matching dates",
+  "read.titleDate": "Words from {date}",
 };
 
 /** Blocks Localization modules the app loads at runtime. */

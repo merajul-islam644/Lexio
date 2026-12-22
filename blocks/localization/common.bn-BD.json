@@ -57,6 +57,7 @@
   "action.cancel": "বাতিল",
   "action.delete": "মুছে ফেলুন",
   "action.edit": "সম্পাদনা",
+  "action.close": "বন্ধ করুন",
   "filter.level": "CEFR স্তর",
   "filter.allLevels": "সব স্তর",
   "filter.letter": "অক্ষর",
@@ -550,5 +551,17 @@
   "ai.topic.shopping": "কেনাকাটা",
   "ai.topic.weather": "আবহাওয়া",
   "ai.topic.health": "স্বাস্থ্য",
-  "ai.topic.home": "ঘরবাড়ি"
+  "ai.topic.home": "ঘরবাড়ি",
+  "read.button": "আজকের শব্দগুলো পড়ুন",
+  "read.title": "আজকের শব্দগুলো পড়ুন",
+  "read.letters": "{n} টি অক্ষর",
+  "read.letterSection": "অক্ষর {letter}",
+  "read.hide": "অর্থ লুকান",
+  "read.show": "অর্থ দেখান",
+  "read.hideTitle": "অর্থ লুকিয়ে আবার পড়ুন — কয়টা এখনই জানেন দেখুন।",
+  "read.hint": "উপর থেকে নিচে কয়েকবার পড়ুন — মুখস্থ করার আগে প্রতিটি শব্দ জোরে উচ্চারণ করে পড়ুন।",
+  "read.pickDate": "আগের কোনো দিন পড়ুন",
+  "read.searchDates": "তারিখ খুঁজুন",
+  "read.noDates": "মেলে এমন কোনো তারিখ নেই",
+  "read.titleDate": "{date}-এর শব্দ"
 }

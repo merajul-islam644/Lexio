@@ -275,7 +275,8 @@ export async function createWord(userId: string, timeZone: string, input: WordFo
   if (!normalize(input.word)) throw new DataError('The word is required');
   if (!normalize(input.meaning)) throw new DataError('The meaning is required');
 
-  const created = await data.words.create({
+  const learningDate = input.learningDate && isValidDateStr(input.learningDate) ? input.learningDate : todayInTZ(timeZone);
+  const row = {
     languageCode: input.languageCode,
     cefrLevel: input.cefrLevel,
     letterKey: input.letterKey,
@@ -287,33 +288,43 @@ export async function createWord(userId: string, timeZone: string, input: WordFo
     isFrequentlyForgotten: input.isFrequentlyForgotten,
     learningStatus: input.learningStatus,
     notes: normalize(input.notes),
-    learningDate: input.learningDate && isValidDateStr(input.learningDate) ? input.learningDate : todayInTZ(timeZone),
+    learningDate,
     srsStreak: 0,
-  }) as unknown as { itemId?: string } | null;
-  let createdWord: LearningWord | null = null;
-  if (created?.itemId) {
-    createdWord = await data.words.getById(userId, created.itemId);
-    if (!createdWord) {
-      await settle();
-      createdWord = await data.words.getById(userId, created.itemId);
-    }
-  }
-  if (!createdWord) throw new DataError('Word creation did not persist');
-  // Eventual consistency: the read-back can briefly return a row before its
-  // field values land — never surface an empty word from that race.
-  if (!createdWord.word) createdWord.word = normalize(input.word);
-  if (!createdWord.meaning) createdWord.meaning = normalize(input.meaning);
+  };
+  const created = await data.words.create({ ...row }) as unknown as { itemId?: string } | null;
+  if (!created?.itemId) throw new DataError('Word creation did not persist');
+  // The insert is acknowledged — return the word straight from what we sent.
+  // (Reading the row back raced the gateway's eventual consistency and used
+  // to throw after a SUCCESSFUL insert; the caller's catch then silently
+  // dropped a saved word from the UI until a full refresh found it again.)
+  const createdWord: LearningWord = {
+    ...row,
+    id: created.itemId,
+    userId,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
   await logActivity(userId, {
     type: input.source === 'ai' ? 'word_added_ai' : 'word_added',
     wordId: createdWord.id,
-    detail: createdWord.word || normalize(input.word),
+    detail: createdWord.word,
   });
   return createdWord;
 }
 
 export async function updateWord(userId: string, id: string, patch: Partial<LearningWord>): Promise<LearningWord> {
-  const prev = await getWord(userId, id);
-  if (!prev) throw new DataError('Word not found');
+  // The get-by-id read can briefly return a hollow row (ItemId present,
+  // data fields still empty — the gateway's read race). Spreading that
+  // into the update would wipe the real row's fields with empty strings,
+  // so a hollow read is retried once, then refused outright.
+  let prev = await getWord(userId, id);
+  if (!prev || !prev.word || !prev.languageCode || !prev.learningDate) {
+    await settle();
+    prev = await getWord(userId, id);
+  }
+  if (!prev || !prev.word || !prev.languageCode || !prev.learningDate) {
+    throw new DataError('Could not read the word to update — try again in a moment');
+  }
   const next: LearningWord = { ...prev, updatedAt: new Date().toISOString() };
 
   if (patch.word !== undefined) next.word = normalize(patch.word) || prev.word;

@@ -73,12 +73,21 @@ function itemsOf(res: unknown): BlockRow[] {
   return Array.isArray(inner?.items) ? inner.items : [];
 }
 
-/** get() may return the row directly or the `{ data: { getX: row } }` envelope. */
+/** get() may return the row directly, the `{ data: { getX: row } }` envelope,
+ *  or a LIST envelope `{ data: { getXs: { items: [...] } } }` (the gateway
+ *  answers single-ItemId filters with the plural query). The list shape was
+ *  silently parsed as a row before, yielding hollow words — every field
+ *  undefined — which made create read-backs "fail" and full-field updates
+ *  wipe real rows. */
 function rowOf(res: unknown): BlockRow | null {
-  const r = res as { data?: Record<string, BlockRow>; ItemId?: string } | null;
+  const r = res as { data?: Record<string, unknown>; ItemId?: string } | null;
   if (!r) return null;
   if (r.ItemId) return r;
-  return (r.data ? Object.values(r.data)[0] : undefined) as BlockRow | undefined ?? null;
+  const inner = r.data ? Object.values(r.data)[0] : undefined;
+  if (inner && Array.isArray((inner as { items?: BlockRow[] }).items)) {
+    return (inner as { items: BlockRow[] }).items[0] ?? null;
+  }
+  return (inner as BlockRow | undefined) ?? null;
 }
 
 // ------------------------------------------------------------ mappers

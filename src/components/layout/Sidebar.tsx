@@ -153,7 +153,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
                     <span className={cn('flex items-center justify-center', isActive ? 'text-accent-strong' : 'text-fg')}>
                       {LEVEL_ICONS[level.id]}
                     </span>
-                    <span className="truncate">
+                    <span className={cn('truncate text-fg', isActive && 'text-accent-strong')}>
                       {t(`level.${level.id}`, level.label)}
                       <span className="font-normal text-[11px] text-fg3"> [{level.id}]</span>
                     </span>

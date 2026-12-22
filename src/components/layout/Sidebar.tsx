@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
-import { NavLink } from 'react-router-dom';
-import { Award, BookOpen, Briefcase, GraduationCap, Lock, MessageCircle, NotebookPen, PanelLeft, RotateCcw, Sprout, Settings, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { Award, BookMarked, BookOpen, Briefcase, ChevronDown, GraduationCap, Lock, MessageCircle, NotebookPen, PanelLeft, RotateCcw, Sprout, Settings, X } from 'lucide-react';
 import { CEFR_LEVELS, getLanguage } from '@/config/languages';
+import { GRAMMAR_TOPICS } from '@/config/grammar';
 import type { CefrLevel } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
@@ -47,6 +48,13 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
   );
   const poolCount = pool.filter((p) => p.languageCode === (activeLanguageCode ?? '')).length;
   const { t } = useLocalization();
+  // Grammar sub-menu stays mounted with the sidebar, so the open state
+  // naturally survives navigation within the session (spec §2).
+  const [grammarOpen, setGrammarOpen] = useState(false);
+  // The Grammar section is "active" on every grammar route; the clicked
+  // topic additionally highlights its own row. Clicking Grammar lands on
+  // the first topic — the section has no page of its own.
+  const grammarActive = useLocation().pathname.startsWith('/grammar');
 
   if (minimized) {
     return (
@@ -87,6 +95,9 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
           </NavLink>
           <NavLink to="/review" title={t('nav.reviewQueue', 'Review queue')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
             <RotateCcw className="h-[17px] w-[17px]" strokeWidth={1.75} />
+          </NavLink>
+          <NavLink to={`/grammar/${GRAMMAR_TOPICS[0].id}`} title={t('nav.grammar', 'Grammar')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
+            <BookMarked className="h-[17px] w-[17px]" strokeWidth={1.75} />
           </NavLink>
           <NavLink to="/settings" title={t('nav.settings', 'Settings')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
             <Settings className="h-[17px] w-[17px]" strokeWidth={1.75} />
@@ -195,6 +206,59 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
           <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]"><RotateCcw /></span>
           <span className="flex-1">{t('nav.reviewQueue', 'Review queue')}</span>
         </NavLink>
+        <div>
+          {/* One shared pill behind label + chevron, so the toggle never
+              sits visually outside the row's background. */}
+          <div className={cn(
+            'flex items-center rounded-btn transition-colors',
+            grammarActive ? 'bg-accent-soft' : 'hover:bg-surface2',
+          )}>
+            <NavLink
+              to={`/grammar/${GRAMMAR_TOPICS[0].id}`}
+              onClick={() => setGrammarOpen(true)}
+              className={cn(
+                'flex min-h-[34px] min-w-0 flex-1 items-center gap-2.5 rounded-btn px-2.5 py-1.5 text-[13px] font-medium no-underline transition-colors',
+                grammarActive ? 'font-semibold text-accent-strong' : 'text-fg',
+              )}
+            >
+              <span className={cn('flex [&_svg]:h-[17px] [&_svg]:w-[17px]', grammarActive ? 'text-accent-strong' : 'text-fg')}>
+                <BookMarked />
+              </span>
+              <span className="flex-1">{t('nav.grammar', 'Grammar')}</span>
+            </NavLink>
+            <button
+              type="button"
+              aria-expanded={grammarOpen}
+              aria-controls="grammar-submenu"
+              aria-label={grammarOpen ? t('nav.collapseGrammar', 'Collapse Grammar') : t('nav.expandGrammar', 'Expand Grammar')}
+              title={grammarOpen ? t('nav.collapseGrammar', 'Collapse Grammar') : t('nav.expandGrammar', 'Expand Grammar')}
+              onClick={() => setGrammarOpen((v) => !v)}
+              className={cn(
+                'mr-1 flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-md transition-colors',
+                grammarActive ? 'text-accent-strong' : 'text-fg3 hover:bg-surface2 hover:text-fg',
+              )}
+            >
+              <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-150', !grammarOpen && '-rotate-90')} />
+            </button>
+          </div>
+          {grammarOpen ? (
+            <div id="grammar-submenu" className="mt-0.5 flex flex-col gap-0.5 pb-1 pl-[37px] pr-2">
+              {GRAMMAR_TOPICS.map((topic) => (
+                <NavLink
+                  key={topic.id}
+                  to={`/grammar/${topic.id}`}
+                  className={({ isActive }) => cn(
+                    'flex min-h-[30px] items-center gap-2 rounded-btn px-2.5 py-1 text-[12.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg',
+                    isActive && 'bg-accent-soft font-semibold text-accent-strong',
+                  )}
+                >
+                  <topic.icon className="h-[14px] w-[14px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{t(`grammar.topic.${topic.id}`, topic.label)}</span>
+                </NavLink>
+              ))}
+            </div>
+          ) : null}
+        </div>
         <NavLink to="/settings" className={({ isActive }) => cn(rowClasses, 'text-fg', isActive && activeRowClasses)}>
           <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]"><Settings /></span>
           <span className="flex-1">{t('nav.settings', 'Settings')}</span>

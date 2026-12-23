@@ -7,8 +7,12 @@ import type { CefrLevel } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { useLevelSummaries } from '@/hooks/useLetterCounts';
-import { computeLevelAccess } from '@/lib/levels';
+import { computeLevelAccess, type LevelBlocker } from '@/lib/levels';
+import { fmt } from '@/utils/format';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { LevelStepsCartoon } from '@/components/common/ModalCartoons';
 import { cn } from '@/utils/cn';
 
 const rowClasses =
@@ -54,10 +58,35 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
   // topic visible instead of hiding it behind a closed menu.
   const location = useLocation();
   const [grammarOpen, setGrammarOpen] = useState(() => location.pathname.startsWith('/grammar'));
+  // A locked level row never navigates — clicking it opens the explainer
+  // naming the prerequisite level and what is still missing.
+  const [lockedModal, setLockedModal] = useState<{ level: CefrLevel; blocker: LevelBlocker } | null>(null);
   // The Grammar section is "active" on every grammar route; the clicked
   // topic additionally highlights its own row. Clicking Grammar lands on
   // the first topic — the section has no page of its own.
   const grammarActive = location.pathname.startsWith('/grammar');
+
+  const lockedModalDialog = lockedModal ? (
+    <Dialog open onOpenChange={(o) => { if (!o) setLockedModal(null); }}>
+      <DialogContent size="sm">
+        <DialogHeader
+          title={t('sidebar.lockedModalTitle', 'Complete {level} first', { level: lockedModal.blocker.level })}
+          onClose={() => setLockedModal(null)}
+        />
+        <DialogBody>
+          <div className="flex items-center gap-3.5">
+            <LevelStepsCartoon />
+            <p className="text-[13.5px] leading-relaxed text-fg2">
+              {t('sidebar.lockedModalBody', 'To learn {level}, finish {prev} first — {need} more words and it unlocks. Levels move in order: A1 → A2 → B1 → …', { level: lockedModal.level, prev: lockedModal.blocker.level, need: fmt(lockedModal.blocker.need) })}
+            </p>
+          </div>
+        </DialogBody>
+        <DialogFooter className="justify-end">
+          <Button onClick={() => setLockedModal(null)}>{t('action.gotIt', 'Got it')}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ) : null;
 
   if (minimized) {
     return (
@@ -78,18 +107,35 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
           <NavLink to="/overview" title={t('nav.overview', 'Overview')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
             <HomeIcon />
           </NavLink>
-          {CEFR_LEVELS.map((level) => (
-            <NavLink
-              key={level.id}
-              to={`/language/${active?.code ?? 'en'}/${level.id}`}
-              title={`${level.id} ${t(`level.${level.id}`, level.label)}`}
-              className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}
-            >
-              {/* The same progression icon as the expanded menu — the rail
-                  stays all-icons; the code lives in the tooltip. */}
-              {LEVEL_ICONS[level.id]}
-            </NavLink>
-          ))}
+          {CEFR_LEVELS.map((level) => {
+            const isLocked = access.locked[level.id];
+            const blocker = access.blockerFor(level.id);
+            if (isLocked && blocker) {
+              return (
+                <button
+                  key={level.id}
+                  type="button"
+                  title={`${level.id} ${t(`level.${level.id}`, level.label)} — ${t('sidebar.lockedClickTitle', 'locked: click to see what to finish first')}`}
+                  onClick={() => setLockedModal({ level: level.id, blocker })}
+                  className="flex h-10 w-10 items-center justify-center rounded-btn text-fg3 hover:bg-surface2 hover:text-fg"
+                >
+                  {LEVEL_ICONS[level.id]}
+                </button>
+              );
+            }
+            return (
+              <NavLink
+                key={level.id}
+                to={`/language/${active?.code ?? 'en'}/${level.id}`}
+                title={`${level.id} ${t(`level.${level.id}`, level.label)}`}
+                className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}
+              >
+                {/* The same progression icon as the expanded menu — the rail
+                    stays all-icons; the code lives in the tooltip. */}
+                {LEVEL_ICONS[level.id]}
+              </NavLink>
+            );
+          })}
           {/* Same serial order as the expanded menu — the utilities live in
               one continuous stack after the levels instead of splitting off
               to a bottom cluster that strands them a screen away. */}
@@ -109,6 +155,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
             <Settings className="h-[17px] w-[17px]" strokeWidth={1.75} />
           </NavLink>
         </nav>
+        {lockedModalDialog}
       </aside>
     );
   }
@@ -157,48 +204,63 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
         </NavLink>
 
         <div className="mt-1.5 flex flex-col gap-0.5">
-          {CEFR_LEVELS.map((level) => (
-            <NavLink
-              key={level.id}
-              to={`/language/${active?.code ?? 'en'}/${level.id}`}
-              className={({ isActive }) => cn(levelRowClasses, isActive && activeRowClasses)}
-            >
-              {({ isActive }) => {
-                const total = summaries[level.id]?.total ?? 0;
-                const target = settings.levelTargets[level.id] ?? 0;
-                const isLocked = access.locked[level.id];
-                const blocker = access.blockerFor(level.id);
-                return (
-                  <>
-                    <span className={cn('flex items-center justify-center', isActive ? 'text-accent-strong' : 'text-fg')}>
-                      {LEVEL_ICONS[level.id]}
-                    </span>
-                    <span className={cn('truncate text-fg', isActive && 'text-accent-strong')}>
-                      {t(`level.${level.id}`, level.label)}
-                      <span className="font-normal text-[11px] text-fg3"> [{level.id}]</span>
-                    </span>
-                    {isLocked ? (
-                      <span
-                        className="flex items-center justify-end text-fg3"
-                        title={blocker
-                          ? t('overview.lockedHint', '{need} more words at {prev} to unlock {level}', { need: blocker.need, prev: blocker.level, level: level.id })
-                          : t('sidebar.levelLocked', 'Complete {level} first', { level: level.id })}
-                      >
-                        <Lock className="h-3.5 w-3.5" />
-                      </span>
-                    ) : (
-                      <span
-                        className={cn('text-right text-[11.5px] font-semibold tabular-nums', isActive ? 'text-accent-strong' : total > 0 ? 'text-fg2' : 'text-fg3')}
-                        title={target > 0 ? `${total}/${target}` : undefined}
-                      >
-                        {target > 0 ? `${total}/${target}` : total}
-                      </span>
-                    )}
-                  </>
-                );
-              }}
-            </NavLink>
-          ))}
+          {CEFR_LEVELS.map((level) => {
+            const total = summaries[level.id]?.total ?? 0;
+            const target = settings.levelTargets[level.id] ?? 0;
+            const isLocked = access.locked[level.id];
+            const blocker = access.blockerFor(level.id);
+            const renderRow = (isActive: boolean) => (
+              <>
+                <span className={cn('flex items-center justify-center', isActive ? 'text-accent-strong' : 'text-fg')}>
+                  {LEVEL_ICONS[level.id]}
+                </span>
+                <span className={cn('truncate text-fg', isActive && 'text-accent-strong')}>
+                  {t(`level.${level.id}`, level.label)}
+                  <span className="font-normal text-[11px] text-fg3"> [{level.id}]</span>
+                </span>
+                {isLocked ? (
+                  <span
+                    className="flex items-center justify-end text-fg3"
+                    title={blocker
+                      ? t('overview.lockedHint', '{need} more words at {prev} to unlock {level}', { need: blocker.need, prev: blocker.level, level: level.id })
+                      : t('sidebar.levelLocked', 'Complete {level} first', { level: level.id })}
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                  </span>
+                ) : (
+                  <span
+                    className={cn('text-right text-[11.5px] font-semibold tabular-nums', isActive ? 'text-accent-strong' : total > 0 ? 'text-fg2' : 'text-fg3')}
+                    title={target > 0 ? `${total}/${target}` : undefined}
+                  >
+                    {target > 0 ? `${total}/${target}` : total}
+                  </span>
+                )}
+              </>
+            );
+            // A locked level never navigates — the click opens the
+            // explainer instead of the page.
+            if (isLocked && blocker) {
+              return (
+                <button
+                  key={level.id}
+                  type="button"
+                  className={cn(levelRowClasses, 'text-left')}
+                  onClick={() => setLockedModal({ level: level.id, blocker })}
+                >
+                  {renderRow(false)}
+                </button>
+              );
+            }
+            return (
+              <NavLink
+                key={level.id}
+                to={`/language/${active?.code ?? 'en'}/${level.id}`}
+                className={({ isActive }) => cn(levelRowClasses, isActive && activeRowClasses)}
+              >
+                {({ isActive }) => renderRow(isActive)}
+              </NavLink>
+            );
+          })}
         </div>
 
         <NavLink to="/my-words" className={({ isActive }) => cn(rowClasses, 'mt-1 text-fg', isActive && activeRowClasses)}>
@@ -296,6 +358,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
           </p>
         ) : null}
       </div>
+      {lockedModalDialog}
     </aside>
   );
 }

@@ -24,6 +24,7 @@ import { Card, CardHeader, CardTitle, EmptyState, Progress } from '@/components/
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { AiCoachCard } from '@/components/common/AiCoachCard';
 import { SwitcherHint } from '@/components/common/SwitcherHint';
+import { LessonFirstCartoon } from '@/components/common/ModalCartoons';
 import { LessonGateModal, buildGateQuiz, type GateQuestion } from '@/components/learning/LessonGateModal';
 import { DayReading } from '@/components/learning/DayReading';
 
@@ -836,10 +837,8 @@ export default function Overview() {
               onClose={() => setReadLockedOpen(false)}
             />
             <DialogBody>
-              <div className="flex items-start gap-3">
-                <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-btn bg-accent-soft text-accent-strong">
-                  <BookOpenText className="h-[18px] w-[18px]" />
-                </span>
+              <div className="flex items-center gap-3.5">
+                <LessonFirstCartoon />
                 <p className="text-[13.5px] leading-relaxed text-fg2">
                   {t('read.lockedBody', 'The reading page shows today’s lesson words. Once the lesson is built, this button opens straight into them — word by word, with meanings and examples.')}
                 </p>

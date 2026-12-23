@@ -46,7 +46,8 @@ export function AiCoachCard(props: AiCoachCardProps) {
   // one-click way to set it up.
   if (!aiOk) {
     return (
-      <Card>
+      <Card className="relative overflow-hidden">
+        <CoachMascot />
         <CardHeader className="mb-1.5">
           <CardTitle>{t('coach.title', 'AI coach')}</CardTitle>
         </CardHeader>
@@ -152,7 +153,8 @@ export function AiCoachCard(props: AiCoachCardProps) {
   const showFocus = focus.length > 0 || focusStage === 'done';
 
   return (
-    <Card>
+    <Card className="relative overflow-hidden">
+      <CoachMascot />
       <CardHeader className="mb-1.5">
         <CardTitle>{t('coach.title', 'AI coach')}</CardTitle>
       </CardHeader>
@@ -189,5 +191,70 @@ export function AiCoachCard(props: AiCoachCardProps) {
         ) : null}
       </div>
     </Card>
+  );
+}
+
+/** A little owl coach — the section's own mascot — drifting in the card's
+ *  quiet corner: gentle bob, slow blink, wing flap and twinkling sparkles.
+ *  Pure inline SVG riding the theme tokens (light and dark both suit it),
+ *  with every animation dropped under prefers-reduced-motion. */
+function CoachMascot() {
+  return (
+    <div
+      aria-hidden="true"
+      className="coach-mascot pointer-events-none absolute right-5 top-1/2 hidden -translate-y-1/2 select-none sm:block"
+    >
+      <style>{`
+        @keyframes coach-bob { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+        @keyframes coach-blink { 0%, 91%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+        @keyframes coach-flap { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(7deg); } }
+        @keyframes coach-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.15); } }
+        .coach-bob { animation: coach-bob 3.2s ease-in-out infinite alternate; }
+        .coach-blink { transform-box: fill-box; transform-origin: center; animation: coach-blink 4.6s ease-in-out infinite; }
+        .coach-wing { transform-box: fill-box; transform-origin: top center; animation: coach-flap 2.8s ease-in-out infinite; }
+        .coach-twinkle { transform-box: fill-box; transform-origin: center; animation: coach-twinkle 2.4s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) {
+          .coach-mascot, .coach-mascot *, .coach-mascot *::before, .coach-mascot *::after { animation: none !important; }
+        }
+      `}</style>
+      <svg width="112" height="112" viewBox="0 0 120 120" fill="none" role="presentation">
+        {/* twinkling sparkles around the coach */}
+        <g fill="var(--accent-strong)">
+          <path className="coach-twinkle" style={{ animationDelay: '0s' }} transform="translate(16 30)" d="M0 -5 L1.4 -1.4 L5 0 L1.4 1.4 L0 5 L-1.4 1.4 L-5 0 L-1.4 -1.4 Z" />
+          <path className="coach-twinkle" style={{ animationDelay: '0.8s' }} transform="translate(104 22)" d="M0 -4 L1.2 -1.2 L4 0 L1.2 1.2 L0 4 L-1.2 1.2 L-4 0 L-1.2 -1.2 Z" />
+          <path className="coach-twinkle" style={{ animationDelay: '1.6s' }} transform="translate(102 86)" d="M0 -5 L1.4 -1.4 L5 0 L1.4 1.4 L0 5 L-1.4 1.4 L-5 0 L-1.4 -1.4 Z" />
+          <path className="coach-twinkle" style={{ animationDelay: '2.2s' }} transform="translate(14 88)" d="M0 -4 L1.2 -1.2 L4 0 L1.2 1.2 L0 4 L-1.2 1.2 L-4 0 L-1.2 -1.2 Z" />
+        </g>
+        <g className="coach-bob" style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+          {/* wings behind the body — slow mirrored flaps */}
+          <ellipse className="coach-wing" style={{ animationDelay: '0s' }} cx="21" cy="74" rx="8" ry="19" fill="var(--accent-strong)" />
+          <ellipse className="coach-wing" style={{ animationDelay: '1.4s' }} cx="99" cy="74" rx="8" ry="19" fill="var(--accent-strong)" />
+          {/* body + belly */}
+          <ellipse cx="60" cy="72" rx="34" ry="36" fill="var(--accent)" />
+          <ellipse cx="60" cy="80" rx="21" ry="24" fill="var(--surface)" opacity="0.85" />
+          {/* graduation cap — the coach */}
+          <g fill="var(--fg)">
+            <path d="M60 14 L90 26 L60 38 L30 26 Z" opacity="0.92" />
+            <rect x="46" y="38" width="28" height="5" rx="2.5" />
+            <path d="M88 26 L88 40" stroke="var(--fg)" strokeWidth="1.6" />
+            <circle cx="88" cy="42" r="2.6" />
+          </g>
+          {/* eyes with the slow blink */}
+          <circle cx="48" cy="60" r="12" fill="var(--surface)" />
+          <circle cx="72" cy="60" r="12" fill="var(--surface)" />
+          <g className="coach-blink">
+            <circle cx="48" cy="60" r="5.5" fill="var(--fg)" />
+            <circle cx="50" cy="58" r="1.6" fill="var(--surface)" />
+          </g>
+          <g className="coach-blink" style={{ animationDelay: '0.08s' }}>
+            <circle cx="72" cy="60" r="5.5" fill="var(--fg)" />
+            <circle cx="74" cy="58" r="1.6" fill="var(--surface)" />
+          </g>
+          <rect x="39" y="44" width="18" height="3.4" rx="1.7" fill="var(--fg)" opacity="0.85" />
+          <rect x="63" y="44" width="18" height="3.4" rx="1.7" fill="var(--fg)" opacity="0.85" />
+          <path d="M55 70 L65 70 L60 78 Z" fill="var(--warning-strong)" />
+        </g>
+      </svg>
+    </div>
   );
 }

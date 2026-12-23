@@ -406,3 +406,47 @@ export const data = {
     },
   },
 };
+
+// --------------------------------------------------------------- avatar
+
+/** Upload a profile picture into Blocks storage: cloud presign → provider
+ *  PUT (the presign response's uploadCompletionRequired is false for this
+ *  config, so no completion step is needed). Returns the fileId to store
+ *  on the profile — the calling role must hold the file Endpoint
+ *  permissions (Get Pre-Signed Upload URL, Get File), which the project
+ *  admin grants via IAM. */
+export async function uploadAvatar(file: File): Promise<string> {
+  const presign = await blocksClient.data.files.presignedUploadUrl({
+    name: file.name || 'avatar.png',
+    configurationName: 'Default',
+    accessModifier: 'Private',
+  });
+  if (!presign || typeof presign !== 'object') {
+    throw new Error('Unexpected upload response');
+  }
+  const result = presign as { uploadUrl?: string; fileId?: string; isSuccess?: boolean; errors?: Record<string, string> };
+  if (!result.isSuccess || !result.uploadUrl || !result.fileId) {
+    throw new Error(result.errors ? JSON.stringify(result.errors) : 'Upload could not start');
+  }
+  await blocksClient.data.files.uploadToUrl({
+    url: result.uploadUrl,
+    body: file,
+    contentType: file.type || 'image/png',
+  });
+  return result.fileId;
+}
+
+/** Resolve a stored fileId into a fresh download URL for <img src>. The
+ *  provider URL is time-limited, so it is fetched at render time and never
+ *  stored; null when the file is gone or unreadable (callers then fall back
+ *  to the initials tile). */
+export async function resolveFileUrl(fileId: string): Promise<string | null> {
+  try {
+    const file = await blocksClient.data.files.get(fileId, { configurationName: 'Default' });
+    if (!file || typeof file !== 'object') return null;
+    const r = file as { downloadUrl?: string; url?: string };
+    return r.downloadUrl ?? r.url ?? null;
+  } catch {
+    return null;
+  }
+}

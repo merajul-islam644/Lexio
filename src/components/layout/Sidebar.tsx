@@ -6,6 +6,7 @@ import { GRAMMAR_TOPICS } from '@/config/grammar';
 import type { CefrLevel } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
+import { useAvatarSrc } from '@/hooks/useAvatarSrc';
 import { useLevelSummaries } from '@/hooks/useLetterCounts';
 import { computeLevelAccess, type LevelBlocker } from '@/lib/levels';
 import { fmt } from '@/utils/format';
@@ -51,6 +52,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
     [words, activeLanguageCode, settings.levelTargets],
   );
   const poolCount = pool.filter((p) => p.languageCode === (activeLanguageCode ?? '')).length;
+  const avatarSrc = useAvatarSrc(profile?.avatarUrl);
   const { t } = useLocalization();
   // Grammar sub-menu stays mounted with the sidebar, so the open state
   // naturally survives navigation within the session (spec §2). Opening on
@@ -350,9 +352,13 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
           <div className="flex items-center gap-2.5 px-1 py-0.5">
             <span
               aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12.5px] font-bold text-accent-strong"
+              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent-soft text-[12.5px] font-bold text-accent-strong"
             >
-              {(profile.displayName || 'L').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase()}
+              {avatarSrc ? (
+                <img src={avatarSrc} alt="" className="h-9 w-9 object-cover" />
+              ) : (
+                (profile.displayName || 'L').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase()
+              )}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13.5px] font-semibold text-fg">{profile.displayName}</span>

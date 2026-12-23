@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { LogOut, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppStore } from '@/store/useAppStore';
+import { useAvatarSrc } from '@/hooks/useAvatarSrc';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
@@ -10,6 +11,7 @@ export function ProfileMenu() {
   const signOut = useAppStore((s) => s.signOut);
   const navigate = useNavigate();
   const { t } = useLocalization();
+  const avatarSrc = useAvatarSrc(profile?.avatarUrl);
   const initials = (profile?.displayName || 'L')
     .split(/\s+/)
     .map((p) => p[0])
@@ -24,9 +26,9 @@ export function ProfileMenu() {
           type="button"
           aria-label={t('profile.menu', 'Account menu')}
           title={profile?.displayName || 'Account'}
-          className="ml-0.5 flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-[12.5px] font-bold text-accent-strong transition-shadow hover:ring-2 hover:ring-accent"
+          className="ml-0.5 flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-accent-soft text-[12.5px] font-bold text-accent-strong transition-shadow hover:ring-2 hover:ring-accent"
         >
-          {initials}
+          {avatarSrc ? <img src={avatarSrc} alt="" className="h-9 w-9 object-cover" /> : initials}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-[240px]">

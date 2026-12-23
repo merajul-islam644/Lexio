@@ -4,8 +4,10 @@ import { ArrowRight, LogOut, Monitor, Moon, Sun } from 'lucide-react';
 import { toast } from 'sonner';
 import { SUPPORT_LANGUAGES } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
+import { uploadAvatar } from '@/services/blocks-data';
 import { readFeedback } from '@/services/db';
 import type { FeedbackRecord } from '@/types';
+import { useAvatarSrc } from '@/hooks/useAvatarSrc';
 import { formatDateMedium, localTimeZone } from '@/utils/dates';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { Section } from '@/components/common/SectionCard';
@@ -47,10 +49,68 @@ function ProfileSection() {
   const [name, setName] = useState(profile?.displayName ?? '');
   const [email, setEmail] = useState(profile?.email ?? '');
   const [saving, setSaving] = useState(false);
+  // The profile photo: the profile stores the storage fileId on avatarUrl;
+  // display resolves it into a fresh download URL.
+  const avatarSrc = useAvatarSrc(profile?.avatarUrl);
+  const [uploading, setUploading] = useState(false);
+  const initials = (profile?.displayName || 'L').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+
+  const onAvatarPick = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast.error(t('settings.avatarTypeErr', 'Pick an image file (PNG or JPG).'));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error(t('settings.avatarSizeErr', 'The image is larger than 5 MB.'));
+      return;
+    }
+    setUploading(true);
+    try {
+      const fileId = await uploadAvatar(file);
+      await updateProfile({ avatarUrl: fileId });
+      toast.success(t('settings.avatarDoneToast', 'Profile photo updated'));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('settings.avatarErr', 'Could not upload the photo — try again'));
+    } finally {
+      setUploading(false);
+    }
+  };
 
   return (
     <Section title={t('settings.accountTitle', 'Account')} desc={t('settings.accountDesc', 'How you appear inside your workspace.')}>
       <div className="flex flex-col gap-3.5">
+        <div className="flex items-center gap-4">
+          <div className="relative">
+            {avatarSrc ? (
+              <img src={avatarSrc} alt={t('settings.avatarAlt', 'Profile photo')} className="h-16 w-16 rounded-full border border-line object-cover" />
+            ) : (
+              <span aria-hidden="true" className="flex h-16 w-16 items-center justify-center rounded-full bg-accent-soft text-[18px] font-bold text-accent-strong">
+                {initials}
+              </span>
+            )}
+            {uploading ? (
+              <span className="absolute inset-0 flex items-center justify-center rounded-full bg-app/70">
+                <span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" aria-hidden="true" />
+              </span>
+            ) : null}
+          </div>
+          <div className="flex flex-col gap-1">
+            <input
+              id="avatar-input"
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void onAvatarPick(f); }}
+            />
+            <label
+              htmlFor="avatar-input"
+              className={cn('inline-flex h-8 w-fit cursor-pointer items-center rounded-btn border border-line bg-surface px-3 text-[12.5px] font-semibold text-fg2 transition-colors hover:bg-surface2 hover:text-fg', uploading && 'pointer-events-none opacity-60')}
+            >
+              {uploading ? t('settings.avatarUploading', 'Uploading…') : t('settings.avatarChange', 'Change photo')}
+            </label>
+            <p className="text-[11px] text-fg3">{t('settings.avatarHint', 'PNG or JPG — up to 5 MB.')}</p>
+          </div>
+        </div>
         <div className="flex max-w-[520px] flex-col gap-1.5">
           <Label htmlFor="set-name" className="flex-col items-start gap-0.5"><span>{t('settings.displayName', 'Display name')}</span></Label>
           <Input id="set-name" className="max-w-[520px] flex-1" value={name} onChange={(e) => setName(e.target.value)} />

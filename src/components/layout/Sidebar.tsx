@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Award, BookMarked, BookOpen, Briefcase, ChevronDown, GraduationCap, Lock, MessageCircle, NotebookPen, PanelLeft, RotateCcw, Sprout, Settings, X } from 'lucide-react';
+import { ArrowLeftRight, Award, BookMarked, BookOpen, Briefcase, ChevronDown, GraduationCap, Lock, MessageCircle, NotebookPen, PanelLeft, RotateCcw, Sprout, Settings, X } from 'lucide-react';
 import { CEFR_LEVELS, getLanguage } from '@/config/languages';
 import { GRAMMAR_TOPICS } from '@/config/grammar';
 import type { CefrLevel } from '@/types';
@@ -98,6 +98,9 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
           </NavLink>
           <NavLink to="/review" title={t('nav.reviewQueue', 'Review queue')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
             <RotateCcw className="h-[17px] w-[17px]" strokeWidth={1.75} />
+          </NavLink>
+          <NavLink to="/opposites" title={t('nav.opposites', 'Opposite words')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
+            <ArrowLeftRight className="h-[17px] w-[17px]" strokeWidth={1.75} />
           </NavLink>
           <NavLink to={`/grammar/${GRAMMAR_TOPICS[0].id}`} title={t('nav.grammar', 'Grammar')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
             <BookMarked className="h-[17px] w-[17px]" strokeWidth={1.75} />
@@ -208,6 +211,10 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
         <NavLink to="/review" className={({ isActive }) => cn(rowClasses, 'text-fg', isActive && activeRowClasses)}>
           <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]"><RotateCcw /></span>
           <span className="flex-1">{t('nav.reviewQueue', 'Review queue')}</span>
+        </NavLink>
+        <NavLink to="/opposites" className={({ isActive }) => cn(rowClasses, 'text-fg', isActive && activeRowClasses)}>
+          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]"><ArrowLeftRight /></span>
+          <span className="flex-1">{t('nav.opposites', 'Opposite words')}</span>
         </NavLink>
         <div>
           {/* One shared pill behind label + chevron, so the toggle never

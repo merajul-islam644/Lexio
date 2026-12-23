@@ -14,7 +14,7 @@ import { nextReview, SRS_DEFAULTS, buildQueue } from '@/utils/srs';
 import { getLanguage, isCefrLevel, isValidLetter } from '@/config/languages';
 import type {
   ActivityEntry, ActivityType, AppNotification, AppSettings, CefrLevel, PoolWord,
-  LearningLanguageRecord, LearningWord, NotificationType, OverviewStats,
+  LearningLanguageRecord, LearningWord, NotificationType, OppositePairRecord, OverviewStats,
   RecallRating, UserProfile, WordFormValues, WordReview,
 } from '@/types';
 
@@ -658,6 +658,26 @@ export async function saveGrammarChapterContent(topicId: string, chapterSlug: st
     await sleep(400);
   }
   return written;
+}
+
+// ------------------------------------------------------------- opposite pairs
+
+/** The learner's saved opposite pairs — owner-scoped by the gateway's RLS,
+ *  newest first. */
+export async function readOppositePairs(): Promise<OppositePairRecord[]> {
+  return (await data.oppositePairs.list())
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Persist one generated pair into the learner's saved opposites — it lives
+ *  on the Opposite words page, never in My words or the vocabulary. */
+export async function createOppositePair(input: Omit<OppositePairRecord, 'id' | 'createdAt'>): Promise<OppositePairRecord> {
+  const res = await data.oppositePairs.create(input);
+  return { ...input, id: res.itemId ?? '', createdAt: new Date().toISOString() };
+}
+
+export async function deleteOppositePair(id: string): Promise<void> {
+  await data.oppositePairs.delete(id);
 }
 
 // ----------------------------------------------------------------- derived

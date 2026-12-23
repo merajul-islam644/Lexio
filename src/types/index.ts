@@ -131,6 +131,23 @@ export interface LetterCount {
   learned: number;
 }
 
+/** One saved opposite-word pair — the learner's own study material on the
+ *  Opposite words page, stored in its own collection (owner-only RLS). */
+export interface OppositePairRecord {
+  id: string;
+  languageCode: string;
+  cefrLevel: string;
+  word: string;
+  wordMeaning: string;
+  wordExample: string;
+  wordExampleTranslation: string;
+  opposite: string;
+  oppositeMeaning: string;
+  oppositeExample: string;
+  oppositeExampleTranslation: string;
+  createdAt: string;
+}
+
 export interface LevelSummary {
   total: number;
   learned: number;

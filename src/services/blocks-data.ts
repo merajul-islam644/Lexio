@@ -15,7 +15,7 @@ import { blocksClient } from '@/lib/blocks/client';
 import { SRS_DEFAULTS } from '@/utils/srs';
 import type {
   ActivityEntry, AppNotification, AppSettings, CefrLevel, LearningLanguageRecord,
-  LearningWord, PoolWord, UserProfile, WordReview,
+  LearningWord, OppositePairRecord, PoolWord, UserProfile, WordReview,
 } from '@/types';
 
 type BlockRow = Record<string, unknown> & { ItemId?: string };
@@ -28,6 +28,7 @@ const notifications = blocksClient.data.collection<BlockRow>('AppNotification', 
 const activity = blocksClient.data.collection<BlockRow>('ActivityEntry', { fields: ['type','wordId','detail','at'] });
 const wordPool = blocksClient.data.collection<BlockRow>('WordPool', { fields: ['languageCode','word','meaning','exampleSentence','sentenceTranslation','source','cefrLevel','letterKey','difficulty','notes'] });
 const grammarChapters = blocksClient.data.collection<BlockRow>('GrammarChapter', { fields: ['topicId','chapterSlug','language','chapterNumber','partIndex','titleDe','titleEn','titleBn','contentMd','isPublished'] });
+const oppositePairs = blocksClient.data.collection<BlockRow>('OppositePair', { fields: ['languageCode','cefrLevel','word','wordMeaning','wordExample','wordExampleTranslation','opposite','oppositeMeaning','oppositeExample','oppositeExampleTranslation'] });
 let settingsItemId: string | undefined;
 const settings = blocksClient.data.collection<BlockRow>('AppSettings', { fields: ['theme','dailyGoal','srsJson','levelTargetsJson','expandedDatesJson','studyTimeJson'] });
 
@@ -223,6 +224,23 @@ export function mapGrammarChapter(r: BlockRow): GrammarChapterRow {
   };
 }
 
+export function mapOppositePair(r: BlockRow): OppositePairRecord {
+  return {
+    id: sys.id(r),
+    languageCode: String(r.languageCode ?? ''),
+    cefrLevel: String(r.cefrLevel ?? ''),
+    word: String(r.word ?? ''),
+    wordMeaning: String(r.wordMeaning ?? ''),
+    wordExample: String(r.wordExample ?? ''),
+    wordExampleTranslation: String(r.wordExampleTranslation ?? ''),
+    opposite: String(r.opposite ?? ''),
+    oppositeMeaning: String(r.oppositeMeaning ?? ''),
+    oppositeExample: String(r.oppositeExample ?? ''),
+    oppositeExampleTranslation: String(r.oppositeExampleTranslation ?? ''),
+    createdAt: sys.created(r),
+  };
+}
+
 export function mapSettings(r: BlockRow): AppSettings | null {
   if (!r || !r.ItemId) return null;
   const parse = <T,>(v: unknown, fallback: T): T => {
@@ -332,6 +350,12 @@ export const data = {
     update: async (id: string, patch: Partial<GrammarChapterRow>) =>
       grammarChapters.update(id, userFields(patch as BlockRow)),
     delete: async (id: string) => grammarChapters.delete(id),
+  },
+  oppositePairs: {
+    list: async () => (await listAll(oppositePairs)).map(mapOppositePair),
+    create: async (p: Omit<OppositePairRecord, 'id' | 'createdAt'>) =>
+      unwrap(await oppositePairs.create(userFields({ ...p } as BlockRow))),
+    delete: async (id: string) => oppositePairs.delete(id),
   },
   settings: {
     get: async (): Promise<AppSettings | null> => mapSettings(one(await listAll(settings)) ?? {}),

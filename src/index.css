@@ -134,6 +134,28 @@
   mark {
     @apply rounded-sm bg-warning-soft px-0.5 text-warning-strong;
   }
+
+  /* Every clickable control shows the pointer. <button> defaults to the
+     arrow cursor (only <a> gets the hand), and Radix menu/check items are
+     divs with ARIA roles — so this is spelled out per element and role
+     instead of hoping a class lands on each of them. Disabled controls
+     stay on the default cursor; the shared Button is also
+     pointer-events-none while disabled, so nothing shows there anyway. */
+  button:not(:disabled),
+  select:not(:disabled),
+  input[type="checkbox"],
+  input[type="radio"],
+  label:has(> input),
+  [role="button"],
+  [role="checkbox"],
+  [role="radio"],
+  [role="switch"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [role="option"],
+  [role="tab"] {
+    cursor: pointer;
+  }
 }
 
 @layer utilities {

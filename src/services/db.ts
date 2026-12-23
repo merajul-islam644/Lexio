@@ -529,20 +529,21 @@ export interface GrammarChapterContent {
   updatedAt: string;
 }
 
-/** One language version of a chapter's textbook content — null when that
- *  version isn't written yet. Shared read (any signed-in learner); rows are
- *  created by the author account through the Blocks project tooling. */
+/** One language version of a chapter's textbook content — the ordered parts
+ *  joined into one markdown body; null when that version isn't written yet.
+ *  Shared read (any signed-in learner). */
 export async function readGrammarChapterContent(topicId: string, chapterSlug: string, language: string): Promise<GrammarChapterContent | null> {
-  const row = await data.grammarChapters.get(topicId, chapterSlug, language);
-  if (!row) return null;
+  const parts = await data.grammarChapters.listParts(topicId, chapterSlug, language);
+  if (parts.length === 0) return null;
+  const head = parts[0];
   return {
-    language: row.language,
-    titleDe: row.titleDe,
-    titleEn: row.titleEn,
-    titleBn: row.titleBn,
-    contentMd: row.contentMd,
-    isPublished: row.isPublished,
-    updatedAt: row.updatedAt,
+    language: head.language,
+    titleDe: head.titleDe,
+    titleEn: head.titleEn,
+    titleBn: head.titleBn,
+    contentMd: parts.map((p) => p.contentMd).join(''),
+    isPublished: parts.some((p) => p.isPublished),
+    updatedAt: parts.reduce((latest, p) => (p.updatedAt > latest ? p.updatedAt : latest), parts[0].updatedAt),
   };
 }
 
@@ -555,17 +556,126 @@ export interface GrammarChapterContentInput {
   isPublished: boolean;
 }
 
-/** Create or update the content row for (topic, chapter, language). One row
- *  per language version; a second save on the same chapter+language updates
- *  the existing row instead of duplicating it. Returns which happened. */
-export async function saveGrammarChapterContent(topicId: string, chapterSlug: string, language: string, input: GrammarChapterContentInput): Promise<'created' | 'updated'> {
-  const existing = await data.grammarChapters.get(topicId, chapterSlug, language);
-  if (existing?.id) {
-    await data.grammarChapters.update(existing.id, { topicId, chapterSlug, language, ...input });
-    return 'updated';
+/** UTF-8 byte length of a string. */
+function byteLength(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+/**
+ * Split markdown into chunks under maxBytes of UTF-8 each (the gateway
+ * truncates bigger write bodies), preferring paragraph boundaries and never
+ * splitting a multi-byte character or a markdown table row.
+ */
+export function splitMarkdownToParts(markdown: string, maxBytes = 300): string[] {
+  const blocks = markdown.split(/\n{2,}/).filter((b) => b.trim().length > 0);
+  if (blocks.length === 0) return markdown.trim() ? [markdown] : [];
+  const parts: string[] = [];
+  let current = '';
+  for (const block of blocks) {
+    const candidate = current ? `${current}\n\n${block}` : block;
+    if (byteLength(candidate) <= maxBytes) {
+      current = candidate;
+      continue;
+    }
+    if (current) parts.push(current);
+    // A single block bigger than the budget is hard-cut on whitespace.
+    if (byteLength(block) > maxBytes) {
+      current = '';
+      let piece = '';
+      for (const chunk of block.split('\n')) {
+        if (piece && byteLength(`${piece}\n${chunk}`) > maxBytes) {
+          parts.push(piece);
+          piece = chunk;
+        } else {
+          piece = piece ? `${piece}\n${chunk}` : chunk;
+        }
+      }
+      // Still too big (one enormous line): slice on a codepoint-safe boundary.
+      while (byteLength(piece) > maxBytes) {
+        let cut = maxBytes;
+        const bytes = new TextEncoder().encode(piece);
+        while (cut > 0 && (bytes[cut] & 0xC0) === 0x80) cut -= 1;
+        parts.push(new TextDecoder().decode(bytes.slice(0, cut)));
+        piece = new TextDecoder().decode(bytes.slice(cut));
+      }
+      current = piece;
+    } else {
+      current = block;
+    }
   }
-  await data.grammarChapters.create({ topicId, chapterSlug, language, ...input });
-  return 'created';
+  if (current) parts.push(current);
+  return parts;
+}
+
+/** Create or update the content for (topic, chapter, language): the markdown
+ *  is chunked under the gateway's write-size limit and stored as ordered
+ *  parts (one row per chunk) — extra old parts are removed, and surplus
+ *  chunks beyond the replaceable range are blanked so nothing stale leaks
+ *  through. Returns the number of parts written. */
+export async function saveGrammarChapterContent(topicId: string, chapterSlug: string, language: string, input: GrammarChapterContentInput, onProgress?: (written: number, total: number) => void): Promise<number> {
+  const parts = await data.grammarChapters.listParts(topicId, chapterSlug, language);
+  const chunks = splitMarkdownToParts(input.contentMd);
+  if (chunks.length === 0) return 0;
+  const byIndex = new Map(parts.map((p) => [p.partIndex, p]));
+  const maxIndex = parts.length > 0 ? parts.reduce((m, p) => Math.max(m, p.partIndex), 0) : -1;
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  // Adaptive pacing against the WAF's write temper: it tolerates a couple
+  // of writes, then blocks everything for minutes. The pace starts quick
+  // and, the moment a drop is seen, slows down hard and only recovers
+  // gradually — retries get progressively longer backoffs (up to 60s) so a
+  // blocked window can't kill the chapter.
+  let paceMs = 900;
+  let written = 0;
+  for (let i = 0; i < chunks.length; i++) {
+    const payload = {
+      topicId, chapterSlug, language,
+      chapterNumber: input.chapterNumber,
+      partIndex: i,
+      titleDe: input.titleDe,
+      titleEn: input.titleEn,
+      titleBn: input.titleBn,
+      contentMd: chunks[i],
+      isPublished: input.isPublished,
+    };
+    const existing = byIndex.get(i);
+    let lastErr: unknown = null;
+    let ok = false;
+    let attempts = 0;
+    for (const delay of [0, 3000, 10000, 30000, 60000]) {
+      if (delay) await sleep(delay);
+      attempts += 1;
+      try {
+        const existingRow = byIndex.get(i);
+        if (existingRow?.id) {
+          await data.grammarChapters.update(existingRow.id, payload);
+        } else {
+          await data.grammarChapters.create(payload);
+        }
+        ok = true;
+        break;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    if (!ok) throw lastErr ?? new Error('part write failed');
+    written += 1;
+    onProgress?.(written, chunks.length);
+    paceMs = attempts > 1 ? Math.max(paceMs, 20000) : Math.max(900, Math.floor(paceMs / 2));
+    if (i < chunks.length - 1) await sleep(paceMs);
+  }
+  // Surplus parts beyond the new chunk count: delete when allowed (owner),
+  // otherwise blank them so the reader never shows stale text.
+  for (let i = chunks.length; i <= maxIndex; i++) {
+    const stale = byIndex.get(i);
+    if (!stale?.id) continue;
+    try {
+      await data.grammarChapters.delete(stale.id);
+    } catch {
+      await data.grammarChapters.update(stale.id, { ...stale, contentMd: '', isPublished: false });
+    }
+    await sleep(400);
+  }
+  return written;
 }
 
 // ----------------------------------------------------------------- derived

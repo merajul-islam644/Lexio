@@ -175,6 +175,17 @@ export function getGrammarTopic(id: string | null | undefined): GrammarTopic | n
   return GRAMMAR_TOPICS.find((topic) => topic.id === id) ?? null;
 }
 
+/** Approximate CEFR level per part — a hint for content generation. */
+export const TOPIC_LEVEL_HINT: Record<string, string> = {
+  'basic-foundation': 'A1',
+  'sentence-formation': 'A1-A2',
+  'basic-grammar': 'A2',
+  'tense': 'A2-B1',
+  'question-formation': 'A2',
+  'intermediate-grammar': 'B1',
+  'advanced-grammar': 'B2-C1',
+};
+
 export function getGrammarChapter(topicId: string, chapterId: string | null | undefined): GrammarChapter | null {
   const topic = getGrammarTopic(topicId);
   return topic?.chapters.find((chapter) => chapter.id === chapterId) ?? null;

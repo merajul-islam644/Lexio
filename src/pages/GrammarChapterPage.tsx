@@ -1,27 +1,64 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { toast } from 'sonner';
-import { ArrowLeft, ArrowRight, PenLine } from 'lucide-react';
-import { getGrammarChapter, getGrammarTopic } from '@/config/grammar';
+import { ArrowLeft, ArrowRight, PenLine, Sparkles, Square } from 'lucide-react';
+import { getGrammarChapter, getGrammarTopic, TOPIC_LEVEL_HINT } from '@/config/grammar';
 import { readGrammarChapterContent, saveGrammarChapterContent, type GrammarChapterContent } from '@/services/db';
+import { chatStream, type ChatMessage } from '@/lib/ai';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
-import { EmptyState } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/card';
+import { useAiConfigured } from '@/lib/ai';
+import { EmptyState, Skeleton } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { cn } from '@/utils/cn';
 import NotFoundPage from './NotFoundPage';
 
+const MD_CLASS = cn(
+  'max-w-[820px]',
+  '[&_a]:text-accent-strong [&_blockquote]:border-l-4 [&_blockquote]:border-line2 [&_blockquote]:pl-3.5 [&_blockquote]:text-fg2',
+  '[&_code]:rounded-md [&_code]:bg-surface2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[13px]',
+  '[&_h2]:mt-7 [&_h2]:border-b [&_h2]:border-line [&_h2]:pb-1.5 [&_h2]:text-[20px] [&_h2]:font-bold',
+  '[&_h3]:mt-5 [&_h3]:text-[16.5px] [&_h3]:font-bold [&_h4]:mt-4 [&_h4]:text-[14.5px] [&_h4]:font-bold',
+  '[&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-3 [&_p]:text-[14.5px] [&_p]:leading-relaxed [&_strong]:text-fg',
+  '[&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_table]:text-[13.5px]',
+  '[&_td]:border [&_td]:border-line [&_td]:px-2.5 [&_td]:py-1.5',
+  '[&_th]:border [&_th]:border-line [&_th]:bg-surface2 [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left',
+  '[&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6',
+);
+
+/** The fixed 13-section chapter pattern every generated chapter follows
+ *  (distilled from grammer.md — the textbook authoring spec). */
+const CHAPTER_PATTERN_PROMPT = [
+  'You write one chapter of a professional German grammar textbook for Bengali-speaking learners.',
+  'Output ONLY markdown — no code fences, no commentary before or after.',
+  'Follow this EXACT 13-section chapter pattern; every section in this order, none skipped:',
+  '1. "## পরিচিতি" — chapter number, the German topic name, its English and Bengali names, the approximate CEFR level, learning objectives as a bullet list, and a short intro on why the topic matters.',
+  '2. "## বিস্তারিত ব্যাখ্যা" — thorough, beginner-friendly explanation of the concept (assume the learner knows no grammatical terminology yet).',
+  '3. "## ব্যাকরণের নিয়ম" — every important rule as a numbered list with the conditions it applies to, exceptions, and irregular forms.',
+  '4. "## বাক্য গঠন" — sentence structure formulas (e.g. Subjekt + konjugiertes Verb + Objekt), each component explained.',
+  '5. "## উদাহরণ" — a markdown table with exactly these columns: German | English | Bengali | Grammar Explanation; rows progress from simple to complex.',
+  '6. "## রূপভেদ ও ছক" — complete conjugation/declension tables where relevant; never omit important forms.',
+  '7. "## সাধারণ ভুল" — mistakes Bengali-speaking learners commonly make, each as: Incorrect German / Correct German / English meaning / Bengali explanation / Reason for the mistake.',
+  '8. "## ইংরেজি ও বাংলার সাথে তুলনা" — similarities and differences with English and Bengali grammar, and what the learner should watch out for.',
+  '9. "## বাস্তব ব্যবহার" — how the topic shows up in real conversations, writing and everyday situations.',
+  '10. "## অনুশীলন" — at least 10 exercises covering: fill in the blanks, multiple choice, correct the mistake, Bengali→German translation, German→Bengali translation, sentence construction, short writing.',
+  '11. "## উত্তরপত্র" — the answer key; every answer WITH a short explanation of why it is correct.',
+  '12. "## সারসংক্ষেপ" — summary of the rules, structures and learning points.',
+  '13. "## রিভিশন চেকলিস্ট" — what the learner must master before moving to the next chapter.',
+  'Hard rules: standard contemporary German (Hochdeutsch); German words, sentences and examples always in German with correct spelling, capitalization and umlauts (ä ö ü ß); never fabricate grammar rules; never skip or merge sections; complete tables; beginner-friendly progression from simple to complex.',
+].join('\n');
+
 /** One grammar chapter reader (/grammar/:topic/:chapter). The chapter body
- *  lives in Blocks Data, one row per (topic, chapter, UI language) — the
- *  topbar language switcher decides which version renders here. The authoring
- *  panel lets the chapter's text be pasted in per language (markdown, the
- *  grammer.md 13-section format); prev/next keep the reading flow working. */
+ *  lives in Blocks Data as ordered chunks per (topic, chapter, UI language)
+ *  — the topbar language switcher decides which version renders here. The
+ *  AI Fill button streams a full pattern-following chapter from the user's
+ *  AI gateway and stores it chunk by chunk. */
 export default function GrammarChapterPage() {
   const { topic: topicParam, chapter: chapterParam } = useParams();
   const { t, language, languages } = useLocalization();
+  const aiOk = useAiConfigured();
 
   const topic = getGrammarTopic(topicParam);
   const chapter = topicParam ? getGrammarChapter(topicParam, chapterParam) : null;
@@ -35,6 +72,12 @@ export default function GrammarChapterPage() {
   const [publishedDraft, setPublishedDraft] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  const [aiStreaming, setAiStreaming] = useState(false);
+  const [streamText, setStreamText] = useState('');
+  const [aiNote, setAiNote] = useState<string | null>(null);
+  const streamRef = useRef('');
+  const aiAbort = useRef<AbortController | null>(null);
+
   const grammarLanguage = topic && chapter ? language : '';
   useEffect(() => {
     if (!topic || !chapter) return;
@@ -46,7 +89,7 @@ export default function GrammarChapterPage() {
       .then((row) => { if (!cancelled) setContent(row); })
       .catch(() => { if (!cancelled) setContent(null); })
       .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; aiAbort.current?.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grammarLanguage, chapter?.id, topic?.id]);
 
@@ -82,15 +125,12 @@ export default function GrammarChapterPage() {
       isPublished: publishedDraft,
     };
     try {
-      // The gateway's WAF intermittently drops whole bursts of requests
-      // (fake CORS errors — verified live), and a full textbook chapter is
-      // exactly the kind of payload it eats. Retry up to four attempts with
-      // growing backoff so one bad window can't lose the author's work.
+      let partsWritten = 0;
       let lastErr: unknown = null;
       for (const delay of [0, 2000, 5000, 9000]) {
         if (delay) await new Promise((r) => setTimeout(r, delay));
         try {
-          await saveGrammarChapterContent(topic.id, chapter.id, language, input);
+          partsWritten = await saveGrammarChapterContent(topic.id, chapter.id, language, input);
           lastErr = null;
           break;
         } catch (err) {
@@ -98,7 +138,7 @@ export default function GrammarChapterPage() {
         }
       }
       if (lastErr) throw lastErr;
-      toast.success(t('grammar.savedToast', 'Chapter content saved'));
+      toast.success(t('grammar.savedToast', 'Chapter content saved — {parts} parts', { parts: partsWritten }));
       const row = await readGrammarChapterContent(topic.id, chapter.id, language);
       setContent(row);
       setAuthoring(false);
@@ -108,6 +148,97 @@ export default function GrammarChapterPage() {
       setSaving(false);
     }
   };
+
+  /** AI Fill: stream a full pattern-following chapter from the user's AI
+   *  gateway, then store it in chunked parts. A "failed" save can actually
+   *  have landed (the WAF eats responses) — the refetch after saving is the
+   *  source of truth, and partial text is never lost on error (it moves
+   *  into the editor). */
+  const aiFill = async () => {
+    if (!topic || !chapter || aiStreaming || saving) return;
+    if (!aiOk) {
+      toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'));
+      return;
+    }
+    const controller = new AbortController();
+    aiAbort.current = controller;
+    streamRef.current = '';
+    setStreamText('');
+    setAiStreaming(true);
+    setAiNote(t('grammar.aiStarting', 'AI is writing your chapter…'));
+
+    const levelHint = TOPIC_LEVEL_HINT[topic.id] ?? 'A1';
+    const topicLabel = t(`grammar.topic.${topic.id}`, topic.label);
+    const system = CHAPTER_PATTERN_PROMPT;
+    const user = [
+      'Write the FULL chapter now.',
+      `Textbook part: "${topicLabel}" (German grammar), approximately CEFR ${levelHint}.`,
+      `Chapter ${chapter.number}: German topic "${chapter.de}" — English name "${chapter.en}".`,
+      `Output language: ${languageName} (${language}) — ALL explanations, section headings, tables and exercises in this language; German terms, words and example sentences stay in German.`,
+      'Length: a complete, rich, long-form textbook chapter — not a summary.',
+    ].join('\n');
+    const messages: ChatMessage[] = [
+      { role: 'system', content: system },
+      { role: 'user', content: user },
+    ];
+
+    try {
+      const full = await chatStream(
+        messages,
+        { maxTokens: 12000, temperature: 0.4, timeoutMs: 600000, signal: controller.signal },
+        (delta) => {
+          streamRef.current += delta;
+          setStreamText(streamRef.current);
+        },
+      );
+      setAiNote(t('grammar.aiSaving', 'Saving to your workspace…'));
+      let partsWritten = 0;
+      let lastErr: unknown = null;
+      for (const delay of [0, 2000, 5000, 9000]) {
+        if (delay) await new Promise((r) => setTimeout(r, delay));
+        try {
+          partsWritten = await saveGrammarChapterContent(topic.id, chapter.id, language, {
+            chapterNumber: chapter.number,
+            titleDe: chapter.de,
+            titleEn: chapter.en,
+            titleBn: '',
+            contentMd: full,
+            isPublished: true,
+          }, (written, total) => setAiNote(t('grammar.aiSavingParts', 'Saving part {w}/{total}…', { w: written, total })));
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      if (lastErr) throw lastErr;
+      const row = await readGrammarChapterContent(topic.id, chapter.id, language);
+      setContent(row);
+      setStreamText('');
+      toast.success(t('grammar.aiSavedToast', 'AI chapter saved — {parts} parts', { parts: partsWritten }));
+    } catch (err) {
+      const aborted = controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError');
+      if (aborted) {
+        toast(t('grammar.aiCancelledToast', 'Generation cancelled — the text so far is kept in the editor'));
+      } else {
+        toast.error(err instanceof Error ? err.message : t('grammar.aiErr', 'AI generation failed'));
+      }
+      // Nothing the model wrote is lost: hand the partial text to the editor.
+      if (streamRef.current.trim()) {
+        setContentDraft(streamRef.current);
+        setTitleBnDraft('');
+        setPublishedDraft(true);
+        setAuthoring(true);
+        setStreamText('');
+      }
+    } finally {
+      setAiStreaming(false);
+      setAiNote(null);
+      aiAbort.current = null;
+    }
+  };
+
+  const cancelAi = () => aiAbort.current?.abort();
 
   return (
     <section className="animate-page-in">
@@ -130,10 +261,30 @@ export default function GrammarChapterPage() {
           <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]" lang="de">{chapter.de}</h1>
           <p className="mt-0.5 text-[14px] text-fg2">{localizedTitle}</p>
         </div>
-        <Button variant="ghost" onClick={openAuthoring} className="shrink-0">
-          <PenLine className="h-4 w-4" />
-          {content ? t('grammar.editContent', 'Edit content') : t('grammar.writeContent', 'Write content')}
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          {aiStreaming ? (
+            <Button variant="ghost" onClick={cancelAi}>
+              <Square className="h-4 w-4" />
+              {t('grammar.aiStop', 'Stop')}
+            </Button>
+          ) : (
+            <Button
+              variant={hasBody ? 'secondary' : 'default'}
+              onClick={aiFill}
+              disabled={loading || saving}
+              title={aiOk ? undefined : t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.')}
+            >
+              <Sparkles className="h-4 w-4" />
+              AI Fill
+            </Button>
+          )}
+          {!aiStreaming ? (
+            <Button variant="ghost" onClick={openAuthoring} disabled={saving || loading}>
+              <PenLine className="h-4 w-4" />
+              {content ? t('grammar.editContent', 'Edit content') : t('grammar.writeContent', 'Write content')}
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {authoring ? (
@@ -178,7 +329,25 @@ export default function GrammarChapterPage() {
         </div>
       ) : null}
 
-      {loading ? (
+      {aiStreaming ? (
+        <div>
+          <div className="mb-3 flex items-center gap-2.5 rounded-btn border border-line bg-surface px-3.5 py-2.5" role="status" aria-live="polite">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-line border-t-accent" aria-hidden="true" />
+            <span className="text-[13px] font-semibold text-fg2">{aiNote}</span>
+          </div>
+          {streamText ? (
+            <article className={MD_CLASS} aria-live="polite">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{streamText}</ReactMarkdown>
+            </article>
+          ) : (
+            <div className="flex flex-col gap-3" aria-hidden="true">
+              <Skeleton className="h-6 w-2/3" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-5/6" />
+            </div>
+          )}
+        </div>
+      ) : loading ? (
         <div className="flex flex-col gap-3" role="status" aria-label={t('grammar.loading', 'Loading')}>
           <Skeleton className="h-6 w-2/3" />
           <Skeleton className="h-4 w-full" />
@@ -186,20 +355,7 @@ export default function GrammarChapterPage() {
           <Skeleton className="h-40 w-full" />
         </div>
       ) : hasBody ? (
-        <article
-          className={cn(
-            'max-w-[820px]',
-            '[&_a]:text-accent-strong [&_blockquote]:border-l-4 [&_blockquote]:border-line2 [&_blockquote]:pl-3.5 [&_blockquote]:text-fg2',
-            '[&_code]:rounded-md [&_code]:bg-surface2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[13px]',
-            '[&_h2]:mt-7 [&_h2]:border-b [&_h2]:border-line [&_h2]:pb-1.5 [&_h2]:text-[20px] [&_h2]:font-bold',
-            '[&_h3]:mt-5 [&_h3]:text-[16.5px] [&_h3]:font-bold [&_h4]:mt-4 [&_h4]:text-[14.5px] [&_h4]:font-bold',
-            '[&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-3 [&_p]:text-[14.5px] [&_p]:leading-relaxed [&_strong]:text-fg',
-            '[&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_table]:text-[13.5px]',
-            '[&_td]:border [&_td]:border-line [&_td]:px-2.5 [&_td]:py-1.5',
-            '[&_th]:border [&_th]:border-line [&_th]:bg-surface2 [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left',
-            '[&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6',
-          )}
-        >
+        <article className={MD_CLASS}>
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{content!.contentMd}</ReactMarkdown>
         </article>
       ) : (

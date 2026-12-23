@@ -56,6 +56,19 @@
       "defaultValue": null
     },
     {
+      "name": "partIndex",
+      "type": "Int",
+      "isArray": false,
+      "enumValues": [],
+      "isPIIData": false,
+      "isUniqueData": false,
+      "description": "0-based chunk index of this content row within the chapter (reader joins parts in order)",
+      "requiredOn": "None",
+      "fields": [],
+      "validationRule": null,
+      "defaultValue": null
+    },
+    {
       "name": "titleDe",
       "type": "String",
       "isArray": false,

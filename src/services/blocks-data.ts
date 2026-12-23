@@ -27,7 +27,7 @@ const profiles = blocksClient.data.collection<BlockRow>('UserProfile', { fields:
 const notifications = blocksClient.data.collection<BlockRow>('AppNotification', { fields: ['type','title','message','key','isRead'] });
 const activity = blocksClient.data.collection<BlockRow>('ActivityEntry', { fields: ['type','wordId','detail','at'] });
 const wordPool = blocksClient.data.collection<BlockRow>('WordPool', { fields: ['languageCode','word','meaning','exampleSentence','sentenceTranslation','source','cefrLevel','letterKey','difficulty','notes'] });
-const grammarChapters = blocksClient.data.collection<BlockRow>('GrammarChapter', { fields: ['topicId','chapterSlug','language','chapterNumber','titleDe','titleEn','titleBn','contentMd','isPublished'] });
+const grammarChapters = blocksClient.data.collection<BlockRow>('GrammarChapter', { fields: ['topicId','chapterSlug','language','chapterNumber','partIndex','titleDe','titleEn','titleBn','contentMd','isPublished'] });
 let settingsItemId: string | undefined;
 const settings = blocksClient.data.collection<BlockRow>('AppSettings', { fields: ['theme','dailyGoal','srsJson','levelTargetsJson','expandedDatesJson','studyTimeJson'] });
 
@@ -188,12 +188,15 @@ export function mapPoolWord(r: BlockRow): PoolWord {
   };
 }
 
-/** One language version of a grammar chapter's textbook content. */
+/** One language version of a grammar chapter's textbook content — a chunk
+ *  (part) of the chapter body: the gateway truncates write bodies over
+ *  ~1KB, so long chapters are stored as several ordered parts. */
 export interface GrammarChapterRow {
   topicId: string;
   chapterSlug: string;
   language: string;
   chapterNumber: number;
+  partIndex: number;
   titleDe: string;
   titleEn: string;
   titleBn: string;
@@ -209,6 +212,7 @@ export function mapGrammarChapter(r: BlockRow): GrammarChapterRow {
     chapterSlug: String(r.chapterSlug ?? ''),
     language: String(r.language ?? ''),
     chapterNumber: Number(r.chapterNumber ?? 0),
+    partIndex: Number(r.partIndex ?? 0),
     titleDe: String(r.titleDe ?? ''),
     titleEn: String(r.titleEn ?? ''),
     titleBn: String(r.titleBn ?? ''),
@@ -312,8 +316,12 @@ export const data = {
     delete: async (id: string) => wordPool.delete(id),
   },
   grammarChapters: {
-    /** The one content row for (topic, chapter, UI language) — null when that
-     *  language version doesn't exist yet. */
+    /** Every content chunk for (topic, chapter, UI language), ordered by
+     *  partIndex — the reader joins them into one markdown body. */
+    listParts: async (topicId: string, chapterSlug: string, language: string): Promise<GrammarChapterRow[]> => {
+      const res = await grammarChapters.list({ pageNo: 1, pageSize: 200, filter: { topicId, chapterSlug, language } });
+      return itemsOf(res).map(mapGrammarChapter).sort((a, b) => a.partIndex - b.partIndex);
+    },
     get: async (topicId: string, chapterSlug: string, language: string): Promise<GrammarChapterRow | null> => {
       const res = await grammarChapters.list({ pageNo: 1, pageSize: 1, filter: { topicId, chapterSlug, language } });
       const row = rowOf(res);
@@ -323,6 +331,7 @@ export const data = {
       unwrap(await grammarChapters.create(userFields({ ...row } as BlockRow))),
     update: async (id: string, patch: Partial<GrammarChapterRow>) =>
       grammarChapters.update(id, userFields(patch as BlockRow)),
+    delete: async (id: string) => grammarChapters.delete(id),
   },
   settings: {
     get: async (): Promise<AppSettings | null> => mapSettings(one(await listAll(settings)) ?? {}),

@@ -75,6 +75,8 @@ export interface ChatOptions {
   maxTokens?: number;
   temperature?: number;
   timeoutMs?: number;
+  /** Extra abort signal (e.g. a cancel button) — combined with the timeout. */
+  signal?: AbortSignal;
   /** chatJson sets this: when content carries no braces but reasoning does,
    *  prefer the reasoning — thinking models sometimes leave the JSON there. */
   preferJson?: boolean;
@@ -117,6 +119,79 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
   else if (opts.preferJson && text && !/[{[]/.test(text) && /[{[]/.test(reasoning)) text = reasoning;
   if (!text) throw new AiGatewayError('The model returned an empty answer');
   return text;
+}
+
+/**
+ * Streaming chat completion: same gateway, `stream: true` (SSE). Calls
+ * `onDelta` with each content chunk as it arrives and resolves with the
+ * full text. Falls back to a plain completion when the gateway answers
+ * without an event stream (some gateways ignore `stream`).
+ */
+export async function chatStream(
+  messages: ChatMessage[],
+  opts: ChatOptions = {},
+  onDelta: (delta: string) => void = () => {},
+): Promise<string> {
+  const c = readAiGateway();
+  if (!c) throw new AiGatewayError('AI Gateway is not configured');
+  let res: Response;
+  try {
+    res = await fetch(`${c.url}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.apiKey}` },
+      body: JSON.stringify({
+        model: c.model,
+        messages,
+        max_tokens: opts.maxTokens ?? 1500,
+        temperature: opts.temperature ?? 0.4,
+        stream: true,
+      }),
+      signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(opts.timeoutMs ?? 600000)]) : AbortSignal.timeout(opts.timeoutMs ?? 600000),
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new AiGatewayError(/abort/i.test(msg) ? 'Generation stopped' : msg);
+  }
+  if (!res.ok) {
+    const detail = await res.text().then((x) => x.slice(0, 300)).catch(() => '');
+    throw new AiGatewayError(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`, res.status);
+  }
+  // Gateways that ignore `stream` answer with a normal JSON completion.
+  if (!(res.headers.get('content-type') || '').includes('event-stream')) {
+    const data = await res.json().catch(() => null) as { choices?: { message?: { content?: string } }[] } | null;
+    const text = String(data?.choices?.[0]?.message?.content ?? '');
+    if (text) onDelta(text);
+    if (!text) throw new AiGatewayError('The model returned an empty answer');
+    return text;
+  }
+  const reader = res.body?.getReader();
+  if (!reader) throw new AiGatewayError('The gateway returned no stream');
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let full = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) continue;
+      const payload = trimmed.slice(5).trim();
+      if (payload === '[DONE]') continue;
+      try {
+        const delta = JSON.parse(payload) as { choices?: { delta?: { content?: string } }[] } | null;
+        const piece = delta?.choices?.[0]?.delta?.content;
+        if (piece) {
+          full += piece;
+          onDelta(piece);
+        }
+      } catch { /* partial SSE line across chunk boundaries — keep going */ }
+    }
+  }
+  if (!full.trim()) throw new AiGatewayError('The model returned an empty answer');
+  return full;
 }
 
 /** Pulls the first JSON value out of a model answer. Tolerates fences,

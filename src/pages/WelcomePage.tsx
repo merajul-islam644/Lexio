@@ -35,9 +35,12 @@ function SignInCard() {
       <div className="grid w-full max-w-[980px] grid-cols-[1.1fr_1fr] items-center gap-12 max-[860px]:grid-cols-1 max-[860px]:gap-8">
         <div>
           <div className="mb-5 flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-on-accent">
-              <BookOpen className="h-[22px] w-[22px]" />
-            </span>
+            <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+              <path d="M8 4v18h12" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx="24" cy="26" r="4" fill="#0F9D8A" />
+              <circle cx="24" cy="8" r="2.5" fill="#7667D8" />
+              <path d="M24 10.5v11.5" stroke="#7667D8" strokeWidth="1.6" strokeDasharray="2.5 3" />
+            </svg>
             <span className="text-[20px] font-bold tracking-tight">Lexio</span>
           </div>
           <h1 className="max-w-[400px] text-[34px] font-bold leading-[1.15] tracking-tight max-[860px]:text-[27px]">

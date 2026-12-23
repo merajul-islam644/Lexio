@@ -3,28 +3,59 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Lexio — Personal language learning workspace</title>
-    <meta name="description" content="Organize vocabulary by CEFR level and letter, log daily learning, and review what slips away." />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230F9D8A'/%3E%3Cpath d='M6.5 6h4a2.5 2.5 0 0 1 2.5 2.5V19a2 2 0 0 0-2-2h-4.5z' fill='none' stroke='white' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M17.5 6h-4A2.5 2.5 0 0 0 11 8.5V19a2 2 0 0 1 2-2h4.5z' fill='none' stroke='white' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E" />
-    <meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0E1520" media="(prefers-color-scheme: dark)" />
+    <title>Lexio</title>
+    <meta
+      name="description"
+      content="Organize vocabulary by CEFR level and letter, log daily learning, and review what slips away."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cstyle%3E.l%7Bstroke:%23172033%7D@media%20(prefers-color-scheme:dark)%7B.l%7Bstroke:%23E6ECF4%7D%7D%3C/style%3E%3Cpath class='l' d='M8 4v18h12' fill='none' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='26' r='4' fill='%230F9D8A'/%3E%3Ccircle cx='24' cy='8' r='2.5' fill='%237667D8'/%3E%3Cpath d='M24 10.5v11.5' stroke='%237667D8' stroke-width='1.6' stroke-dasharray='2.5 3'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="theme-color"
+      content="#F8FAFC"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#0E1520"
+      media="(prefers-color-scheme: dark)"
+    />
     <script>
       try {
         var t = null;
-        try { t = localStorage.getItem('ll.theme'); } catch (e) {}
+        try {
+          t = localStorage.getItem("ll.theme");
+        } catch (e) {}
         // Light is the app default; Dark/System apply only when picked. A
         // stored 'system' from before the picker was ever used counts as the
         // old default and lands on light, same as readSettings does.
         var pickerUsed = false;
-        try { pickerUsed = localStorage.getItem('ll.theme-set') === '1'; } catch (e) {}
-        var pref = t === 'light' || t === 'dark' ? t : (t === 'system' && pickerUsed ? 'system' : 'light');
-        var dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      } catch (e) { document.documentElement.dataset.theme = 'light'; }
+        try {
+          pickerUsed = localStorage.getItem("ll.theme-set") === "1";
+        } catch (e) {}
+        var pref =
+          t === "light" || t === "dark"
+            ? t
+            : t === "system" && pickerUsed
+              ? "system"
+              : "light";
+        var dark =
+          pref === "dark" ||
+          (pref === "system" &&
+            matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch (e) {
+        document.documentElement.dataset.theme = "light";
+      }
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <div id="root"></div>

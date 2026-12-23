@@ -99,9 +99,14 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
         )}
       >
         <div className="flex min-h-16 w-full items-center justify-start border-b border-line px-2 py-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-accent text-on-accent">
-            <BookOpen className="h-[18px] w-[18px]" />
-          </span>
+          {/* The Lexora brand mark, verbatim — the L-stroke rides currentColor
+              so it follows the theme text; only the name below differs. */}
+          <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+            <path d="M8 4v18h12" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="24" cy="26" r="4" fill="#0F9D8A" />
+            <circle cx="24" cy="8" r="2.5" fill="#7667D8" />
+            <path d="M24 10.5v11.5" stroke="#7667D8" strokeWidth="1.6" strokeDasharray="2.5 3" />
+          </svg>
         </div>
         <nav aria-label={t('nav.primaryNav', 'Primary navigation')} className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-3">
           <NavLink to="/overview" title={t('nav.overview', 'Overview')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
@@ -171,9 +176,12 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
     >
       <div className="flex min-h-16 items-center justify-between border-b border-line py-2.5 pl-[18px] pr-3.5">
         <NavLink to="/overview" aria-label={`Lexio — ${t('nav.overview', 'Overview')}`} className="flex items-center gap-2.5 font-bold no-underline">
-          <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-accent text-on-accent">
-            <BookOpen className="h-[18px] w-[18px]" />
-          </span>
+          <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+            <path d="M8 4v18h12" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="24" cy="26" r="4" fill="#0F9D8A" />
+            <circle cx="24" cy="8" r="2.5" fill="#7667D8" />
+            <path d="M24 10.5v11.5" stroke="#7667D8" strokeWidth="1.6" strokeDasharray="2.5 3" />
+          </svg>
           <span className="text-[16.5px] tracking-tight">Lexio</span>
         </NavLink>
         <div className="flex items-center gap-1">

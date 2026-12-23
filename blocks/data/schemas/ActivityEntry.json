@@ -28,6 +28,19 @@
       "defaultValue": null
     },
     {
+      "name": "languageCode",
+      "type": "String",
+      "isArray": false,
+      "enumValues": [],
+      "isPIIData": false,
+      "isUniqueData": false,
+      "description": "The learning language the entry belongs to — empty for language-neutral system entries and rows written before this field existed",
+      "requiredOn": "None",
+      "fields": [],
+      "validationRule": null,
+      "defaultValue": null
+    },
+    {
       "name": "detail",
       "type": "String",
       "isArray": false,

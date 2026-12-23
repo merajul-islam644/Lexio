@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Check, ChevronDown, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { LANGUAGE_CATALOG, getLanguage } from '@/config/languages';
@@ -22,6 +22,7 @@ export function LanguageSwitcher() {
   const switchLanguage = useAppStore((s) => s.switchLanguage);
   const lang = getLanguage(activeLanguageCode);
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useLocalization();
   const [open, setOpen] = useState(false);
   const [busyCode, setBusyCode] = useState<string | null>(null);
@@ -38,7 +39,23 @@ export function LanguageSwitcher() {
       toast(isAdded
         ? t('lang.switchedToast', 'Switched to {name}', { name: entry.name })
         : t('lang.addedToast', '{name} added', { name: entry.name }));
-      navigate(`/language/${entry.code}/A1`);
+      // Stay on the current page — every non-language route (Overview,
+      // Search, Grammar, …) reads the active language from the store and
+      // just re-renders. Only /language/... routes must follow the switch:
+      // their pages render NotFound when the URL's language is not the
+      // active one, so there the URL keeps the same level — and the same
+      // letter when the new alphabet has it — instead of jumping to A1.
+      const segments = location.pathname.split('/').filter(Boolean);
+      if (segments[0] === 'language') {
+        const level = segments[2];
+        const letter = segments[3] ? decodeURIComponent(segments[3]) : '';
+        const letterOk = letter !== '' && entry.alphabet.some((l) => l.key === letter);
+        if (letterOk) {
+          navigate(`/language/${entry.code}/${level}/${encodeURIComponent(letter)}`);
+        } else {
+          navigate(`/language/${entry.code}/${level ?? 'A1'}`);
+        }
+      }
     } catch {
       toast.error(t('settings.couldNotSave', 'Could not save'));
     } finally {

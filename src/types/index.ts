@@ -76,6 +76,9 @@ export interface ActivityEntry {
   userId: string;
   type: ActivityType;
   wordId: string | null;
+  /** The learning language the entry belongs to — '' on legacy rows and
+   *  language-neutral system entries (written before this field existed). */
+  languageCode: string;
   detail: string;
   at: string;
 }

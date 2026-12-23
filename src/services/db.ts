@@ -311,6 +311,7 @@ export async function createWord(userId: string, timeZone: string, input: WordFo
   await logActivity(userId, {
     type: input.source === 'ai' ? 'word_added_ai' : 'word_added',
     wordId: createdWord.id,
+    languageCode: createdWord.languageCode,
     detail: createdWord.word,
   });
   return createdWord;
@@ -369,11 +370,11 @@ export async function updateWord(userId: string, id: string, patch: Partial<Lear
     isFrequentlyForgotten: next.isFrequentlyForgotten,
     srsStreak: next.srsStreak,
   });
-  await logActivity(userId, { type: 'word_updated', wordId: next.id, detail: next.word });
+  await logActivity(userId, { type: 'word_updated', wordId: next.id, languageCode: next.languageCode, detail: next.word });
   // A learned mark is its own milestone — log it separately so Recent
   // activity tells the real story (the key + meta icon already exist).
   if (next.learningStatus === 'learned' && prev.learningStatus !== 'learned') {
-    await logActivity(userId, { type: 'word_learned', wordId: next.id, detail: next.word });
+    await logActivity(userId, { type: 'word_learned', wordId: next.id, languageCode: next.languageCode, detail: next.word });
   }
   return next;
 }
@@ -385,7 +386,10 @@ export async function deleteWord(userId: string, id: string): Promise<LearningWo
   // Batch the review cleanup — parallel deletes beat a sequential loop.
   const reviews = await data.reviews.list(userId);
   await Promise.all(reviews.filter((r) => r.wordId === id).map((r) => data.reviews.delete(r.id)));
-  await logActivity(userId, { type: 'word_deleted', detail: removed.word });
+  // The word is being removed, so its id can never be resolved back to a
+  // language after the fact — the languageCode on the entry itself is what
+  // keeps the deletion attributable in Recent activity.
+  await logActivity(userId, { type: 'word_deleted', wordId: removed.id, languageCode: removed.languageCode, detail: removed.word });
   return removed;
 }
 
@@ -425,7 +429,7 @@ export async function createReview(userId: string, timeZone: string, srs: AppSet
   const created = await data.reviews.create(reviewRow);
   const updated: LearningWord = { ...word, srsStreak: streak, updatedAt: new Date().toISOString() };
   await data.words.update(wordId, { srsStreak: streak });
-  await logActivity(userId, { type: 'review', wordId, detail: word.word });
+  await logActivity(userId, { type: 'review', wordId, languageCode: word.languageCode, detail: word.word });
   const review: WordReview = {
     id: created?.itemId ?? '',
     userId,
@@ -475,11 +479,15 @@ export async function markAllNotificationsRead(userId: string): Promise<AppNotif
 export async function logActivity(userId: string, input: {
   type: ActivityType;
   wordId?: string | null;
+  /** The learning language the entry belongs to — omitted only for
+   *  language-neutral system entries. */
+  languageCode?: string;
   detail?: string;
 }): Promise<void> {
   await data.activity.create({
     type: input.type,
     wordId: input.wordId ?? null,
+    languageCode: input.languageCode ?? '',
     detail: input.detail ?? '',
     at: new Date().toISOString(),
   });

@@ -19,6 +19,7 @@ import { chatJson, useAiConfigured } from '@/lib/ai';
 import type { ActivityType, CefrLevel, LearningWord, QueueReason } from '@/types';
 import { Badge, LangMark } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Card, CardHeader, CardTitle, EmptyState, Progress } from '@/components/ui/card';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { AiCoachCard } from '@/components/common/AiCoachCard';
@@ -89,6 +90,7 @@ export default function Overview() {
   const poolNote = lessonRun.note;
   const [gate, setGate] = useState<null | { variant: 'incomplete'; words: LearningWord[] } | { variant: 'quiz'; questions: GateQuestion[] }>(null);
   const [reading, setReading] = useState(false);
+  const [readLockedOpen, setReadLockedOpen] = useState(false);
   const timeLabels = {
     justNow: t('time.justNow', 'just now'),
     minAgo: t('time.minAgo', '{n}m ago'),
@@ -154,29 +156,40 @@ export default function Overview() {
   const greetingSlot = greetingKey(hourInTZ(profile.timeZone));
   const greeting = t(GREETING_KEYS[greetingSlot].key, GREETING_KEYS[greetingSlot].fallback);
 
-  // Reading practice: the lesson to read is today's words while they exist
-  // (or while a lesson is being built), otherwise the most recent day that
-  // has words — the last made lesson stays readable on days the learner
-  // hasn't added anything yet. The button only appears once a lesson
-  // actually ran for that day (AI-added activity proof).
-  const todayWords = stats.mine.filter((w) => w.learningDate === today);
-  const readingDay = todayWords.length > 0 || making ? today : stats.mine[0]?.learningDate ?? null;
-  const readingWords = readingDay ? stats.mine.filter((w) => w.learningDate === readingDay) : [];
+  // Reading practice is strictly TODAY'S lesson: a lesson made yesterday
+  // never masquerades as "today". Before today's lesson exists the button
+  // stays locked and clicking it tells the learner to build the lesson
+  // first; it unlocks while a lesson is being built (words stream into the
+  // reader live) and once today has AI-added words (activity proof).
+  const readingWords = stats.mine.filter((w) => w.learningDate === today);
   const readingIds = new Set(readingWords.map((w) => w.id));
   const readingTexts = new Set(readingWords.map((w) => w.word));
   // Entries logged before the read-back fix carry wordId: "" — fall back to
-  // the word text + the reading day for those.
+  // the word text + today's date for those.
   const lessonMade = activity.some((a) => {
     if (a.type !== 'word_added_ai') return false;
     if (a.wordId && readingIds.has(a.wordId)) return true;
-    return a.at.slice(0, 10) === readingDay && readingTexts.has(a.detail);
+    return a.at.slice(0, 10) === today && readingTexts.has(a.detail);
   });
-  const readTodayBtn = readingWords.length > 0 && (lessonMade || making) ? (
-    <Button variant="secondary" onClick={() => setReading(true)}>
-      <BookOpenText className="h-4 w-4" />
+  const readReady = making || (readingWords.length > 0 && lessonMade);
+  const readTodayBtn = (
+    <Button
+      variant="secondary"
+      title={readReady
+        ? undefined
+        : t('read.lockedTitle', 'Make today’s lesson first')}
+      onClick={() => {
+        if (readReady) {
+          setReading(true);
+          return;
+        }
+        setReadLockedOpen(true);
+      }}
+    >
+      {readReady ? <BookOpenText className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
       {t('read.button', 'Read today’s words')}
     </Button>
-  ) : null;
+  );
 
   const continueToday = () => {
     const todays = stats.mine.filter((w) => w.learningDate === today);
@@ -776,11 +789,38 @@ export default function Overview() {
           onOpenChange={setReading}
           words={readingWords}
           language={lang}
-          title={readingDay === today
-            ? t('read.title', 'Read today’s words')
-            : t('read.titleDate', 'Words from {date}', { date: formatDateLong(readingDay, profile.preferredSupportLanguage) })}
-          dateLabel={formatDateLong(readingDay, profile.preferredSupportLanguage)}
+          title={t('read.title', 'Read today’s words')}
+          dateLabel={formatDateLong(today, profile.preferredSupportLanguage)}
         />
+      ) : null}
+
+      {/* Locked reading: the lesson-first explainer — a quiet modal, not a
+          toast, so the rule lands with the weight it deserves. "Got it"
+          closes it and the learner is right back in the flow. */}
+      {readLockedOpen ? (
+        <Dialog open={readLockedOpen} onOpenChange={setReadLockedOpen}>
+          <DialogContent size="sm">
+            <DialogHeader
+              title={t('read.lockedTitle', 'Make today’s lesson first')}
+              onClose={() => setReadLockedOpen(false)}
+            />
+            <DialogBody>
+              <div className="flex items-start gap-3">
+                <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-btn bg-accent-soft text-accent-strong">
+                  <BookOpenText className="h-[18px] w-[18px]" />
+                </span>
+                <p className="text-[13.5px] leading-relaxed text-fg2">
+                  {t('read.lockedBody', 'The reading page shows today’s lesson words. Once the lesson is built, this button opens straight into them — word by word, with meanings and examples.')}
+                </p>
+              </div>
+            </DialogBody>
+            <DialogFooter className="justify-end">
+              <Button onClick={() => setReadLockedOpen(false)}>
+                {t('action.gotIt', 'Got it')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       ) : null}
 
       <Card>

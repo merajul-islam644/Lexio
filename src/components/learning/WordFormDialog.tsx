@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Sparkles } from 'lucide-react';
+import { NotebookPen, Sparkles } from 'lucide-react';
 import { getLanguage, getSupportLanguage } from '@/config/languages';
 import { CEFR_IDS } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
@@ -305,6 +305,17 @@ export function WordFormDialog() {
       <DialogContent size="lg">
         <DialogHeader title={isEdit ? t('wordform.titleEdit', 'Edit “{word}”', { word: editing?.word ?? '' }) : t('wordform.titleAdd', 'Add a word')} onClose={closeWordForm} />
         <DialogBody>
+          {/* Reading-page origin: the destination must be clear before the
+              learner types a single character — captures land in My words,
+              never inside the lesson being read. */}
+          {!isEdit && wordForm.origin === 'reading' ? (
+            <div className="mb-3 flex items-start gap-2.5 rounded-btn border border-accent bg-accent-soft px-3.5 py-2.5">
+              <NotebookPen className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden="true" />
+              <p className="text-[13px] leading-relaxed text-accent-strong">
+                {t('wordform.readingPoolNote', 'Words added from the reading page go to My words — they will not join today’s lesson. Your next generated lesson places them into letter pages.')}
+              </p>
+            </div>
+          ) : null}
           <div className="mb-3 flex flex-wrap items-center gap-2.5">
             <Button
               type="button"

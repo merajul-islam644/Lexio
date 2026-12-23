@@ -6,7 +6,7 @@
  *  recall pass once the words feel familiar. */
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { CheckCircle2, Eye, EyeOff, X } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, Plus, X } from 'lucide-react';
 import type { LanguageCatalogEntry, LearningWord } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
@@ -48,6 +48,7 @@ function buildGroups(words: LearningWord[], language: LanguageCatalogEntry): Let
 export function DayReading({ open, onOpenChange, words, language, title, dateLabel }: DayReadingProps) {
   const { t } = useLocalization();
   const editWord = useAppStore((s) => s.editWord);
+  const openWordForm = useAppStore((s) => s.openWordForm);
   const [showMeanings, setShowMeanings] = useState(true);
   const [markingId, setMarkingId] = useState<string | null>(null);
   // Positions are snapshotted when the page opens and never re-sorted: a
@@ -70,6 +71,22 @@ export function DayReading({ open, onOpenChange, words, language, title, dateLab
     } finally {
       setMarkingId(null);
     }
+  };
+
+  /** Add a word without leaving the reading flow — the shared word form
+   *  opens on top of this page in pool mode, exactly like My words: the
+   *  captured entry waits in the pool and the next generated lesson places
+   *  it into a letter page. Defaults follow the day's own lesson (the
+   *  level/letter of its words); both stay editable in the form. */
+  const openAddWord = () => {
+    const first = words[0];
+    openWordForm({
+      languageCode: language.code,
+      level: first?.cefrLevel ?? 'A1',
+      letterKey: first?.letterKey ?? language.alphabet[0]?.key ?? 'A',
+      pool: true,
+      origin: 'reading',
+    });
   };
 
   // Re-open starts fresh: meanings visible, composition re-snapshotted from
@@ -126,6 +143,10 @@ export function DayReading({ open, onOpenChange, words, language, title, dateLab
               {showMeanings
                 ? t('read.hide', 'Hide meanings')
                 : t('read.show', 'Show meanings')}
+            </Button>
+            <Button size="xs" onClick={openAddWord}>
+              <Plus className="h-3.5 w-3.5" />
+              {t('letter.addWord', 'Add word')}
             </Button>
             <DialogPrimitive.Close
               aria-label="Close dialog"

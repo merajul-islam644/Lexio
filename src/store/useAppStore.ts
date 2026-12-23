@@ -23,6 +23,8 @@ export interface WordFormTarget {
   word?: LearningWord | null;
   /** Pool mode: the modal saves a captured word into "My words" instead of a letter page — the lesson decides placement later. */
   pool?: boolean;
+  /** Where the dialog was opened from — the reading page shows its own capture hint. */
+  origin?: 'reading';
 }
 
 interface AppState {

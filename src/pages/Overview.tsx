@@ -122,8 +122,10 @@ export default function Overview() {
       learnedWords: mine.filter((w) => w.learningStatus === 'learned').length,
       wordsToday: mine.filter((w) => w.learningDate === today).length,
       streak: computeStreak(activityDates, today),
-      studyTodaySec: settings.studyTime?.[today] || 0,
-      studyTotalSec: Object.values(settings.studyTime ?? {}).reduce((sum, v) => sum + (v || 0), 0),
+      // Study time follows the active language like every other card —
+      // the tracker banks seconds under the language open at the time.
+      studyTodaySec: settings.studyTime?.[lang.code]?.[today] || 0,
+      studyTotalSec: Object.values(settings.studyTime?.[lang.code] ?? {}).reduce((sum, v) => sum + (v || 0), 0),
     };
   }, [profile, lang, words, reviews, settings, today]);
 

@@ -254,6 +254,31 @@ export function mapFeedback(r: BlockRow): FeedbackRecord {
   };
 }
 
+/** The bucket holding pre-per-language study time — a flat date -> seconds
+ *  map from before the tracker knew which language was being studied. */
+export const LEGACY_STUDY_BUCKET = '_legacy';
+
+/** Study time lives as language -> date -> seconds. Rows written before
+ *  that shape existed parse as a flat date -> seconds map (values are
+ *  numbers, not objects) — those move whole into the `_legacy` bucket. */
+function parseStudyTime(v: unknown): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [key, value] of Object.entries(v as Record<string, unknown>)) {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      const legacy = (out[LEGACY_STUDY_BUCKET] ??= {});
+      legacy[key] = value;
+    } else if (value && typeof value === 'object') {
+      const days: Record<string, number> = {};
+      for (const [day, secs] of Object.entries(value as Record<string, unknown>)) {
+        if (typeof secs === 'number' && Number.isFinite(secs) && secs > 0) days[day] = secs;
+      }
+      if (Object.keys(days).length > 0) out[key] = days;
+    }
+  }
+  return out;
+}
+
 export function mapSettings(r: BlockRow): AppSettings | null {
   if (!r || !r.ItemId) return null;
   const parse = <T,>(v: unknown, fallback: T): T => {
@@ -266,7 +291,7 @@ export function mapSettings(r: BlockRow): AppSettings | null {
     levelTargets: parse(r.levelTargetsJson, {}),
     srs: parse(r.srsJson, SRS_DEFAULTS),
     expandedDates: parse(r.expandedDatesJson, {}),
-    studyTime: parse(r.studyTimeJson, {}),
+    studyTime: parseStudyTime(parse(r.studyTimeJson, {})),
     updatedAt: sys.updated(r),
   };
 }

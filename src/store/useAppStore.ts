@@ -303,8 +303,11 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   async addStudySeconds(seconds) {
     const profile = get().profile;
-    if (!profile || !seconds) return;
-    const next = await db.addStudySeconds(seconds, todayInTZ(profile.timeZone));
+    const languageCode = get().activeLanguageCode;
+    // No active language, no attribution — skip the bank rather than file
+    // real time under a guessed language.
+    if (!profile || !languageCode || !seconds) return;
+    const next = await db.addStudySeconds(seconds, todayInTZ(profile.timeZone), languageCode);
     set({ settings: next });
   },
 

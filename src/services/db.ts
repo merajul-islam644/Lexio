@@ -173,17 +173,25 @@ export async function writeSettings(patch: Partial<AppSettings>): Promise<AppSet
   return saved;
 }
 
-/** Silent (no UI event) — called by the study-time tracker. */
-export async function addStudySeconds(seconds: number, todayStr: string): Promise<AppSettings> {
+/** Silent (no UI event) — called by the study-time tracker. The seconds
+ *  land in the ACTIVE learning language's buckets: that is the language
+ *  the learner was actually working in when the time elapsed. */
+export async function addStudySeconds(seconds: number, todayStr: string, languageCode: string): Promise<AppSettings> {
   if (!seconds) return readSettings();
   const s = await readSettings();
   const cutoff = addDaysStr(todayStr, -90);
-  const studyTime: Record<string, number> = {};
+  const studyTime: Record<string, Record<string, number>> = {};
   // Prune day buckets older than ~90 days so the settings row stays small.
-  for (const [day, secs] of Object.entries(s.studyTime)) {
-    if (day >= cutoff) studyTime[day] = secs;
+  for (const [lang, days] of Object.entries(s.studyTime)) {
+    const kept: Record<string, number> = {};
+    for (const [day, secs] of Object.entries(days)) {
+      if (day >= cutoff) kept[day] = secs;
+    }
+    if (Object.keys(kept).length > 0) studyTime[lang] = kept;
   }
-  studyTime[todayStr] = (studyTime[todayStr] || 0) + seconds;
+  const days = studyTime[languageCode] ?? {};
+  days[todayStr] = (days[todayStr] || 0) + seconds;
+  studyTime[languageCode] = days;
   return writeSettings({ studyTime });
 }
 
@@ -734,7 +742,11 @@ export async function overviewStatsFor(
   for (const r of reviews) {
     if (mine.has(r.wordId) && r.reviewedAt) activityDates.add(r.reviewedAt);
   }
-  const totalStudy = Object.values(settings.studyTime ?? {}).reduce((s, v) => s + (v || 0), 0);
+  // Study time is per-language now: only this language's buckets count,
+  // so switching languages shows that language's own study time. The
+  // pre-per-language `_legacy` buckets stay stored but show nowhere.
+  const langStudy = settings.studyTime?.[languageCode] ?? {};
+  const totalStudy = Object.values(langStudy).reduce((s, v) => s + (v || 0), 0);
 
   return {
     today,
@@ -743,7 +755,7 @@ export async function overviewStatsFor(
     wordsToday: words.filter((w) => w.learningDate === today).length,
     queue,
     streak: computeStreak(activityDates, today),
-    studyTodaySec: settings.studyTime?.[today] || 0,
+    studyTodaySec: langStudy[today] || 0,
     studyTotalSec: totalStudy,
     dailyGoal: settings.dailyGoal,
   };

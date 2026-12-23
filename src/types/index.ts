@@ -99,8 +99,11 @@ export interface AppSettings {
   srs: SrsConfig;
   /** 'lang|level|letter' -> list of expanded date sections. */
   expandedDates: Record<string, string[]>;
-  /** Date -> seconds actually studied while the tab was visible. */
-  studyTime: Record<string, number>;
+  /** Language code -> date -> seconds actually studied while the tab was
+   *  visible. Rows written before this shape existed keep their flat
+   *  date -> seconds map under the `_legacy` bucket — real time, but
+   *  unattributable to any language, so no language's card shows it. */
+  studyTime: Record<string, Record<string, number>>;
   updatedAt: string | null;
 }
 

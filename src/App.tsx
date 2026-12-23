@@ -14,6 +14,7 @@ import LetterPage from '@/pages/LetterPage';
 import MyWordsPage from '@/pages/MyWordsPage';
 import ReviewPage from '@/pages/ReviewPage';
 import GrammarPage from '@/pages/GrammarPage';
+import GrammarChapterPage from '@/pages/GrammarChapterPage';
 import SearchPage from '@/pages/SearchPage';
 import SettingsPage from '@/pages/SettingsPage';
 import ProfilePage from '@/pages/ProfilePage';
@@ -93,6 +94,7 @@ function MainApp() {
             {/* Grammar has no landing page — /grammar lands on the first topic. */}
             <Route path="/grammar" element={<Navigate to="/grammar/basic-foundation" replace />} />
             <Route path="/grammar/:topic" element={<GrammarPage />} />
+            <Route path="/grammar/:topic/:chapter" element={<GrammarChapterPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             {/* Old bookmarked settings URLs keep working through redirects. */}

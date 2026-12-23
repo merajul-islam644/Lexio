@@ -49,12 +49,15 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
   const poolCount = pool.filter((p) => p.languageCode === (activeLanguageCode ?? '')).length;
   const { t } = useLocalization();
   // Grammar sub-menu stays mounted with the sidebar, so the open state
-  // naturally survives navigation within the session (spec §2).
-  const [grammarOpen, setGrammarOpen] = useState(false);
+  // naturally survives navigation within the session (spec §2). Opening on
+  // a grammar route (deep load of a topic/chapter URL) keeps the selected
+  // topic visible instead of hiding it behind a closed menu.
+  const location = useLocation();
+  const [grammarOpen, setGrammarOpen] = useState(() => location.pathname.startsWith('/grammar'));
   // The Grammar section is "active" on every grammar route; the clicked
   // topic additionally highlights its own row. Clicking Grammar lands on
   // the first topic — the section has no page of its own.
-  const grammarActive = useLocation().pathname.startsWith('/grammar');
+  const grammarActive = location.pathname.startsWith('/grammar');
 
   if (minimized) {
     return (

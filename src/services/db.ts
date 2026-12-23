@@ -517,6 +517,57 @@ export async function deletePoolWord(id: string): Promise<void> {
   await data.wordPool.delete(id);
 }
 
+// ------------------------------------------------------------- grammar content
+
+export interface GrammarChapterContent {
+  language: string;
+  titleDe: string;
+  titleEn: string;
+  titleBn: string;
+  contentMd: string;
+  isPublished: boolean;
+  updatedAt: string;
+}
+
+/** One language version of a chapter's textbook content — null when that
+ *  version isn't written yet. Shared read (any signed-in learner); rows are
+ *  created by the author account through the Blocks project tooling. */
+export async function readGrammarChapterContent(topicId: string, chapterSlug: string, language: string): Promise<GrammarChapterContent | null> {
+  const row = await data.grammarChapters.get(topicId, chapterSlug, language);
+  if (!row) return null;
+  return {
+    language: row.language,
+    titleDe: row.titleDe,
+    titleEn: row.titleEn,
+    titleBn: row.titleBn,
+    contentMd: row.contentMd,
+    isPublished: row.isPublished,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export interface GrammarChapterContentInput {
+  chapterNumber: number;
+  titleDe: string;
+  titleEn: string;
+  titleBn: string;
+  contentMd: string;
+  isPublished: boolean;
+}
+
+/** Create or update the content row for (topic, chapter, language). One row
+ *  per language version; a second save on the same chapter+language updates
+ *  the existing row instead of duplicating it. Returns which happened. */
+export async function saveGrammarChapterContent(topicId: string, chapterSlug: string, language: string, input: GrammarChapterContentInput): Promise<'created' | 'updated'> {
+  const existing = await data.grammarChapters.get(topicId, chapterSlug, language);
+  if (existing?.id) {
+    await data.grammarChapters.update(existing.id, { topicId, chapterSlug, language, ...input });
+    return 'updated';
+  }
+  await data.grammarChapters.create({ topicId, chapterSlug, language, ...input });
+  return 'created';
+}
+
 // ----------------------------------------------------------------- derived
 
 export async function overviewStatsFor(

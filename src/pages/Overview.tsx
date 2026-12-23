@@ -22,6 +22,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@
 import { Card, CardHeader, CardTitle, EmptyState, Progress } from '@/components/ui/card';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { AiCoachCard } from '@/components/common/AiCoachCard';
+import { AnalyticsStrip } from '@/components/common/AnalyticsStrip';
 import { SwitcherHint } from '@/components/common/SwitcherHint';
 import { LessonFirstCartoon } from '@/components/common/ModalCartoons';
 import { LessonGateModal, buildGateQuiz, type GateQuestion } from '@/components/learning/LessonGateModal';
@@ -723,6 +724,18 @@ export default function Overview() {
                     );
                   })()}
                   {readTodayBtn}
+                  {/* Compact analytics: the last 14 days of words learned,
+                      today's bar in accent, tooltips carry the breakdown. */}
+                  <div className="ml-auto self-center hidden md:block">
+                    <AnalyticsStrip
+                      today={today}
+                      dailyGoal={settings.dailyGoal}
+                      words={stats.mine}
+                      reviews={reviews}
+                      studySec={settings.studyTime?.[lang.code] ?? {}}
+                      locale={profile.preferredSupportLanguage}
+                    />
+                  </div>
                 </div>
               </>
             )}
@@ -744,7 +757,7 @@ export default function Overview() {
                   <Link
                     key={level}
                     to={`/language/${lang.code}/${level}`}
-                    className="grid grid-cols-[40px_minmax(0,1fr)_auto_minmax(90px,150px)] items-center gap-3 rounded-btn px-2.5 py-2 no-underline transition-colors hover:bg-surface2 max-md:grid-cols-[40px_minmax(0,1fr)_auto]"
+                    className="grid grid-cols-[40px_minmax(0,1fr)_160px_150px] items-center gap-3 rounded-btn px-2.5 py-2 no-underline transition-colors hover:bg-surface2 max-md:grid-cols-[40px_minmax(0,1fr)_auto]"
                   >
                     <span className="inline-flex h-[22px] min-w-8 items-center justify-center rounded-md bg-surface2 px-1.5 text-[11px] font-bold tracking-wide text-fg2">
                       {level}
@@ -758,7 +771,7 @@ export default function Overview() {
                       ) : null}
                       <span className="truncate text-[13.5px] text-fg2">{t(`level.${level}`, meta?.label ?? level)}</span>
                     </span>
-                    <span className="whitespace-nowrap text-[13px] tabular-nums">
+                    <span className="truncate text-[13px] tabular-nums">
                       {count > 0 ? (
                         <><strong>{fmt(count)}</strong><span className="text-fg2"> / {t('overview.learnedCount', '{n} learned', { n: fmt(learned) })}</span></>
                       ) : (
@@ -766,9 +779,9 @@ export default function Overview() {
                       )}
                     </span>
                     {target > 0 ? (
-                      <span className="flex items-center gap-2">
-                        <Progress value={count} max={target} className="h-1.5" />
-                        <span className="text-[10.5px] tabular-nums text-fg3">{fmt(count)}/{fmt(target)}</span>
+                      <span className="flex items-center gap-2 max-md:hidden">
+                        <Progress value={count} max={target} className="h-1.5 flex-1" />
+                        <span className="whitespace-nowrap text-[10.5px] tabular-nums text-fg3">{fmt(count)}/{fmt(target)}</span>
                       </span>
                     ) : (
                       <span className="text-right text-xs text-fg2 max-md:hidden">{t('overview.noTarget', 'No target')}</span>

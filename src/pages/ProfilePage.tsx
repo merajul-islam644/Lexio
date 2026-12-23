@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogOut, Monitor, Moon, Sun } from 'lucide-react';
 import { toast } from 'sonner';
@@ -93,6 +93,12 @@ function RegionSection() {
   const [support, setSupport] = useState(profile?.preferredSupportLanguage ?? 'en');
   const [saving, setSaving] = useState(false);
 
+  // Keep the picker in step with the profile — the boot-time support-language
+  // heal may land after this section mounted.
+  useEffect(() => {
+    setSupport(profile?.preferredSupportLanguage ?? 'en');
+  }, [profile?.preferredSupportLanguage]);
+
   return (
     <Section title={t('settings.regionTitle', 'Meanings & region')}>
       <div className="flex flex-col gap-3.5">
@@ -122,6 +128,9 @@ function RegionSection() {
               setSaving(true);
               try {
                 await updateProfile({ preferredSupportLanguage: support, timeZone: tz.trim() });
+                // An explicit choice here is final — the boot-time heal never
+                // overrides a support language the learner picked themselves.
+                try { localStorage.setItem('ll.support-lang-touched', '1'); } catch {}
                 toast(t('settings.savedToast', 'Saved'));
               } catch (err) {
                 toast.error(err instanceof Error ? err.message : t('settings.couldNotSave', 'Could not save'));

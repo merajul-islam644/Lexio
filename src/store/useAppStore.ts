@@ -8,6 +8,7 @@ import * as db from '@/services/db';
 import { signOutBlocks } from '@/lib/blocks/auth';
 import { blocksClient } from '@/lib/blocks/client';
 import { findExistingCapture } from '@/lib/levels';
+import { detectSupportLanguage } from '@/config/languages';
 import { createLocalStorageAdapter, isPersistent, setAdapter, uid } from '@/services/storage';
 import { addDaysStr, localTimeZone, todayInTZ } from '@/utils/dates';
 import type {
@@ -187,7 +188,9 @@ export const useAppStore = create<AppState>((set, get) => ({
             await get().createAccount({
               displayName: [d.firstName ?? parts[0], d.lastName ?? parts.slice(1).join(' ')].filter(Boolean).join(' ') || email.split('@')[0],
               email,
-              supportLanguage: 'en',
+              // The device's language is the best guess for the language the
+              // learner reads meanings in — a bn-BD browser starts Bengali.
+              supportLanguage: detectSupportLanguage(),
               firstLanguageCode: 'de',
               withDemo: false,
             });

@@ -177,6 +177,30 @@ export function getSupportLanguage(code: string) {
   return SUPPORT_LANGUAGES.find((l) => l.code === code) ?? SUPPORT_LANGUAGES[0];
 }
 
+// ------------------------------------------------- support language detection
+/** Map a BCP-47 tag ("bn-BD") to a supported support-language code; null
+ *  when the tag's language is not one the app can support. */
+export function supportLanguageFromTag(tag: string | null | undefined): string | null {
+  if (!tag) return null;
+  const base = tag.slice(0, 2).toLowerCase();
+  return SUPPORT_CODES.includes(base) ? base : null;
+}
+
+/** The learner's likely support language from the browser's own language
+ *  preferences — first supported match wins, English when nothing matches.
+ *  A new account's meanings start in the language the learner's device
+ *  already speaks (a bn-BD browser gets Bengali meanings from day one). */
+export function detectSupportLanguage(): string {
+  try {
+    const tags = [...(navigator.languages ?? []), navigator.language].filter(Boolean);
+    for (const tag of tags) {
+      const mapped = supportLanguageFromTag(tag);
+      if (mapped) return mapped;
+    }
+  } catch { /* no navigator — keep the English default */ }
+  return 'en';
+}
+
 // ----------------------------------------------------------------- lookups
 function getLanguageEntry(code: string): LanguageCatalogEntry | null {
   return LANGUAGE_CATALOG.find((l) => l.code === code) ?? null;

@@ -1,11 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { Toaster } from 'sonner';
-import { getLanguage } from '@/config/languages';
+import { Toaster, toast } from 'sonner';
+import { detectSupportLanguage, getLanguage, getSupportLanguage, supportLanguageFromTag } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { useBlocksAuth } from '@/hooks/useBlocksAuth';
-import { LocalizationProvider } from '@/lib/i18n/LocalizationProvider';
+import { LocalizationProvider, useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ReviewSession } from '@/components/learning/ReviewSession';
 import Overview from '@/pages/Overview';
@@ -56,10 +56,46 @@ function MainApp() {
   const bootstrap = useAppStore((s) => s.bootstrap);
   const reviewSession = useUiStore((s) => s.reviewSession);
   const closeReviewSession = useUiStore((s) => s.closeReviewSession);
+  const updateProfile = useAppStore((s) => s.updateProfile);
+  const { language, t } = useLocalization();
 
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  const healSupportRef = useRef(false);
+  useEffect(() => {
+    // One-time self-heal for accounts created before support language was
+    // derived from the device: a profile still sitting on the untouched
+    // 'en' default moves to the language the learner actually reads —
+    // their UI language (or, failing that, the device language) when it is
+    // one of the supported support languages. An explicit choice in Profile
+    // sets the touched marker and is forever final; nothing re-heals after.
+    if (!hasSession || !profile || healSupportRef.current) return;
+    try {
+      if (localStorage.getItem('ll.support-lang-touched') === '1') {
+        healSupportRef.current = true;
+        return;
+      }
+    } catch {
+      healSupportRef.current = true;
+      return;
+    }
+    if (profile.preferredSupportLanguage !== 'en') {
+      healSupportRef.current = true;
+      return;
+    }
+    const mapped = supportLanguageFromTag(language) ?? detectSupportLanguage();
+    if (!mapped || mapped === 'en') return;
+    healSupportRef.current = true;
+    void (async () => {
+      try {
+        await updateProfile({ preferredSupportLanguage: mapped });
+        try { localStorage.setItem('ll.support-lang-touched', '1'); } catch {}
+        toast(t('settings.supportHealedToast', 'Meanings will now be in {lang} — change it anytime in Profile.', { lang: getSupportLanguage(mapped).nativeName }));
+      } catch { /* keep the profile as-is; the Profile picker still works */ }
+    })();
+  }, [hasSession, profile, language, updateProfile, t]);
 
   if (!booted || blocksAuth === 'checking') {
     return <LoadingScreen label="Loading Lexio…" />;

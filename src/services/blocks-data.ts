@@ -14,8 +14,8 @@
 import { blocksClient } from '@/lib/blocks/client';
 import { SRS_DEFAULTS } from '@/utils/srs';
 import type {
-  ActivityEntry, AppNotification, AppSettings, CefrLevel, LearningLanguageRecord,
-  LearningWord, OppositePairRecord, PoolWord, UserProfile, WordReview,
+  ActivityEntry, AppNotification, AppSettings, CefrLevel, FeedbackRecord,
+  LearningLanguageRecord, LearningWord, OppositePairRecord, PoolWord, UserProfile, WordReview,
 } from '@/types';
 
 type BlockRow = Record<string, unknown> & { ItemId?: string };
@@ -29,6 +29,7 @@ const activity = blocksClient.data.collection<BlockRow>('ActivityEntry', { field
 const wordPool = blocksClient.data.collection<BlockRow>('WordPool', { fields: ['languageCode','word','meaning','exampleSentence','sentenceTranslation','source','cefrLevel','letterKey','difficulty','notes'] });
 const grammarChapters = blocksClient.data.collection<BlockRow>('GrammarChapter', { fields: ['topicId','chapterSlug','language','chapterNumber','partIndex','titleDe','titleEn','titleBn','contentMd','isPublished'] });
 const oppositePairs = blocksClient.data.collection<BlockRow>('OppositePair', { fields: ['languageCode','cefrLevel','word','wordMeaning','wordExample','wordExampleTranslation','opposite','oppositeMeaning','oppositeExample','oppositeExampleTranslation'] });
+const feedback = blocksClient.data.collection<BlockRow>('Feedback', { fields: ['name','email','type','message'] });
 let settingsItemId: string | undefined;
 const settings = blocksClient.data.collection<BlockRow>('AppSettings', { fields: ['theme','dailyGoal','srsJson','levelTargetsJson','expandedDatesJson','studyTimeJson'] });
 
@@ -241,6 +242,17 @@ export function mapOppositePair(r: BlockRow): OppositePairRecord {
   };
 }
 
+export function mapFeedback(r: BlockRow): FeedbackRecord {
+  return {
+    id: sys.id(r),
+    name: String(r.name ?? ''),
+    email: String(r.email ?? ''),
+    type: String(r.type ?? 'feedback'),
+    message: String(r.message ?? ''),
+    createdAt: sys.created(r),
+  };
+}
+
 export function mapSettings(r: BlockRow): AppSettings | null {
   if (!r || !r.ItemId) return null;
   const parse = <T,>(v: unknown, fallback: T): T => {
@@ -356,6 +368,16 @@ export const data = {
     create: async (p: Omit<OppositePairRecord, 'id' | 'createdAt'>) =>
       unwrap(await oppositePairs.create(userFields({ ...p } as BlockRow))),
     delete: async (id: string) => oppositePairs.delete(id),
+  },
+  feedback: {
+    /** Every submission — READ is User-level, so the signed-in owner sees
+     *  all of them (this powers the Profile feedback inbox). */
+    list: async () => (await listAll(feedback)).map(mapFeedback)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    /** Anonymous-friendly create: the schema's WRITE security is Public, so
+     *  a landing-page visitor (x-blocks-key only, no session) can submit. */
+    create: async (f: Omit<FeedbackRecord, 'id' | 'createdAt'>) =>
+      unwrap(await feedback.create(userFields({ ...f } as BlockRow))),
   },
   settings: {
     get: async (): Promise<AppSettings | null> => mapSettings(one(await listAll(settings)) ?? {}),

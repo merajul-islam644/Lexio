@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, Monitor, Moon, Sun } from 'lucide-react';
+import { ArrowRight, LogOut, Monitor, Moon, Sun } from 'lucide-react';
 import { toast } from 'sonner';
 import { SUPPORT_LANGUAGES } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
-import { localTimeZone } from '@/utils/dates';
+import { readFeedback } from '@/services/db';
+import type { FeedbackRecord } from '@/types';
+import { formatDateMedium, localTimeZone } from '@/utils/dates';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { Section } from '@/components/common/SectionCard';
 import { Button } from '@/components/ui/button';
@@ -29,6 +31,8 @@ export default function ProfilePage() {
       <div className="flex flex-col gap-4">
         <ProfileSection />
         <RegionSection />
+        <SubscriptionSection />
+        <FeedbackInboxSection />
         <AppearanceSection />
         <SessionSection />
       </div>
@@ -143,6 +147,99 @@ function RegionSection() {
           </Button>
         </div>
       </div>
+    </Section>
+  );
+}
+
+/** Subscription & billing — the demo surface. The plan is fixed to Free and
+ *  no payment is wired up; "See plans" hands off to the landing site's
+ *  pricing section, which carries the live monthly/yearly/lifetime demo. */
+function SubscriptionSection() {
+  const { t } = useLocalization();
+  return (
+    <Section title={t('settings.billingTitle', 'Subscription & billing')} desc={t('settings.billingDesc', 'Your plan and payment status — demo for now.')}>
+      <div className="flex max-w-[560px] flex-wrap items-center justify-between gap-3 rounded-btn border border-line bg-surface2 px-4 py-3.5">
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold">
+            {t('settings.billingPlan', 'Free plan')}
+            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-bold tracking-wide text-accent-strong">
+              {t('settings.billingDemo', 'Demo')}
+            </span>
+          </p>
+          <p className="mt-0.5 text-[12.5px] text-fg2">
+            {t('settings.billingNote', 'Free trial — 15 days of core learning. Billing is not wired up yet.')}
+          </p>
+        </div>
+        <a
+          href="/learn#pricing"
+          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-btn bg-accent px-4 text-[13px] font-semibold text-on-accent no-underline transition-opacity hover:opacity-90"
+        >
+          {t('settings.billingSeePlans', 'See plans')}
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
+      </div>
+    </Section>
+  );
+}
+
+/** The website feedback inbox — the gateway's User-level READ returns every
+ *  submission, so the signed-in owner sees what visitors sent. */
+function FeedbackInboxSection() {
+  const profile = useAppStore((s) => s.profile);
+  const { t } = useLocalization();
+  const [items, setItems] = useState<FeedbackRecord[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    readFeedback()
+      .then((rows) => { if (!cancelled) setItems(rows); })
+      .catch(() => { if (!cancelled) setItems([]); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const typeMeta = (type: string) => {
+    switch (type) {
+      case 'feature':
+        return { label: t('site.typeFeature', 'Feature request'), cls: 'bg-accent-soft text-accent-strong' };
+      case 'improvement':
+        return { label: t('site.typeImprovement', 'Improvement'), cls: 'bg-success-soft text-success-strong' };
+      case 'wish':
+        return { label: t('site.typeWish', 'Wish'), cls: 'bg-warning-soft text-warning-strong' };
+      default:
+        return { label: t('site.typeFeedback', 'Feedback'), cls: 'bg-surface2 text-fg2' };
+    }
+  };
+
+  return (
+    <Section title={t('settings.inboxTitle', 'Feedback inbox')} desc={t('settings.inboxDesc', 'What visitors sent from the website — newest first.')}>
+      {items === null ? (
+        <p role="status" className="text-[13px] text-fg2">{t('grammar.loading', 'Loading')}</p>
+      ) : items.length === 0 ? (
+        <p className="text-[13px] text-fg2">{t('settings.inboxEmpty', 'Nothing yet — submissions from the website land here.')}</p>
+      ) : (
+        <div className="flex flex-col divide-y divide-dashed divide-line rounded-xl border border-line">
+          {items.map((f) => {
+            const meta = typeMeta(f.type);
+            return (
+              <div key={f.id} className="px-3 py-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold tracking-wide ${meta.cls}`}>{meta.label}</span>
+                  {f.name ? (
+                    <span className="text-[12.5px] font-semibold">{f.name}</span>
+                  ) : (
+                    <span className="text-[12.5px] italic text-fg3">{t('settings.inboxAnonymous', 'Anonymous')}</span>
+                  )}
+                  {f.email ? (
+                    <a href={`mailto:${f.email}`} className="text-[12px] text-accent-strong hover:underline">{f.email}</a>
+                  ) : null}
+                  <span className="ml-auto text-[11.5px] text-fg3">{formatDateMedium(f.createdAt.slice(0, 10), profile?.preferredSupportLanguage ?? 'en')}</span>
+                </div>
+                <p className="mt-1 text-[13px] leading-relaxed text-fg2">{f.message}</p>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </Section>
   );
 }

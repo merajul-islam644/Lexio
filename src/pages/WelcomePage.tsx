@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, Calendar, Languages, LogIn, RotateCcw, Sparkles } from 'lucide-react';
+import { BookOpen, BookOpenText, Calendar, Languages, LogIn, RotateCcw, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { startLogin } from '@/lib/blocks/auth';
 import { isLoginConfigured, loginCallbackUrl } from '@/lib/blocks/config';
@@ -43,8 +43,15 @@ function SignInCard() {
             </svg>
             <span className="text-[20px] font-bold tracking-tight">Lexio</span>
           </div>
-          <h1 className="max-w-[400px] text-[34px] font-bold leading-[1.15] tracking-tight max-[860px]:text-[27px]">
-            {t('welcome.heroTitle', 'Learn a language, one word at a time')}
+          <h1 className="max-w-[400px] text-[34px] font-bold leading-[1.15] tracking-tight max-[860px]:text-[27px]" style={{ textWrap: 'balance' }}>
+            {t('welcome.heroTitleA', 'Learn a language,')}
+            <br />
+            <span
+              className="text-transparent"
+              style={{ backgroundImage: 'linear-gradient(92deg, var(--accent-strong), var(--accent))', WebkitBackgroundClip: 'text', backgroundClip: 'text' }}
+            >
+              {t('welcome.heroTitleB', 'one word at a time.')}
+            </span>
           </h1>
           <p className="mt-3 max-w-[400px] text-[15.5px] text-fg2">
             {t('welcome.heroSub', 'Daily lessons, real alphabets, meanings in your own language, and smart review that keeps words from slipping away.')}
@@ -80,6 +87,16 @@ function SignInCard() {
           {error ? (
             <p role="alert" className="text-[13px] text-danger-strong">{error}</p>
           ) : null}
+
+          {/* The door to the public landing site — a real path, so it works
+              identically from the signed-out card and the setup notice. */}
+          <a
+            href="/learn"
+            className="mt-1 inline-flex h-10 items-center justify-center gap-2 rounded-btn border border-dotted border-line bg-surface px-4 text-[13.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg"
+          >
+            <BookOpenText className="h-4 w-4" aria-hidden="true" />
+            {t('login.learnMore', 'Learn more')}
+          </a>
         </div>
       </div>
     </div>

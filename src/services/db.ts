@@ -13,7 +13,7 @@ import { todayInTZ, addDaysStr, computeStreak, isValidTimeZone, isValidDateStr, 
 import { nextReview, SRS_DEFAULTS, buildQueue } from '@/utils/srs';
 import { getLanguage, isCefrLevel, isValidLetter } from '@/config/languages';
 import type {
-  ActivityEntry, ActivityType, AppNotification, AppSettings, CefrLevel, PoolWord,
+  ActivityEntry, ActivityType, AppNotification, AppSettings, CefrLevel, FeedbackRecord, PoolWord,
   LearningLanguageRecord, LearningWord, NotificationType, OppositePairRecord, OverviewStats,
   RecallRating, UserProfile, WordFormValues, WordReview,
 } from '@/types';
@@ -678,6 +678,19 @@ export async function createOppositePair(input: Omit<OppositePairRecord, 'id' | 
 
 export async function deleteOppositePair(id: string): Promise<void> {
   await data.oppositePairs.delete(id);
+}
+
+// ---------------------------------------------------------------- feedback
+
+/** Submit a note from the public landing site — the schema's WRITE security
+ *  is Public, so this works with or without a signed-in session. */
+export async function submitFeedback(input: { name: string; email: string; type: string; message: string }): Promise<void> {
+  await data.feedback.create(input);
+}
+
+/** Every submission, newest first — the Profile feedback inbox. */
+export async function readFeedback(): Promise<FeedbackRecord[]> {
+  return data.feedback.list();
 }
 
 // ----------------------------------------------------------------- derived

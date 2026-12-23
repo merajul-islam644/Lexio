@@ -21,18 +21,27 @@ import SettingsPage from '@/pages/SettingsPage';
 import ProfilePage from '@/pages/ProfilePage';
 import WelcomePage from '@/pages/WelcomePage';
 import CallbackPage from '@/pages/CallbackPage';
+import LandingPage from '@/pages/LandingPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 
 /**
- * Top-level switch. The OIDC callback is a real path (`/login/callback`, the
- * registered redirect URI), which HashRouter cannot route — so it is handled
- * at the path level before the hash router mounts. App itself renders no
- * hooks, keeping the conditional return rule-safe.
+ * Top-level switch. Two paths bypass the hash router entirely: the OIDC
+ * callback (`/login/callback`, the registered redirect URI) and the public
+ * landing site (`/learn`, reached from the login page's Learn more button).
+ * Both are real paths that the nginx/vite SPA fallback serves, and both
+ * render without auth. App itself renders no hooks, keeping the conditional
+ * return rule-safe.
  */
 export default function App() {
   return (
     <LocalizationProvider>
-      {window.location.pathname === '/login/callback' ? <CallbackPage /> : <MainApp />}
+      {window.location.pathname === '/login/callback' ? (
+        <CallbackPage />
+      ) : window.location.pathname === '/learn' ? (
+        <LandingPage />
+      ) : (
+        <MainApp />
+      )}
     </LocalizationProvider>
   );
 }

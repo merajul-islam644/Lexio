@@ -131,6 +131,17 @@ export interface LetterCount {
   learned: number;
 }
 
+/** One visitor submission from the landing site's feedback form — the
+ *  schema's WRITE security is Public, so anonymous visitors can send it. */
+export interface FeedbackRecord {
+  id: string;
+  name: string;
+  email: string;
+  type: string;
+  message: string;
+  createdAt: string;
+}
+
 /** One saved opposite-word pair — the learner's own study material on the
  *  Opposite words page, stored in its own collection (owner-only RLS). */
 export interface OppositePairRecord {

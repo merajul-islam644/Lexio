@@ -4,7 +4,7 @@
  *  → …) without depending on session state. Levels without a target never
  *  block. Manual adds stay open at every level; only generated lessons follow
  *  the ladder. */
-import type { AppSettings, CefrLevel, LearningWord } from '@/types';
+import type { AppSettings, CefrLevel, LearningWord, PoolWord } from '@/types';
 
 export const CEFR_ORDER: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
@@ -74,4 +74,30 @@ export function normalizeWordKey(s: string): string {
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export type ExistingCapture =
+  | { where: 'lesson'; word: LearningWord }
+  | { where: 'pool'; word: PoolWord };
+
+/**
+ * The ONE duplicate rule for every capture path — manual form, AI lesson
+ * builder, AI imports, edits: the same normalized word may exist at most
+ * once across ALL levels, ALL letters and My words. Pool entries win the
+ * "already waiting" report; the vocabulary hit reports its exact placement
+ * (level + letter) so the UI can always say where the word already lives.
+ */
+export function findExistingCapture(
+  text: string,
+  languageCode: string,
+  words: LearningWord[],
+  pool: PoolWord[],
+): ExistingCapture | null {
+  const key = normalizeWordKey(text);
+  if (!key) return null;
+  const inLesson = words.find((w) => w.languageCode === languageCode && normalizeWordKey(w.word) === key);
+  if (inLesson) return { where: 'lesson', word: inLesson };
+  const inPool = pool.find((p) => p.languageCode === languageCode && normalizeWordKey(p.word) === key);
+  if (inPool) return { where: 'pool', word: inPool };
+  return null;
 }

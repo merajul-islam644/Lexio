@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import * as db from '@/services/db';
 import { signOutBlocks } from '@/lib/blocks/auth';
 import { blocksClient } from '@/lib/blocks/client';
+import { findExistingCapture } from '@/lib/levels';
 import { createLocalStorageAdapter, isPersistent, setAdapter, uid } from '@/services/storage';
 import { addDaysStr, localTimeZone, todayInTZ } from '@/utils/dates';
 import type {
@@ -103,7 +104,13 @@ async function loadUserData() {
     // today's lesson provenance (AI-added markers) in memory for the
     // Overview reading gate even after other languages' lessons run.
     db.readActivity(profile.id, 500),
-    readWordPool().catch(() => [] as PoolWord[]),
+    // One quiet retry: a pool read dropped at boot (the gateway's WAF
+    // occasionally swallows a request) must not leave the one-duplicate
+    // rule blind to My words for the whole session.
+    readWordPool().catch(async () => {
+      await new Promise((r) => setTimeout(r, 1500));
+      return readWordPool().catch(() => [] as PoolWord[]);
+    }),
   ]);
   const active = languages.find((l) => l.isActive) ?? languages[0] ?? null;
   if (active) {
@@ -324,6 +331,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   async saveWord(values, target, source: 'ai' | 'user' = 'user') {
     const profile = get().profile;
     if (!profile) throw new db.DataError('No profile');
+    // The one-duplicate rule at the chokepoint: EVERY word creation passes
+    // through this action, so no caller — present or future — can file the
+    // same normalized word twice, even by mistake. In-memory over the
+    // already-loaded store: no gateway roundtrip.
+    const hit = findExistingCapture(values.word, target.languageCode, get().words, get().pool);
+    if (hit) {
+      throw new db.DataError(hit.where === 'lesson'
+        ? `"${hit.word.word}" already exists in the vocabulary (${hit.word.cefrLevel} · letter ${hit.word.letterKey})`
+        : `"${hit.word.word}" is already waiting in My words`);
+    }
     const word = await db.createWord(profile.id, profile.timeZone, {
       ...values,
       languageCode: target.languageCode,
@@ -406,6 +423,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   async addPoolWord(input) {
+    // Chokepoint guard: My words never takes a word the vocabulary or the
+    // pool already holds — same rule, same in-memory check.
+    const hit = findExistingCapture(input.word, input.languageCode, get().words, get().pool);
+    if (hit) {
+      throw new db.DataError(hit.where === 'lesson'
+        ? `"${hit.word.word}" already exists in the vocabulary (${hit.word.cefrLevel} · letter ${hit.word.letterKey})`
+        : `"${hit.word.word}" is already waiting in My words`);
+    }
     const created = await db.createPoolWord({
       languageCode: input.languageCode,
       word: input.word,

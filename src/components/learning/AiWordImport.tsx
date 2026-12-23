@@ -9,7 +9,7 @@ import { Sparkles } from 'lucide-react';
 import { z } from 'zod';
 import { getLanguage, getSupportLanguage, isCefrLevel } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
-import { normalizeWordKey } from '@/lib/levels';
+import { findExistingCapture } from '@/lib/levels';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { chatJson, useAiConfigured } from '@/lib/ai';
 import type { CefrLevel } from '@/types';
@@ -50,6 +50,8 @@ interface Candidate {
   level: CefrLevel;
   letter: string;
   saved?: boolean;
+  /** Where the word already lives, when saved — "A1 · A" or "My words". */
+  savedWhere?: string;
 }
 
 export function AiWordImport({ open, onOpenChange, languageCode, level = null, letter = null, mode: initialMode, pool = false, onAdded }: AiWordImportProps) {
@@ -185,27 +187,20 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
         setErr(t('ai.batchEmpty', 'The AI found nothing usable — try a different text or topic.'));
         return;
       }
-      // Mark words already in the vocabulary so they cannot be saved twice.
-      if (pool) {
-        // Pool mode: refuse anything already waiting in My words OR already
-        // living in the vocabulary — articles and case folded away.
-        const poolKeys = new Set(poolWords.filter((p) => p.languageCode === languageCode).map((p) => normalizeWordKey(p.word)));
-        const vocabKeys = new Set(words.filter((w) => w.languageCode === languageCode).map((w) => normalizeWordKey(w.word)));
-        for (const c of allClamped) {
-          const k = normalizeWordKey(c.word);
-          if (poolKeys.has(k) || vocabKeys.has(k)) c.saved = true;
+      // Mark anything that already exists — in the vocabulary (ANY level or
+      // letter) or waiting in My words — so it cannot be saved twice. One
+      // shared predicate with the word form and the lesson builder; the row
+      // chip then says where the word already lives.
+      for (const c of allClamped) {
+        const hit = findExistingCapture(c.word, languageCode, words, poolWords);
+        if (hit) {
+          c.saved = true;
+          c.savedWhere = hit.where === 'lesson'
+            ? `${hit.word.cefrLevel} · ${hit.word.letterKey}`
+            : t('mywords.title', 'My words');
         }
-      } else {
-        // In-memory marking over the already-loaded vocabulary — same
-        // predicate as findDuplicate, no per-candidate gateway roundtrip.
-        const vocab = words.filter((w) => w.languageCode === languageCode);
-        for (const c of allClamped) {
-          const dup = vocab.find((w) =>
-            w.cefrLevel === c.level &&
-            w.letterKey === c.letter &&
-            w.word.toLowerCase() === c.word.toLowerCase());
-          if (dup) c.saved = true;
-        }
+      }
+      {
         // Exact match cannot see article/capitalisation variants ("Apfel" vs
         // "der Apfel") — one AI pass marks those too. Best-effort.
         const openCandidates = allClamped.filter((c) => !c.saved);
@@ -224,7 +219,7 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
               const hit = allClamped.find((c) => !c.saved && c.word.toLowerCase() === v.trim().toLowerCase());
               if (hit) hit.saved = true;
             }
-          } catch { /* marking is best-effort; exact filter already ran */ }
+          } catch { /* marking is best-effort; the matcher already ran */ }
         }
       }
       setItems([...allClamped]); // refresh rows with the saved-flags from marking
@@ -248,6 +243,9 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
     try {
       for (const it of items) {
         if (!checked.has(it.word.toLowerCase()) || it.saved) continue;
+        // Never re-file a word that landed while the dialog was open — the
+        // same one-duplicate rule, enforced again at save time.
+        if (findExistingCapture(it.word, languageCode, words, poolWords)) continue;
         try {
           if (pool) {
             // Pool mode: into "My words" — the next lesson places them.
@@ -406,7 +404,7 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
                     <span className="flex items-center gap-2">
                       <span className="text-[14.5px] font-bold" lang={language.code}>{it.word}</span>
                       {it.saved ? (
-                        <span className="rounded-full bg-surface2 px-2 py-px text-[10.5px] font-semibold text-fg2">{t('ai.batchSaved', 'Already saved')}</span>
+                        <span className="rounded-full bg-surface2 px-2 py-px text-[10.5px] font-semibold text-fg2">{it.savedWhere ?? t('ai.batchSaved', 'Already saved')}</span>
                       ) : null}
                     </span>
                     <span className="block text-[13px] text-fg2">{it.meaning}</span>

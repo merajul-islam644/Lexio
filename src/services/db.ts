@@ -8,6 +8,7 @@
  */
 import { isPersistent } from './storage';
 import { data } from './blocks-data';
+import { findExistingCapture } from '@/lib/levels';
 import { todayInTZ, addDaysStr, computeStreak, isValidTimeZone, isValidDateStr, localTimeZone } from '@/utils/dates';
 import { nextReview, SRS_DEFAULTS, buildQueue } from '@/utils/srs';
 import { getLanguage, isCefrLevel, isValidLetter } from '@/config/languages';
@@ -250,25 +251,6 @@ export async function readWords(userId: string, filter: WordFilter = {}): Promis
 export async function getWord(userId: string, id: string): Promise<LearningWord | null> {
   // Direct row fetch — not the full-list scan — editWord/deleteWord go through here.
   return data.words.getById(userId, id);
-}
-
-export async function findDuplicate(input: {
-  userId: string;
-  languageCode: string;
-  cefrLevel: string;
-  letterKey: string;
-  word: string;
-  excludeId?: string;
-}): Promise<LearningWord | null> {
-  const needle = normalize(input.word).toLowerCase();
-  if (!needle) return null;
-  const words = await data.words.list(input.userId);
-  return words.find((w) =>
-    w.languageCode === input.languageCode &&
-    w.cefrLevel === input.cefrLevel &&
-    w.letterKey === input.letterKey &&
-    w.id !== input.excludeId &&
-    w.word.toLowerCase() === needle) ?? null;
 }
 
 export async function createWord(userId: string, timeZone: string, input: WordFormValues & {
@@ -780,11 +762,15 @@ export async function seedDemoData(userId: string, timeZone: string): Promise<vo
     { letter: 'W', word: 'das Wasser', meaning: 'water / জল', example: 'Ich trinke Wasser.', translation: 'I drink water.', difficulty: 'easy', forgotten: false, status: 'not_learned', day: 2 },
   ] as const;
 
+  const [allWords, poolRows] = await Promise.all([
+    data.words.list(''),
+    data.wordPool.list().catch(() => []),
+  ]);
   for (const s of samples) {
-    const dup = await findDuplicate({
-      userId, languageCode: 'de', cefrLevel: 'A1', letterKey: s.letter, word: s.word,
-    });
-    if (dup) continue;
+    // The one-duplicate rule covers demo data too: a sample that exists
+    // anywhere in the vocabulary (any level or letter) or in My words is
+    // skipped — demo seeding can never create a second copy.
+    if (findExistingCapture(s.word, 'de', allWords, poolRows)) continue;
     const created = await createWord(userId, timeZone, {
       languageCode: 'de',
       cefrLevel: 'A1',

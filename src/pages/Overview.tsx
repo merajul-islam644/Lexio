@@ -245,6 +245,12 @@ export default function Overview() {
     // pool for a later day. Only then does the AI generate whatever is still
     // missing on its own.
     const poolWords = pool.filter((p) => p.languageCode === lang.code);
+    // The one-duplicate rule for the whole lesson run: every normalized word
+    // already living in the vocabulary or waiting in My words. Both sets are
+    // maintained as saves land, so no phase (pool placement or letter
+    // workers) can file the same word twice — across every level and letter.
+    const vocabKeys = new Set(stats.mine.map((w) => normalizeWordKey(w.word)));
+    const poolKeys = new Set(poolWords.map((p) => normalizeWordKey(p.word)));
     let poolAdded = 0;
     if (poolWords.length > 0) {
       setLessonRun({ making: true });
@@ -264,7 +270,6 @@ export default function Overview() {
           { role: 'user', content: `Today's lesson is for CEFR level ${targetLevel}. The learner captured these words in their "My words" list: ${poolWords.map((p) => `"${p.word}"${p.meaning.trim() ? ` (meaning: ${p.meaning.trim()})` : ''}`).join('; ')}. For each captured word decide accept=true if it is a real, common ${lang.name} word that fits a level-${targetLevel} learner, otherwise accept=false. For accepted words: letterKey (exactly one character — the letter the word starts with, ignoring articles like der/die/das, from this alphabet: ${lang.alphabet.map((l) => l.key).join('')}), meaning (in ${support.name}), exampleSentence (a SHORT natural sentence in ${lang.name}, max 8 words), sentenceTranslation (of that sentence, in ${support.name}). For accept=false objects give only word and accept. Output ONLY a JSON array, one object per captured word, keys: word, letterKey, meaning, exampleSentence, sentenceTranslation, accept.` },
         ], { maxTokens: 3000, temperature: 0.4, timeoutMs: 90000 });
         const byWord = new Map(poolWords.map((p) => [normalizeWordKey(p.word), p]));
-        const existing = new Set(stats.mine.map((w) => `${w.letterKey}|${normalizeWordKey(w.word)}`));
         for (const pl of placements) {
           if (!pl.accept) continue;
           // Match by normalized key — the AI may drop or re-attach articles.
@@ -277,9 +282,12 @@ export default function Overview() {
           const wordText = pl.word.trim();
           const meaning = pl.meaning.trim();
           if (!wordText || !meaning) continue;
-          const dedupeKey = `${letter.key}|${normalizeWordKey(wordText)}`;
-          if (existing.has(dedupeKey) || (todayCount.get(letter.key) ?? 0) >= goal) continue;
-          existing.add(dedupeKey);
+          const dedupeKey = normalizeWordKey(wordText);
+          // Pool placement consumes a pool entry — only a word already
+          // living in the vocabulary blocks it here (pool keys can't: the
+          // entry being placed IS in the pool).
+          if (vocabKeys.has(dedupeKey) || (todayCount.get(letter.key) ?? 0) >= goal) continue;
+          vocabKeys.add(dedupeKey);
           try {
             await saveWord({
               word: wordText,
@@ -324,7 +332,6 @@ export default function Overview() {
     lessonStatusRef.current = Object.fromEntries(plan.map((p) => [p.letter, 'queued' as const]));
     setLessonRun({ statuses: lessonStatusRef.current });
     toast.info(t('overview.lessonStarted', 'Building today’s {level} lesson for {n} letter pages — a few minutes…', { n: plan.length, level: targetLevel }));
-    const existing = new Set(stats.mine.map((w) => `${w.letterKey}|${normalizeWordKey(w.word)}`));
     const lessonSchema = z.array(z.object({
       word: z.string().min(1),
       meaning: z.string().min(1),
@@ -362,9 +369,12 @@ export default function Overview() {
             const word = r.word.trim();
             const meaning = r.meaning.trim();
             if (!word || !meaning) continue;
-            const dedupeKey = `${job.letter}|${normalizeWordKey(word)}`;
-            if (existing.has(dedupeKey)) continue;
-            existing.add(dedupeKey);
+            const dedupeKey = normalizeWordKey(word);
+            // One-duplicate rule, run-wide: skip anything already in the
+            // vocabulary, still waiting in My words, or filed by another
+            // worker moments ago.
+            if (vocabKeys.has(dedupeKey) || poolKeys.has(dedupeKey)) continue;
+            vocabKeys.add(dedupeKey);
             fresh.push({ word, meaning, example: r.exampleSentence.trim(), translation: r.sentenceTranslation.trim() });
             if (fresh.length >= job.need) break;
           }

@@ -7,7 +7,7 @@ import { NotebookPen, Sparkles } from 'lucide-react';
 import { getLanguage, getSupportLanguage } from '@/config/languages';
 import { CEFR_IDS } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
-import { normalizeWordKey } from '@/lib/levels';
+import { findExistingCapture, type ExistingCapture } from '@/lib/levels';
 import { formatDateLong, formatDateMedium, todayInTZ } from '@/utils/dates';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { chatJson, isAiConfigured, useAiConfigured } from '@/lib/ai';
@@ -94,33 +94,27 @@ export function WordFormDialog() {
     }
   }, [open, defaultValues, reset]);
 
-  const [duplicate, setDuplicate] = useState<string | null>(null);
+  const [existingHit, setExistingHit] = useState<ExistingCapture | null>(null);
   const wordValue = watch('word');
   const levelValue = watch('cefrLevel');
   const letterValue = watch('letterKey');
 
-  // Soft duplicate check (never blocks saving).
+  // The one hard duplicate rule, checked live as the learner types: the same
+  // normalized word must not exist twice across every level, letter and My
+  // words. Editing never collides with the word itself. The AI variant
+  // check below stays a yellow advisory — near-matches may be genuinely
+  // different word forms, so a human decides those.
   useEffect(() => {
-    if (!open || !profile) return;
+    if (!open) { setExistingHit(null); return; }
     const text = wordValue.trim();
-    if (!text) {
-      setDuplicate(null);
-      return;
-    }
-    const t = setTimeout(() => {
-      // In-memory check over the already-loaded vocabulary — no gateway
-      // roundtrip per keystroke. Same predicate as findDuplicate.
-      const needle = text.toLowerCase();
-      const dup = words.find((w) =>
-        w.languageCode === (wordForm?.languageCode ?? '') &&
-        w.cefrLevel === getValues('cefrLevel') &&
-        w.letterKey === getValues('letterKey') &&
-        w.id !== wordForm?.word?.id &&
-        w.word.toLowerCase() === needle);
-      setDuplicate(dup ? `“${dup.word}” is already saved under ${dup.cefrLevel} / ${dup.letterKey}. You can still save this one.` : null);
+    if (!text) { setExistingHit(null); return; }
+    const timer = setTimeout(() => {
+      const hit = findExistingCapture(text, wordForm?.languageCode ?? '', words, poolWords);
+      const self = hit?.where === 'lesson' && hit.word.id === wordForm?.word?.id;
+      setExistingHit(hit && !self ? hit : null);
     }, 350);
-    return () => clearTimeout(t);
-  }, [wordValue, levelValue, letterValue, open, words, wordForm, getValues]);
+    return () => clearTimeout(timer);
+  }, [wordValue, open, words, poolWords, wordForm]);
 
   // AI variant check — the exact match above cannot see “der Apfel” vs “Apfel”.
   useEffect(() => {
@@ -240,8 +234,24 @@ export function WordFormDialog() {
     setAiBusy(false);
   };
 
+  /** Location-aware duplicate message — one wording for the inline alert,
+   *  the save-block and the submit backstop. */
+  const dupText = (hit: ExistingCapture) => hit.where === 'lesson'
+    ? t('wordform.dupLesson', '“{word}” is already in your vocabulary — {level} · letter {letter}. This word cannot be added twice.', { word: hit.word.word, level: hit.word.cefrLevel, letter: hit.word.letterKey })
+    : t('wordform.dupPool', '“{word}” is already waiting in My words — a future lesson will place it. This word cannot be added twice.', { word: hit.word.word });
+  const dupMessage = existingHit ? dupText(existingHit) : null;
+
   const onSubmit = handleSubmit(async (values) => {
     try {
+      // Final backstop of the one-duplicate rule (the live check already
+      // disables saving): no capture path — lesson page, My words, edit —
+      // may file a word that exists anywhere, even by mistake.
+      const dup = findExistingCapture(values.word, wordForm.languageCode, words, poolWords);
+      const dupSelf = dup?.where === 'lesson' && dup.word.id === wordForm.word?.id;
+      if (dup && !dupSelf) {
+        toast.error(dupText(dup));
+        return;
+      }
       if (isEdit && wordForm.word) {
         await editWord(wordForm.word.id, {
           word: values.word,
@@ -257,19 +267,6 @@ export function WordFormDialog() {
         });
         toast(t('wordform.savedToast', 'Changes saved'));
       } else if (isPool) {
-        // Hard validation: the same word must not enter the pool twice, and
-        // a word already living in the vocabulary is refused outright.
-        const key = normalizeWordKey(values.word);
-        if (key) {
-          if (poolWords.some((p) => p.languageCode === wordForm.languageCode && normalizeWordKey(p.word) === key)) {
-            toast.error(t('mywords.alreadyInPool', '“{word}” is already waiting in My words', { word: values.word }));
-            return;
-          }
-          if (words.some((w) => w.languageCode === wordForm.languageCode && normalizeWordKey(w.word) === key)) {
-            toast.error(t('mywords.alreadyAdded', '“{word}” is already in your vocabulary', { word: values.word }));
-            return;
-          }
-        }
         await addPoolWord({
           languageCode: wordForm.languageCode,
           word: values.word,
@@ -359,7 +356,7 @@ export function WordFormDialog() {
                 aria-invalid={Boolean(errors.word)}
                 {...register('word')} />
               {errors.word ? <p role="alert" className="text-[12.5px] text-danger-strong">{errors.word.message}</p> : null}
-              {duplicate ? <p className="text-[12.5px] text-warning-strong">{duplicate}</p> : null}
+              {dupMessage ? <p role="alert" className="text-[12.5px] text-danger-strong">{dupMessage}</p> : null}
               {variantBusy ? <p className="text-[12px] text-fg3" role="status">✨ {t('ai.variantChecking', 'Checking for variants…')}</p> : null}
               {aiVariant ? <p className="text-[12.5px] text-warning-strong">✨ {aiVariant}</p> : null}
             </div>
@@ -473,7 +470,7 @@ export function WordFormDialog() {
           </div>
           <div className="flex gap-2.5">
             <Button variant="secondary" onClick={closeWordForm}>{t('common.cancel', 'Cancel')}</Button>
-            <Button type="submit" form="word-form" disabled={isSubmitting}>
+            <Button type="submit" form="word-form" disabled={isSubmitting || Boolean(dupMessage)}>
               {isSubmitting ? t('common.saving', 'Saving…') : isEdit ? t('common.saveChanges', 'Save changes') : t('common.saveWord', 'Save word')}
             </Button>
           </div>

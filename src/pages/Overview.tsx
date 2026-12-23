@@ -149,9 +149,16 @@ export default function Overview() {
   );
   const targetLevel = access.lessonLevel;
   const levelTarget = settings.levelTargets[targetLevel] ?? 0;
-  const levelCount = byLevel.find((b) => b.level === targetLevel)?.count ?? 0;
 
   if (!profile || !lang || !stats) return null;
+
+  // The chip's logic: today's learning against what is still LEFT of the
+  // level target — (level target − total words already at the level, the
+  // same count the sidebar shows). Reads "today's words / remaining"; when
+  // nothing remains, the level shows as met.
+  const totalAtLevel = stats.mine.filter((w) => w.cefrLevel === targetLevel).length;
+  const todayAtLevel = stats.mine.filter((w) => w.learningDate === today && w.cefrLevel === targetLevel).length;
+  const remainingAtLevel = levelTarget > 0 ? Math.max(0, levelTarget - totalAtLevel) : 0;
 
   const greetingSlot = greetingKey(hourInTZ(profile.timeZone));
   const greeting = t(GREETING_KEYS[greetingSlot].key, GREETING_KEYS[greetingSlot].fallback);
@@ -577,14 +584,28 @@ export default function Overview() {
                 {t('overview.todayTitle', 'Today’s learning')}
                 <span
                   title={levelTarget > 0
-                    ? t('overview.lessonLevelProgress', '{count} of {target} words at this level', { count: fmt(levelCount), target: fmt(levelTarget) })
+                    ? (remainingAtLevel > 0
+                      ? t('overview.todayRemainingProgress', 'Today’s words at this level — {remaining} still to learn toward the target', { remaining: fmt(remainingAtLevel) })
+                      : t('overview.levelTargetMet', 'Level target reached — every target word learned'))
                     : t('overview.lessonLevelTitle', 'Today’s lesson level')}
                   className="inline-flex items-center rounded-md bg-accent-soft px-1.5 py-0.5 align-middle text-[11px] font-bold tracking-wide text-accent-strong"
                 >
-                  {targetLevel}{levelTarget > 0 ? <span className="font-semibold opacity-80">&nbsp;·&nbsp;{fmt(levelCount)}/{fmt(levelTarget)}</span> : null}
+                  {targetLevel}
+                  {levelTarget > 0 ? (
+                    <span className="font-semibold opacity-80">
+                      &nbsp;·&nbsp;{remainingAtLevel > 0 ? `${fmt(todayAtLevel)}/${fmt(remainingAtLevel)}` : '✓'}
+                    </span>
+                  ) : null}
                 </span>
               </CardTitle>
-              <span className="text-[13px] text-fg2">{formatDateLong(today, support.code)}</span>
+              <span className="flex flex-wrap items-center justify-end gap-x-3 text-[13px] text-fg2">
+                {levelTarget > 0 ? (
+                  <span title={t('overview.levelTargetTitle', 'The word target set for this level in Settings')}>
+                    {t('overview.levelTargetLabel', 'Level Target')}: <strong className="font-semibold text-fg">{fmt(levelTarget)}</strong>
+                  </span>
+                ) : null}
+                <span>{formatDateLong(today, support.code)}</span>
+              </span>
             </CardHeader>
             {stats.totalWords === 0 ? (
               <EmptyState

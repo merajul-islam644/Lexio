@@ -5,14 +5,19 @@ export function fmt(n: number): string {
   return new Intl.NumberFormat('en').format(n);
 }
 
-/** Seconds as e.g. "2h 14m", "45m" — null when nothing tracked yet. */
+/** Seconds as e.g. "2h 14m", "45m", "40s" — null when nothing tracked yet.
+ *  Every tier floors, so the card never shows more time than was banked;
+ *  anything under a minute shows as honest seconds instead of a padded "1m". */
 export function fmtDuration(seconds: number): string | null {
   const s = Math.max(0, Math.round(seconds));
   if (s === 0) return null;
   const h = Math.floor(s / 3600);
-  const m = Math.round((s % 3600) / 60);
-  if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`;
-  return `${Math.max(1, m)}m`;
+  if (h > 0) {
+    const m = Math.floor((s % 3600) / 60);
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
+  const m = Math.floor(s / 60);
+  return m > 0 ? `${m}m` : `${s}s`;
 }
 
 export interface TimeAgoLabels {

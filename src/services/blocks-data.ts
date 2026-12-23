@@ -439,13 +439,20 @@ export async function uploadAvatar(file: File): Promise<string> {
 /** Resolve a stored fileId into a fresh download URL for <img src>. The
  *  provider URL is time-limited, so it is fetched at render time and never
  *  stored; null when the file is gone or unreadable (callers then fall back
- *  to the initials tile). */
+ *  to the initials tile). The SDK returns the response envelope — the file
+ *  fields (url, downloadUrl) may sit at the top level or under `data`,
+ *  depending on the method, so both are probed (verified live). */
 export async function resolveFileUrl(fileId: string): Promise<string | null> {
   try {
     const file = await blocksClient.data.files.get(fileId, { configurationName: 'Default' });
     if (!file || typeof file !== 'object') return null;
-    const r = file as { downloadUrl?: string; url?: string };
-    return r.downloadUrl ?? r.url ?? null;
+    const r = file as {
+      url?: string;
+      downloadUrl?: string;
+      data?: { url?: string; downloadUrl?: string };
+    };
+    const inner = (r.data ?? r) as { url?: string; downloadUrl?: string };
+    return inner.downloadUrl ?? inner.url ?? null;
   } catch {
     return null;
   }

@@ -114,7 +114,18 @@ export async function updateProfile(patch: Partial<UserProfile>): Promise<UserPr
       (next as unknown as Record<string, unknown>)[f] = patch[f];
     }
   }
-  await data.profiles.update(profile.id, next);
+  // The gateway's UserProfileUpdateInput accepts ONLY the schema fields —
+  // sending the mapped record's id/userId/createdAt/updatedAt fails the whole
+  // mutation with "fields do not exist on the type" and NOTHING persists
+  // (verified live: this silently killed every profile save, including the
+  // avatarUrl write). Send the explicit schema fields, nothing else.
+  await data.profiles.update(profile.id, {
+    displayName: next.displayName,
+    email: next.email,
+    avatarUrl: next.avatarUrl,
+    timeZone: next.timeZone,
+    preferredSupportLanguage: next.preferredSupportLanguage,
+  });
   return next;
 }
 

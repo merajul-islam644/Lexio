@@ -583,7 +583,7 @@ export default function Overview() {
         <SummaryCard
           icon={<Clock className="h-[18px] w-[18px]" />}
           label={t('overview.studyTime', 'Study time')}
-          value={fmtDuration(stats.studyTodaySec) ?? '—'}
+          value={fmtDuration(stats.studyTodaySec) ?? '0'}
           sub={stats.studyTotalSec > 0
             ? t('overview.studyTotal', '{total} in total', { total: fmtDuration(stats.studyTotalSec) ?? '' })
             : t('overview.studyHint', 'Tracked while Lexio is open')}

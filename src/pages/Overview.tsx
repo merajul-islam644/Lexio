@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  Search,
   ArrowRight, BookOpen, BookOpenText, CheckCircle2, Clock, Flame, Lock, NotebookPen, Pencil, Plus, RotateCcw, Sparkles, Trash2,
 } from 'lucide-react';
 import { z } from 'zod';
@@ -148,6 +147,37 @@ export default function Overview() {
     () => computeLevelAccess(words, lang?.code ?? '', settings.levelTargets),
     [words, lang, settings.levelTargets],
   );
+
+  // Recent activity follows the active language, like every other Overview
+  // section. New entries carry their languageCode on the schema field;
+  // legacy rows written before the field existed are attributed through
+  // their word — wordId first, then the logged word text for the rows
+  // written before the read-back fix carried empty ids. An entry that
+  // cannot prove it belongs to this language — pre-field deletions of
+  // already-removed words, unmatched legacy rows — shows nowhere: showing
+  // it under every language was the mix-up this filter exists to prevent.
+  // Only system notes stay language-neutral.
+  const langActivity = useMemo(() => {
+    const langCode = lang?.code ?? '';
+    const langById = new Map(words.map((w) => [w.id, w.languageCode]));
+    const langsByText = new Map<string, Set<string>>();
+    for (const w of words) {
+      const key = w.word.trim();
+      if (!key) continue;
+      let langs = langsByText.get(key);
+      if (!langs) { langs = new Set(); langsByText.set(key, langs); }
+      langs.add(w.languageCode);
+    }
+    return activity.filter((a) => {
+      if (a.type === 'system') return true;
+      if (a.languageCode) return a.languageCode === langCode;
+      const fromId = a.wordId ? langById.get(a.wordId) : undefined;
+      if (fromId) return fromId === langCode;
+      const langs = langsByText.get((a.detail ?? '').trim());
+      if (langs && langs.size === 1) return langs.has(langCode);
+      return false;
+    });
+  }, [activity, words, lang]);
   const targetLevel = access.lessonLevel;
   const levelTarget = settings.levelTargets[targetLevel] ?? 0;
 
@@ -182,7 +212,7 @@ export default function Overview() {
   const readReady = making || (readingWords.length > 0 && lessonMade);
   const readTodayBtn = (
     <Button
-      variant="secondary"
+      variant="soft"
       title={readReady
         ? undefined
         : t('read.lockedTitle', 'Make today’s lesson first')}
@@ -515,10 +545,6 @@ export default function Overview() {
           </p>
         </div>
         <div className="flex items-center gap-1.5">
-          <Link to="/search" aria-label={t('overview.searchAria', 'Search vocabulary')} title={t('overview.searchTitle', 'Search words')} className="inline-flex h-[38px] items-center gap-2 rounded-btn border border-line bg-surface px-3.5 text-[13.5px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg">
-            <Search className="h-4 w-4" />
-            {t('nav.search', 'Search')}
-          </Link>
           <div className="relative">
             <LanguageSwitcher />
             <SwitcherHint />
@@ -857,7 +883,7 @@ export default function Overview() {
             <CardHeader>
               <CardTitle>{t('overview.activityTitle', 'Recent activity')}</CardTitle>
             </CardHeader>
-            {activity.length === 0 ? (
+            {langActivity.length === 0 ? (
               <EmptyState
                 small
                 icon={<Clock className="h-5 w-5" />}
@@ -866,7 +892,7 @@ export default function Overview() {
               />
             ) : (
               <div>
-                {activity.slice(0, 8).map((a) => {
+                {langActivity.slice(0, 8).map((a) => {
                   const meta = ACTIVITY_META[a.type] ?? ACTIVITY_META.system;
                   const label = meta.key
                     ? t(meta.key, meta.text ?? a.detail, { word: a.detail })

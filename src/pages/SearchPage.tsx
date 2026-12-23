@@ -181,7 +181,7 @@ export default function SearchPage() {
   return (
     <section className="animate-page-in">
       <div className="mb-4">
-        <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">{t('search.title', 'Search')}</h1>
+        <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">{t('search.title', 'Word Finder')}</h1>
         <p className="mt-1 text-[14px] text-fg2">{t('search.subtitle', 'Across words, meanings, example sentences and notes.')}</p>
       </div>
 

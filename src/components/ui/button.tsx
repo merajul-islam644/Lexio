@@ -8,6 +8,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: 'bg-accent text-on-accent hover:bg-accent-strong',
+        /** Quiet brand color — tinted, not competing with the primary. */
+        soft: 'border-transparent bg-accent-soft text-accent-strong hover:border-accent',
         secondary: 'border-line bg-surface text-fg shadow-panel hover:bg-surface2 hover:border-line2',
         ghost: 'text-fg2 hover:bg-surface2 hover:text-fg',
         ghostDanger: 'text-danger-strong hover:bg-danger-soft',

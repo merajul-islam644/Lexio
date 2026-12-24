@@ -4,13 +4,16 @@ import { ArrowRight, LogOut, Monitor, Moon, Sun } from 'lucide-react';
 import { toast } from 'sonner';
 import { SUPPORT_LANGUAGES } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
+import { useUiStore } from '@/store/useUiStore';
 import { uploadAvatar } from '@/services/blocks-data';
 import { readFeedback } from '@/services/db';
 import type { FeedbackRecord } from '@/types';
 import { useAvatarSrc } from '@/hooks/useAvatarSrc';
+import { useEntitlements } from '@/hooks/useEntitlements';
 import { formatDateMedium, localTimeZone } from '@/utils/dates';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { Section } from '@/components/common/SectionCard';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Select } from '@/components/ui/input';
 import { cn } from '@/utils/cn';
@@ -211,32 +214,72 @@ function RegionSection() {
   );
 }
 
-/** Subscription & billing — the demo surface. The plan is fixed to Free and
- *  no payment is wired up; "See plans" hands off to the landing site's
- *  pricing section, which carries the live monthly/yearly/lifetime demo. */
+/** Subscription & billing — the live plan row. Four states, all derived from
+ *  the entitlements layer: trialing (dots + days left), Pro (plan + renewal,
+ *  or the past-due warning), Lifetime (no renewal line), and expired (the
+ *  danger row whose only door is the Plans dialog). No checkout is wired
+ *  yet, so every money CTA says so honestly when pressed. */
 function SubscriptionSection() {
-  const { t } = useLocalization();
+  const ent = useEntitlements();
+  const subscription = useAppStore((s) => s.subscription);
+  const openPlans = useUiStore((s) => s.openPlans);
+  const { t, language: uiLanguage } = useLocalization();
+
+  const expired = ent.tier === 'expired';
+  const pro = ent.tier === 'pro';
+  const isLifetime = subscription?.plan === 'lifetime';
+  const pastDue = subscription?.status === 'past_due';
+
+  const note = pro
+    ? isLifetime
+      ? t('site.planLifetimeNote', 'Pay once — every feature, forever.')
+      : pastDue
+        ? t('plan.pastDueNote', 'A payment issue — Lexio keeps working while it is sorted out.')
+        : subscription?.currentPeriodEnd
+          ? t('plan.renewsOn', 'Renews {date}', { date: formatDateMedium(subscription.currentPeriodEnd, uiLanguage) })
+          : ''
+    : expired
+      ? t('plan.expiredRowNote', 'Keep learning with Pro — your words are all safe.')
+      : ent.daysLeft === 1
+        ? t('plan.sectionTrialNoteOne', '{n} day left — ends {date}', { n: ent.daysLeft, date: formatDateMedium(ent.trialEndsOn, uiLanguage) })
+        : t('plan.sectionTrialNoteMany', '{n} days left — ends {date}', { n: ent.daysLeft, date: formatDateMedium(ent.trialEndsOn, uiLanguage) });
+
+  const cta = expired
+    ? { label: t('site.planProCta', 'Choose Pro'), variant: 'default' as const, onClick: () => openPlans('trialEnded') }
+    : pro
+      ? { label: t('plan.manageBilling', 'Manage billing'), variant: 'secondary' as const, onClick: () => toast(t('plan.portalSoon', 'The billing portal opens here once billing is connected.')) }
+      : { label: t('plan.seePlans', 'See plans'), variant: 'soft' as const, onClick: () => openPlans('browse') };
+
   return (
-    <Section title={t('settings.billingTitle', 'Subscription & billing')} desc={t('settings.billingDesc', 'Your plan and payment status — demo for now.')}>
-      <div className="flex max-w-[560px] flex-wrap items-center justify-between gap-3 rounded-btn border border-line bg-surface2 px-4 py-3.5">
+    <Section title={t('settings.billingTitle', 'Subscription & billing')} desc={t('plan.sectionDesc', 'Your plan, renewal date, and payment status.')}>
+      <div
+        className={cn(
+          'flex max-w-[560px] flex-wrap items-center justify-between gap-3 rounded-btn border px-4 py-3.5',
+          expired ? 'border-danger bg-danger-soft' : pro ? 'border-accent bg-accent-soft' : 'border-line bg-surface2',
+        )}
+      >
         <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold">
-            {t('settings.billingPlan', 'Free plan')}
-            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-bold tracking-wide text-accent-strong">
-              {t('settings.billingDemo', 'Demo')}
-            </span>
+          <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-fg">
+            {pro
+              ? (isLifetime ? t('site.planLifetime', 'Lifetime') : t('site.planPro', 'Pro'))
+              : expired
+                ? t('plan.trialEndedTitle', 'Trial ended')
+                : t('plan.trialTitle', 'Free trial')}
+            {pro ? (
+              <Badge variant="accent">{isLifetime ? t('site.planOnceBadge', 'One payment') : t('plan.currentBadge', 'Your plan')}</Badge>
+            ) : expired ? (
+              <Badge variant="danger">{t('plan.trialEndedTitle', 'Trial ended')}</Badge>
+            ) : (
+              <Badge variant="accent">{t('plan.trialBadge', 'Trial')}</Badge>
+            )}
+            {pastDue ? <Badge variant="warning">{t('plan.pastDueBadge', 'Payment issue')}</Badge> : null}
           </p>
-          <p className="mt-0.5 text-[12.5px] text-fg2">
-            {t('settings.billingNote', 'Free trial — 15 days of core learning. Billing is not wired up yet.')}
-          </p>
+          {note ? <p className="mt-0.5 text-[12.5px] text-fg2">{note}</p> : null}
         </div>
-        <a
-          href="/learn#pricing"
-          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-btn bg-accent px-4 text-[13px] font-semibold text-on-accent no-underline transition-opacity hover:opacity-90"
-        >
-          {t('settings.billingSeePlans', 'See plans')}
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </a>
+        <Button size="sm" variant={cta.variant} onClick={cta.onClick} className="shrink-0">
+          {cta.label}
+          {expired ? <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+        </Button>
       </div>
     </Section>
   );

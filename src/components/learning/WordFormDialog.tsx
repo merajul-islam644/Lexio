@@ -7,6 +7,8 @@ import { NotebookPen, Sparkles } from 'lucide-react';
 import { getLanguage, getSupportLanguage } from '@/config/languages';
 import { CEFR_IDS } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
+import { useUiStore } from '@/store/useUiStore';
+import { DataError } from '@/services/db';
 import { findExistingCapture, type ExistingCapture } from '@/lib/levels';
 import { formatDateLong, formatDateMedium, todayInTZ } from '@/utils/dates';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
@@ -44,6 +46,7 @@ export function WordFormDialog() {
   const saveWord = useAppStore((s) => s.saveWord);
   const editWord = useAppStore((s) => s.editWord);
   const addPoolWord = useAppStore((s) => s.addPoolWord);
+  const openPlans = useUiStore((s) => s.openPlans);
   const profile = useAppStore((s) => s.profile);
   const settings = useAppStore((s) => s.settings);
   const words = useAppStore((s) => s.words);
@@ -290,6 +293,12 @@ export function WordFormDialog() {
       }
       closeWordForm();
     } catch (err) {
+      // The plan gate refused the save — the learner needs the Plans dialog,
+      // not a failure toast (their typed entries are kept in the form).
+      if (err instanceof DataError && err.planBlocked) {
+        openPlans('trialEnded');
+        return;
+      }
       toast.error(err instanceof Error ? err.message : t('wordform.saveErr', 'Could not save — your entries are kept'));
     }
   });
@@ -482,6 +491,7 @@ export function WordFormDialog() {
 
 function DeleteWordButton({ wordId, word, onDone }: { wordId: string; word: string; onDone: () => void }) {
   const deleteWord = useAppStore((s) => s.deleteWord);
+  const openPlans = useUiStore((s) => s.openPlans);
   const { t } = useLocalization();
   const [confirming, setConfirming] = useState(false);
 
@@ -500,6 +510,10 @@ function DeleteWordButton({ wordId, word, onDone }: { wordId: string; word: stri
             toast(t('wordform.deletedToast', 'Word deleted'));
             onDone();
           } catch (err) {
+            if (err instanceof DataError && err.planBlocked) {
+              openPlans('trialEnded');
+              return;
+            }
             toast.error(err instanceof Error ? err.message : t('wordform.deleteErr', 'Could not delete the word'));
           }
         }}

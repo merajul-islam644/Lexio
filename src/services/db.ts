@@ -15,7 +15,7 @@ import { getLanguage, isCefrLevel, isValidLetter } from '@/config/languages';
 import type {
   ActivityEntry, ActivityType, AppNotification, AppSettings, CefrLevel, FeedbackRecord, PoolWord,
   LearningLanguageRecord, LearningWord, NotificationType, OppositePairRecord, OverviewStats,
-  RecallRating, UserProfile, WordFormValues, WordReview,
+  RecallRating, SubscriptionRecord, UserProfile, WordFormValues, WordReview,
 } from '@/types';
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -28,7 +28,14 @@ export const DEFAULT_SETTINGS: AppSettings = {
   updatedAt: null,
 };
 
-export class DataError extends Error {}
+export class DataError extends Error {
+  /** True when the refusal is the plan gate (trial over, read-only) — UI
+   *  catches open the Plans dialog instead of showing this as a failure. */
+  constructor(message: string, readonly planBlocked = false) {
+    super(message);
+    this.name = 'DataError';
+  }
+}
 
 /** The Data Gateway is read-after-write eventual; give a create a moment to surface. */
 async function settle(ms = 400): Promise<void> {
@@ -695,6 +702,19 @@ export async function saveGrammarChapterContent(topicId: string, chapterSlug: st
     await sleep(400);
   }
   return written;
+}
+
+// ------------------------------------------------------------- subscription
+
+/** The account's subscription row, null when the account never purchased or
+ *  the schema isn't provisioned yet (billing not synced to this environment)
+ *  — until the webhook pipeline exists, the trial clock decides everything. */
+export async function readSubscription(): Promise<SubscriptionRecord | null> {
+  try {
+    return await data.subscriptions.get();
+  } catch {
+    return null;
+  }
 }
 
 // ------------------------------------------------------------- opposite pairs

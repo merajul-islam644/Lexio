@@ -1,0 +1,47 @@
+{
+  "collectionName": "Subscriptions",
+  "fields": [
+    {
+      "name": "plan",
+      "type": "String",
+      "isArray": false,
+      "enumValues": [],
+      "isPIIData": false,
+      "isUniqueData": false,
+      "description": "Which paid plan is active — written only by the billing webhook, never by the app",
+      "requiredOn": "None",
+      "fields": [],
+      "validationRule": null,
+      "defaultValue": null
+    },
+    {
+      "name": "status",
+      "type": "String",
+      "isArray": false,
+      "enumValues": [],
+      "isPIIData": false,
+      "isUniqueData": false,
+      "description": "Webhook-maintained lifecycle; past_due keeps access while the provider retries payment",
+      "requiredOn": "None",
+      "fields": [],
+      "validationRule": null,
+      "defaultValue": null
+    },
+    {
+      "name": "currentPeriodEnd",
+      "type": "String",
+      "isArray": false,
+      "enumValues": [],
+      "isPIIData": false,
+      "isUniqueData": false,
+      "description": "'YYYY-MM-DD' the paid period runs through — the entitlements layer compares it as a calendar date; null on lifetime",
+      "requiredOn": "None",
+      "fields": [],
+      "validationRule": null,
+      "defaultValue": null
+    }
+  ],
+  "schemaName": "Subscription",
+  "schemaType": 1,
+  "isLive": true
+}

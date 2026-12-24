@@ -4,6 +4,7 @@ import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { BottomNav } from './BottomNav';
 import { WordFormDialog } from '@/components/learning/WordFormDialog';
+import { PlansDialog } from '@/components/subscription/PlansDialog';
 import { useTheme } from '@/hooks/useTheme';
 import { useStudyTracker } from '@/hooks/useStudyTracker';
 import { useUiStore } from '@/store/useUiStore';
@@ -49,6 +50,7 @@ export function AppLayout() {
       </div>
 
       <WordFormDialog />
+      <PlansDialog />
     </div>
   );
 }

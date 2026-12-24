@@ -9,6 +9,8 @@ import { Sparkles } from 'lucide-react';
 import { z } from 'zod';
 import { getLanguage, getSupportLanguage, isCefrLevel } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
+import { useUiStore } from '@/store/useUiStore';
+import { useEntitlements } from '@/hooks/useEntitlements';
 import { findExistingCapture } from '@/lib/levels';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { chatJson, useAiConfigured } from '@/lib/ai';
@@ -61,6 +63,8 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
   const addPoolWord = useAppStore((s) => s.addPoolWord);
   const poolWords = useAppStore((s) => s.pool);
   const aiOk = useAiConfigured();
+  const ent = useEntitlements();
+  const openPlans = useUiStore((s) => s.openPlans);
   const language = getLanguage(languageCode);
   const support = getSupportLanguage(profile?.preferredSupportLanguage ?? 'en');
   const { t } = useLocalization();
@@ -89,6 +93,8 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
 
   const generate = async () => {
     if (!language) return;
+    // Drafting is free-form AI spend — a lapsed trial opens Plans instead.
+    if (!ent.canCapture) { openPlans('trialEnded'); return; }
     setErr('');
     setItems([]);
     setChecked(new Set<string>());
@@ -237,6 +243,7 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
 
   const addSelected = async () => {
     if (!language || selCount === 0) return;
+    if (!ent.canCapture) { openPlans('trialEnded'); return; }
     setSaving(true);
     setErr('');
     let ok = 0;

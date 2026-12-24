@@ -27,6 +27,8 @@ import { SwitcherHint } from '@/components/common/SwitcherHint';
 import { LessonFirstCartoon } from '@/components/common/ModalCartoons';
 import { LessonGateModal, buildGateQuiz, type GateQuestion } from '@/components/learning/LessonGateModal';
 import { DayReading } from '@/components/learning/DayReading';
+import { TrialStrip } from '@/components/subscription/TrialStrip';
+import { useEntitlements } from '@/hooks/useEntitlements';
 
 import { cn } from '@/utils/cn';
 
@@ -86,6 +88,8 @@ export default function Overview() {
   const lessonRun = useAppStore((s) => s.lessonRun);
   const setLessonRun = useAppStore((s) => s.setLessonRun);
   const refreshActivity = useAppStore((s) => s.refreshActivity);
+  const openPlans = useUiStore((s) => s.openPlans);
+  const ent = useEntitlements();
   const making = lessonRun.making;
   const lessonStatus = lessonRun.statuses;
   const poolNote = lessonRun.note;
@@ -252,6 +256,12 @@ export default function Overview() {
    *  per-letter progress. Once words exist for today, this button becomes
    *  "Continue today's learning". */
   const makeMyLesson = async () => {
+    // The plan gate runs before anything else — an expired trial opens the
+    // Plans dialog (the gate there explains itself), it never reaches AI.
+    if (!ent.canUseAi) {
+      openPlans('trialEnded');
+      return;
+    }
     if (!aiOk) {
       toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'));
       return;
@@ -555,6 +565,8 @@ export default function Overview() {
         </div>
       </div>
 
+      <TrialStrip />
+
       <div className="mb-5 grid grid-cols-4 gap-3.5 max-lg:grid-cols-2 max-md:gap-2.5">
         <SummaryCard
           icon={<BookOpen className="h-[18px] w-[18px]" />}
@@ -817,7 +829,11 @@ export default function Overview() {
                     key={word.id}
                     type="button"
                     title={t('overview.reviewThis', 'Review this word now')}
-                    onClick={() => openReviewSession([word], t('overview.quickReview', 'Quick review'))}
+                    onClick={() => {
+                      // Ratings persist — a lapsed trial opens Plans instead.
+                      if (!ent.canCapture) { openPlans('trialEnded'); return; }
+                      openReviewSession([word], t('overview.quickReview', 'Quick review'));
+                    }}
                     className="flex w-full items-center gap-2.5 rounded-btn px-2.5 py-2 text-left transition-colors hover:bg-surface2"
                   >
                     <span className="flex min-w-0 flex-col">

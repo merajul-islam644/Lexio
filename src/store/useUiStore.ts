@@ -1,13 +1,19 @@
 import { create } from 'zustand';
 import type { LearningWord } from '@/types';
 
-/** Ephemeral UI state: fullscreen review session + drawer. */
+/** Ephemeral UI state: fullscreen review session + drawer + Plans dialog. */
 interface UiState {
   sidebarMinimized: boolean;
   toggleSidebarMinimized(): void;
   reviewSession: { words: LearningWord[]; title: string } | null;
   openReviewSession(words: LearningWord[], title?: string): void;
   closeReviewSession(): void;
+  /** The in-app Plans dialog. 'trialEnded' = opened because a write hit the
+   *  plan gate — the dialog leads with the trial-ended notice; 'browse' is
+   *  the plain plan picker (trial strip, Profile). */
+  plans: { open: boolean; reason: 'browse' | 'trialEnded' };
+  openPlans(reason?: 'browse' | 'trialEnded'): void;
+  closePlans(): void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -27,5 +33,12 @@ export const useUiStore = create<UiState>((set) => ({
   },
   closeReviewSession() {
     set({ reviewSession: null });
+  },
+  plans: { open: false, reason: 'browse' },
+  openPlans(reason = 'browse') {
+    set({ plans: { open: true, reason } });
+  },
+  closePlans() {
+    set({ plans: { open: false, reason: 'browse' } });
   },
 }));

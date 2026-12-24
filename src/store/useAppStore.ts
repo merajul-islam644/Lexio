@@ -8,12 +8,13 @@ import * as db from '@/services/db';
 import { signOutBlocks } from '@/lib/blocks/auth';
 import { blocksClient } from '@/lib/blocks/client';
 import { findExistingCapture } from '@/lib/levels';
+import { computeEntitlements } from '@/lib/entitlements';
 import { detectSupportLanguage } from '@/config/languages';
 import { createLocalStorageAdapter, isPersistent, setAdapter, uid } from '@/services/storage';
 import { addDaysStr, localTimeZone, todayInTZ } from '@/utils/dates';
 import type {
   ActivityEntry, AppNotification, AppSettings, CefrLevel, LearningLanguageRecord,
-  LearningWord, PoolWord, RecallRating, ThemePreference, UserProfile, WordFormValues, WordReview,
+  LearningWord, PoolWord, RecallRating, SubscriptionRecord, ThemePreference, UserProfile, WordFormValues, WordReview,
 } from '@/types';
 
 setAdapter(createLocalStorageAdapter());
@@ -42,6 +43,9 @@ interface AppState {
   notifications: AppNotification[];
   activity: ActivityEntry[];
   pool: PoolWord[];
+  /** The account's plan row (null = never purchased / billing not synced) —
+   *  the entitlements layer reads this plus the trial clock. */
+  subscription: SubscriptionRecord | null;
   storagePersistent: boolean;
 
   // Lesson-builder run state — store-level so the live per-letter progress
@@ -86,7 +90,7 @@ interface AppState {
 }
 
 async function loadUserData() {
-  const { readProfile, readSettings, readLanguages, readWords, readReviews, readNotifications, readActivity, readWordPool, addLanguage, ensureDailyNotifications } = await import('@/services/db');
+  const { readProfile, readSettings, readLanguages, readWords, readReviews, readNotifications, readActivity, readWordPool, readSubscription, addLanguage, ensureDailyNotifications } = await import('@/services/db');
   const profile = await readProfile();
   if (!profile) return null;
   let languages = await db.readLanguages(profile.id);
@@ -96,7 +100,7 @@ async function loadUserData() {
   if (languages.length === 0) {
     languages = await addLanguage(profile.id, 'de');
   }
-  const [settings, words, reviews, notifications, activity, pool] = await Promise.all([
+  const [settings, words, reviews, notifications, activity, pool, subscription] = await Promise.all([
     db.readSettings(),
     db.readWords(profile.id),
     db.readReviews(profile.id),
@@ -112,6 +116,9 @@ async function loadUserData() {
       await new Promise((r) => setTimeout(r, 1500));
       return readWordPool().catch(() => [] as PoolWord[]);
     }),
+    // Null when the Subscription schema isn't synced to this environment —
+    // readSubscription swallows the miss, the trial clock decides instead.
+    readSubscription(),
   ]);
   const active = languages.find((l) => l.isActive) ?? languages[0] ?? null;
   if (active) {
@@ -129,7 +136,21 @@ async function loadUserData() {
     notifications,
     activity,
     pool,
+    subscription,
   };
+}
+
+/** The plan gate, evaluated against the store's current subscription and the
+ *  profile's trial clock. Every learning-content write passes through one of
+ *  the guarded actions below — a lapsed trial throws with planBlocked so the
+ *  surfaces open the Plans dialog instead of reporting a failure. */
+function planGate(store: { subscription: SubscriptionRecord | null; profile: UserProfile | null }): void {
+  const profile = store.profile;
+  if (!profile) return; // no profile — the store's own null-guard fires first
+  const ent = computeEntitlements(store.subscription, (profile.createdAt || '').slice(0, 10), todayInTZ(profile.timeZone));
+  if (!ent.canCapture) {
+    throw new db.DataError('Your trial has ended — pick a plan to keep learning.', true);
+  }
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -145,6 +166,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   notifications: [],
   activity: [],
   pool: [],
+  subscription: null,
   storagePersistent: isPersistent(),
   lessonRun: { making: false, statuses: {}, note: null },
   wordForm: null,
@@ -252,7 +274,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   async signOut() {
     await signOutBlocks(); // end the IAM session too, best-effort
     await db.clearSession();
-    set({ hasSession: false, profile: null, words: [], reviews: [], notifications: [], activity: [], pool: [], languages: [], activeLanguageCode: null });
+    set({ hasSession: false, profile: null, words: [], reviews: [], notifications: [], activity: [], pool: [], languages: [], activeLanguageCode: null, subscription: null });
   },
 
   async updateProfile(patch) {
@@ -337,6 +359,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   async saveWord(values, target, source: 'ai' | 'user' = 'user') {
     const profile = get().profile;
     if (!profile) throw new db.DataError('No profile');
+    planGate(get());
     // The one-duplicate rule at the chokepoint: EVERY word creation passes
     // through this action, so no caller — present or future — can file the
     // same normalized word twice, even by mistake. In-memory over the
@@ -362,6 +385,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   async editWord(id, patch) {
     const profile = get().profile;
     if (!profile) throw new db.DataError('No profile');
+    planGate(get());
     // The update round-trips through the gateway, whose CreatedDate can sit
     // a beat away from the local createdAt this session sorted by — keeping
     // the store's original createdAt keeps every ordering exactly where it
@@ -376,6 +400,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   async deleteWord(id) {
     const profile = get().profile;
     if (!profile) return;
+    planGate(get());
     await db.deleteWord(profile.id, id);
     set((s) => ({
       words: s.words.filter((w) => w.id !== id),
@@ -386,6 +411,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   async submitReview(word, rating) {
     const profile = get().profile;
     if (!profile) return;
+    planGate(get());
     const { review, word: updated } = await db.createReview(profile.id, profile.timeZone, get().settings.srs, {
       wordId: word.id,
       rating,
@@ -429,6 +455,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   async addPoolWord(input) {
+    const profile = get().profile;
+    if (!profile) throw new db.DataError('No profile');
+    planGate(get());
     // Chokepoint guard: My words never takes a word the vocabulary or the
     // pool already holds — same rule, same in-memory check.
     const hit = findExistingCapture(input.word, input.languageCode, get().words, get().pool);

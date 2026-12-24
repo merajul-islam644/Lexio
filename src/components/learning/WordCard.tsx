@@ -3,6 +3,8 @@ import { Check, CheckCircle2, Flame, MoreHorizontal, Pencil, RotateCcw, Sparkles
 import { toast } from 'sonner';
 import type { Difficulty, LanguageCatalogEntry, LearningStatus, LearningWord } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
+import { useUiStore } from '@/store/useUiStore';
+import { DataError } from '@/services/db';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { useAiConfigured } from '@/lib/ai';
 import { AiWordInsights } from '@/components/learning/AiWordInsights';
@@ -38,6 +40,7 @@ export interface WordCardProps {
 export function WordCard({ word, language, onEdit, onReview, flash = false, showMeta = false }: WordCardProps) {
   const editWord = useAppStore((s) => s.editWord);
   const deleteWord = useAppStore((s) => s.deleteWord);
+  const openPlans = useUiStore((s) => s.openPlans);
   const { t } = useLocalization();
   const [confirming, setConfirming] = useState(false);
   const aiOk = useAiConfigured();
@@ -54,6 +57,7 @@ export function WordCard({ word, language, onEdit, onReview, flash = false, show
         ? t('words.backToLearningToast', '“{word}” back to learning', { word: word.word })
         : t('words.markedLearnedToast', '“{word}” marked as learned', { word: word.word }));
     } catch (err) {
+      if (err instanceof DataError && err.planBlocked) { openPlans('trialEnded'); return; }
       toast.error(err instanceof Error ? err.message : t('words.couldNotUpdateToast', 'Could not update the word'));
     }
   };
@@ -63,6 +67,7 @@ export function WordCard({ word, language, onEdit, onReview, flash = false, show
       await deleteWord(word.id);
       toast(t('words.deletedToast', 'Word deleted'));
     } catch (err) {
+      if (err instanceof DataError && err.planBlocked) { openPlans('trialEnded'); return; }
       toast.error(err instanceof Error ? err.message : t('words.couldNotDeleteToast', 'Could not delete the word'));
     }
   };

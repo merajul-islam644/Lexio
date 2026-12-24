@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 import type { LanguageCatalogEntry, LearningWord, RecallRating } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
+import { useUiStore } from '@/store/useUiStore';
+import { DataError } from '@/services/db';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { chat, chatJson, useAiConfigured, useAiOutputLanguage } from '@/lib/ai';
 import { Badge } from '@/components/ui/badge';
@@ -27,6 +29,7 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
   onDone: () => void;
 }) {
   const submitReview = useAppStore((s) => s.submitReview);
+  const openPlans = useUiStore((s) => s.openPlans);
   const { t } = useLocalization();
   const [idx, setIdx] = useState(0);
   const [revealed, setRevealed] = useState(false);
@@ -57,6 +60,11 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
       setIdx((i) => i + 1);
       setRevealed(false);
     } catch (err) {
+      // A lapsed trial refuses the rating — Plans, not an error toast.
+      if (err instanceof DataError && err.planBlocked) {
+        openPlans('trialEnded');
+        return;
+      }
       toast.error(err instanceof Error ? err.message : t('review.couldNotSave', 'Could not save the review'));
     } finally {
       setBusy(false);

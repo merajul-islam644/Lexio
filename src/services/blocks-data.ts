@@ -15,7 +15,7 @@ import { blocksClient } from '@/lib/blocks/client';
 import { SRS_DEFAULTS } from '@/utils/srs';
 import type {
   ActivityEntry, AppNotification, AppSettings, CefrLevel, FeedbackRecord,
-  LearningLanguageRecord, LearningWord, OppositePairRecord, PoolWord, UserProfile, WordReview,
+  LearningLanguageRecord, LearningWord, OppositePairRecord, PoolWord, SubscriptionRecord, UserProfile, WordReview,
 } from '@/types';
 
 type BlockRow = Record<string, unknown> & { ItemId?: string };
@@ -32,6 +32,7 @@ const oppositePairs = blocksClient.data.collection<BlockRow>('OppositePair', { f
 const feedback = blocksClient.data.collection<BlockRow>('Feedback', { fields: ['name','email','type','message'] });
 let settingsItemId: string | undefined;
 const settings = blocksClient.data.collection<BlockRow>('AppSettings', { fields: ['theme','dailyGoal','srsJson','levelTargetsJson','expandedDatesJson','studyTimeJson'] });
+const subscriptions = blocksClient.data.collection<BlockRow>('Subscription', { fields: ['plan','status','currentPeriodEnd'] });
 
 const sys = {
   id: (r: BlockRow) => r.ItemId ?? '',
@@ -254,6 +255,17 @@ export function mapFeedback(r: BlockRow): FeedbackRecord {
   };
 }
 
+/** The account's plan row — written by the billing webhook, read-only here.
+ *  Unknown plan/status values stay as-is on purpose: computeEntitlements
+ *  fails closed on anything it does not recognize. */
+export function mapSubscription(r: BlockRow): SubscriptionRecord {
+  return {
+    plan: String(r.plan ?? '') as SubscriptionRecord['plan'],
+    status: String(r.status ?? 'active') as SubscriptionRecord['status'],
+    currentPeriodEnd: r.currentPeriodEnd ? String(r.currentPeriodEnd).slice(0, 10) : null,
+  };
+}
+
 /** The bucket holding pre-per-language study time — a flat date -> seconds
  *  map from before the tracker knew which language was being studied. */
 export const LEGACY_STUDY_BUCKET = '_legacy';
@@ -429,6 +441,14 @@ export const data = {
       settingsItemId = res?.itemId ?? settingsItemId;
       const saved = mapSettings({ ...payload, ItemId: settingsItemId });
       return saved ?? s;
+    },
+  },
+  subscriptions: {
+    /** The caller's own subscription row (RLS-scoped); null when the account
+     *  never purchased. This app never writes it — the billing webhook does. */
+    get: async (): Promise<SubscriptionRecord | null> => {
+      const r = one(await listAll(subscriptions));
+      return r ? mapSubscription(r) : null;
     },
   },
 };

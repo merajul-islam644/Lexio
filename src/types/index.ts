@@ -196,6 +196,22 @@ export interface WordFormValues {
   letterKey: string;
 }
 
+/** Which paid plan a subscription row carries — 'free' never persists: the
+ *  pre-purchase state is the trial, derived from the profile's clock. */
+export type PlanName = 'pro_monthly' | 'pro_yearly' | 'lifetime';
+
+/** Lifecycle of a subscription row (webhook-maintained). */
+export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired';
+
+/** One subscription row per account (owner-scoped by RLS). Written by the
+ *  billing webhook; read by the app to gate tiers. null = no purchase yet. */
+export interface SubscriptionRecord {
+  plan: PlanName;
+  status: SubscriptionStatus;
+  /** 'YYYY-MM-DD' the paid period runs through (renewal/cancel grace end). */
+  currentPeriodEnd: string | null;
+}
+
 export interface LetterConfig {
   key: string;
   display: string;

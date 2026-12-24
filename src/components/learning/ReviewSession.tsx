@@ -233,7 +233,7 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
                     className="mt-1.5"
                     value={sentence}
                     onChange={(e) => setSentence(e.target.value)}
-                    placeholder={t('review.writePlaceholder', `Write a sentence in ${language?.name ?? 'the target language'}…`)}
+                    placeholder={t('review.writePlaceholder', 'Write a sentence in {lang}…', { lang: language?.name ?? 'the target language' })}
                   />
                   <div className="mt-2 flex flex-wrap items-center gap-2.5">
                     <Button size="sm" variant="secondary" disabled={gradeBusy || !sentence.trim()} onClick={() => void checkSentence()}>

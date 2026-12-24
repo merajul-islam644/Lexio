@@ -54,7 +54,7 @@ export default function GrammarPage() {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px] font-semibold text-fg" lang="de">{chapter.de}</span>
-              <span className="block truncate text-[12.5px] text-fg2">{chapter.en}</span>
+              <span className="block truncate text-[12.5px] text-fg2">{t(`grammar.chapter.${topic.id}.${chapter.id}`, chapter.en)}</span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-fg3" aria-hidden="true" />
           </Link>

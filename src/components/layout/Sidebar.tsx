@@ -16,6 +16,10 @@ import { Button } from '@/components/ui/button';
 import { LevelStepsCartoon } from '@/components/common/ModalCartoons';
 import { cn } from '@/utils/cn';
 
+// GRAMMAR-HIDDEN — the Grammar menu is temporarily switched off. Flip this
+// to `true` and the menu comes back everywhere in this file at once.
+const SHOW_GRAMMAR_MENU = false;
+
 const rowClasses =
   'flex min-h-[34px] w-full items-center gap-2.5 rounded-btn px-2.5 py-1.5 text-[13px] font-medium text-fg2 no-underline transition-colors hover:bg-surface2 hover:text-fg';
 const activeRowClasses = 'bg-accent-soft text-accent-strong font-semibold hover:bg-accent-soft hover:text-accent-strong';
@@ -158,9 +162,11 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
           <NavLink to="/search" title={t('nav.wordFinder', 'Word finder')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
             <Search className="h-[17px] w-[17px]" strokeWidth={1.75} />
           </NavLink>
+          {SHOW_GRAMMAR_MENU && (
           <NavLink to={`/grammar/${GRAMMAR_TOPICS[0].id}`} title={t('nav.grammar', 'Grammar')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
             <BookMarked className="h-[17px] w-[17px]" strokeWidth={1.75} />
           </NavLink>
+          )}
           <NavLink to="/settings" title={t('nav.settings', 'Settings')} className={({ isActive }) => cn('flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg', isActive && 'bg-accent-soft text-accent-strong')}>
             <Settings className="h-[17px] w-[17px]" strokeWidth={1.75} />
           </NavLink>
@@ -295,6 +301,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
           <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]"><Search /></span>
           <span className="flex-1">{t('nav.wordFinder', 'Word finder')}</span>
         </NavLink>
+        {SHOW_GRAMMAR_MENU && (
         <div>
           {/* One shared pill behind label + chevron, so the toggle never
               sits visually outside the row's background. */}
@@ -348,6 +355,7 @@ export function Sidebar({ open, onClose, minimized = false, onToggleMinimize }: 
             </div>
           ) : null}
         </div>
+        )}
         <NavLink to="/settings" className={({ isActive }) => cn(rowClasses, 'text-fg', isActive && activeRowClasses)}>
           <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]"><Settings /></span>
           <span className="flex-1">{t('nav.settings', 'Settings')}</span>

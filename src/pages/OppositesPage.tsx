@@ -1,19 +1,22 @@
-/** Opposite words — AI-drafted antonym pairs for the active language at the
- *  working lesson level. Generating saves every new pair straight into the
- *  learner's own OppositePair collection (no manual step) and the pairs live
- *  ON THIS PAGE in the Saved pairs list — never into My words or the
- *  vocabulary. Saved pairs survive sessions and can be removed. */
+/** Antonym / Synonym — one page, two modes. Pair search over the learner's
+ *  OWN vocabulary: the AI only matches words from the learner's saved
+ *  lessons (nothing invented — every pair is re-verified against the
+ *  vocabulary before saving), and the pair carries the learner's own
+ *  meanings and example sentences. Both kinds live in the same OppositePair
+ *  collection, separated by the `kind` field. Found pairs save straight
+ *  into the collection and live ON THIS PAGE in the Saved pairs list.
+ *  Saved pairs survive sessions and can be removed. */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import { ArrowLeftRight, BookOpen, BookOpenText, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, BookOpenText, Combine, Equal, FlipHorizontal2, Sparkles, Trash2 } from 'lucide-react';
 import { getLanguage, getSupportLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { chatJson, useAiConfigured } from '@/lib/ai';
 import { computeLevelAccess, normalizeWordKey } from '@/lib/levels';
 import { createOppositePair, deleteOppositePair, readOppositePairs } from '@/services/db';
-import type { LanguageCatalogEntry, OppositePairRecord } from '@/types';
+import type { LanguageCatalogEntry, LearningWord, OppositePairRecord, PairKind } from '@/types';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { PairReading } from '@/components/learning/PairReading';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -21,29 +24,13 @@ import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { Card, CardHeader, CardTitle, EmptyState } from '@/components/ui/card';
 
-/** A pair as the AI drafts it — same shape as the saved record, minus id. */
-interface OppositeDraft {
-  word: string;
-  wordMeaning: string;
-  /** One short example sentence per side, with its translation — the same
-   *  example+translation pair the rest of the app carries. */
-  wordExample: string;
-  wordExampleTranslation: string;
-  opposite: string;
-  oppositeMeaning: string;
-  oppositeExample: string;
-  oppositeExampleTranslation: string;
-}
-
+/** What the AI returns from a vocabulary scan: just the two words of each
+ *  pair it found. Meanings, examples and translations are NOT asked for —
+ *  they already live in the learner's own word records and travel from
+ *  there into the saved pair, so nothing is invented. */
 const pairSchema = z.array(z.object({
   word: z.string().min(1),
-  wordMeaning: z.string().min(1),
-  wordExample: z.string().optional(),
-  wordExampleTranslation: z.string().optional(),
   opposite: z.string().min(1),
-  oppositeMeaning: z.string().min(1),
-  oppositeExample: z.string().optional(),
-  oppositeExampleTranslation: z.string().optional(),
 }));
 
 /** Identity of a pair regardless of side order — the dedupe key for saved
@@ -55,28 +42,29 @@ function sortedPairKey(a: string, b: string): string {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The pair row: the two words sit at the two ENDS of the row, joined by a
- *  connector line that fills the width (the ↔ rides the line's middle) —
- *  the line carries the eye from one word to its opposite in one sweep and
- *  the row uses its full width instead of floating in dead margins. The
- *  meanings line up the same way beneath, and each example sits under its
- *  own side. */
+ *  connector line that fills the width (the relation glyph rides the line's
+ *  middle — ↔ for antonyms, = for synonyms) — the line carries the eye from
+ *  one word to the other in one sweep and the row uses its full width
+ *  instead of floating in dead margins. The meanings line up the same way
+ *  beneath, and each example sits under its own side. */
 function PairBody({ pair, lang }: {
   pair: OppositePairRecord;
   lang: LanguageCatalogEntry;
 }) {
+  const Join = pair.kind === 'synonym' ? Equal : ArrowLeftRight;
   return (
     <div>
       <div className="flex items-center gap-3">
         <span className="shrink-0 text-[16px] font-bold text-fg" lang={lang.code}>{pair.word}</span>
         <span aria-hidden="true" className="relative h-px min-w-10 flex-1 bg-line2">
-          <ArrowLeftRight className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 bg-surface px-px text-fg3" />
+          <Join className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 bg-surface px-px text-fg3" />
         </span>
         <span className="shrink-0 text-[16px] font-bold text-fg" lang={lang.code}>{pair.opposite}</span>
       </div>
       <div className="mt-0.5 flex items-center gap-3 text-[12.5px] text-fg2">
         <span className="min-w-0 truncate">{pair.wordMeaning}</span>
         <span aria-hidden="true" className="relative h-px min-w-10 flex-1 bg-line">
-          <ArrowLeftRight className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 bg-surface px-px text-fg3 opacity-60" />
+          <Join className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 bg-surface px-px text-fg3 opacity-60" />
         </span>
         <span className="min-w-0 truncate text-right">{pair.oppositeMeaning}</span>
       </div>
@@ -104,7 +92,7 @@ function PairBody({ pair, lang }: {
   );
 }
 
-export default function OppositesPage() {
+export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind }) {
   const profile = useAppStore((s) => s.profile);
   const words = useAppStore((s) => s.words);
   const settings = useAppStore((s) => s.settings);
@@ -134,10 +122,11 @@ export default function OppositesPage() {
     () => (lang ? computeLevelAccess(words, lang.code, settings.levelTargets).lessonLevel : 'A1'),
     [words, lang, settings.levelTargets],
   );
-  // Saved pairs of the active language, newest first.
+  // Saved pairs of the active language AND this page's kind, newest first —
+  // one collection holds both kinds, the pages only differ by this filter.
   const saved = useMemo(
-    () => allSaved.filter((r) => r.languageCode === (lang?.code ?? '')),
-    [allSaved, lang],
+    () => allSaved.filter((r) => r.languageCode === (lang?.code ?? '') && r.kind === mode),
+    [allSaved, lang, mode],
   );
   const savedKeys = useMemo(
     () => new Set(saved.map((r) => sortedPairKey(r.word, r.opposite))),
@@ -179,44 +168,82 @@ export default function OppositesPage() {
     setErr('');
     setBusy(true);
     try {
-      const raw = await chatJson(pairSchema, [
-        { role: 'system', content: `You build opposite-word study material for a ${lang.name} learner. Support language for meanings: ${support.name}. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
-        { role: 'user', content: `Give exactly 10 common, useful opposite (antonym) word pairs in ${lang.name} at CEFR level ${lessonLevel}. Everyday vocabulary a level-${lessonLevel} learner should know, two clearly opposite words per pair. For each pair: word, wordMeaning (in ${support.name}), wordExample (a SHORT natural sentence in ${lang.name}, max 8 words, using the word), wordExampleTranslation (that sentence in ${support.name}), opposite (the antonym, in ${lang.name}), oppositeMeaning (in ${support.name}), oppositeExample (a SHORT sentence in ${lang.name}, max 8 words, using the opposite), oppositeExampleTranslation (in ${support.name}). JSON array with keys word, wordMeaning, wordExample, wordExampleTranslation, opposite, oppositeMeaning, oppositeExample, oppositeExampleTranslation.` },
-      ], { maxTokens: 3500, temperature: 0.4, timeoutMs: 90000 });
-      const seen = new Set<string>();
-      const clean: OppositeDraft[] = [];
-      for (const p of raw) {
-        const a = normalizeWordKey(p.word);
-        const b = normalizeWordKey(p.opposite);
-        // A word cannot be its own opposite, and the same pair must not
-        // appear twice in one batch.
-        if (!a || !b || a === b || seen.has(`${a}|${b}`)) continue;
-        seen.add(`${a}|${b}`);
-        clean.push({
-          word: p.word.trim(),
-          wordMeaning: p.wordMeaning.trim(),
-          wordExample: (p.wordExample ?? '').trim(),
-          wordExampleTranslation: (p.wordExampleTranslation ?? '').trim(),
-          opposite: p.opposite.trim(),
-          oppositeMeaning: p.oppositeMeaning.trim(),
-          oppositeExample: (p.oppositeExample ?? '').trim(),
-          oppositeExampleTranslation: (p.oppositeExampleTranslation ?? '').trim(),
-        });
-        if (clean.length >= 10) break;
-      }
-      if (clean.length === 0) {
-        setErr(t('opposites.emptyErr', 'The AI found nothing usable — try again.'));
+      // The learner's own vocabulary IS the source material: the AI only
+      // pairs words from this list, and every pair is re-verified against it
+      // before saving — nothing invented, nothing off-syllabus. Learning
+      // stays on the learner's own track.
+      const vocab = words.filter((w) => w.languageCode === lang.code);
+      if (vocab.length < 2) {
+        toast(t('opposites.vocabTooSmall', 'Save a few lesson words first — then search your vocabulary for pairs.'));
+        setBusy(false);
         return;
       }
-      // Auto-save: every generated pair persists immediately — no manual
-      // step. Sequential with light pacing and one quiet retry per pair,
-      // the pattern the gateway's WAF has taught every bulk writer here.
+      const byKey = new Map(vocab.map((w) => [normalizeWordKey(w.word), w] as const));
+      const ask = mode === 'synonym'
+        ? 'Find EVERY synonym pair among these words — ALL of them, as many as exist: two DIFFERENT words from the list that mean the same or nearly the same. Do not stop at a fixed count; the learner wants the complete set.'
+        : 'Find EVERY antonym pair among these words — ALL of them, as many as exist: two DIFFERENT words from the list that are true opposites. Do not stop at a fixed count; the learner wants the complete set.';
+      // The scan runs in CHUNKS with parallel workers — the lesson builder's
+      // pattern. A 200+ word list in one call makes thinking models spend
+      // their whole token budget reasoning and cut the JSON short; small
+      // lists answer fast and clean, and N chunks overlap in wall time.
+      const CHUNK = 60;
+      const chunks: LearningWord[][] = [];
+      for (let i = 0; i < vocab.length; i += CHUNK) chunks.push(vocab.slice(i, i + CHUNK));
+      const found: { word: string; opposite: string }[] = [];
+      let scanError: unknown = null;
+      const scanWorker = async () => {
+        for (;;) {
+          const chunk = chunks.shift();
+          if (!chunk || scanError) return;
+          const listText = chunk.map((w) => `"${w.word}" (${w.meaning.trim() || 'no meaning yet'})`).join('; ');
+          try {
+            const raw = await chatJson(pairSchema, [
+              { role: 'system', content: `You match word pairs inside a ${lang.name} learner's own vocabulary list. Only pair words that BOTH appear in the given list — never invent words, never use words outside the list. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
+              { role: 'user', content: `The learner's vocabulary in ${lang.name} (word — meaning): ${listText}\n\n${ask} If no such pairs exist in the list, reply with an empty array []. Copy each word EXACTLY as written in the list. JSON array of objects with keys word and opposite.` },
+            ], { maxTokens: 4000, temperature: 0.3, timeoutMs: 90000 });
+            found.push(...raw);
+          } catch (e) {
+            // One bad chunk must not sink the whole scan — record it, keep
+            // the other chunks' results.
+            scanError = scanError ?? e;
+          }
+        }
+      };
+      await Promise.all([scanWorker(), scanWorker(), scanWorker()]);
+      if (scanError && found.length === 0) throw scanError;
+      const raw = found;
+      // Fail closed: BOTH sides must exist in the learner's vocabulary —
+      // a word the AI invented never becomes a pair.
+      const seen = new Set<string>();
+      const clean: { a: LearningWord; b: LearningWord }[] = [];
+      for (const p of raw) {
+        const a = byKey.get(normalizeWordKey(p.word));
+        const b = byKey.get(normalizeWordKey(p.opposite));
+        if (!a || !b || a.id === b.id) continue;
+        const key = sortedPairKey(a.word, b.word);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        clean.push({ a, b });
+      }
+      if (clean.length === 0) {
+        // The honest "there isn't one" answer — no pairs in the learner's
+        // own material, so nothing is saved and nothing is pretended.
+        setErr(t(mode === 'synonym' ? 'synonyms.noneFound' : 'opposites.noneFound',
+          mode === 'synonym'
+            ? 'No synonym pairs among your lesson words yet — save more words and search again.'
+            : 'No antonym pairs among your lesson words yet — save more words and search again.'));
+        return;
+      }
+      // Auto-save with the learner's OWN meanings and example sentences —
+      // the pair is a view over their lessons, not new content. Sequential
+      // with light pacing and one quiet retry per pair, the pattern the
+      // gateway's WAF has taught every bulk writer here.
       const known = new Set(savedKeys);
       let created = 0;
       let failed = 0;
       let done = 0;
-      for (const p of clean) {
-        const key = sortedPairKey(p.word, p.opposite);
+      for (const { a, b } of clean) {
+        const key = sortedPairKey(a.word, b.word);
         if (!known.has(key)) {
           let savedOk = false;
           for (const delay of [0, 1500]) {
@@ -224,15 +251,16 @@ export default function OppositesPage() {
             try {
               const record = await createOppositePair({
                 languageCode: lang.code,
-                cefrLevel: lessonLevel,
-                word: p.word,
-                wordMeaning: p.wordMeaning,
-                wordExample: p.wordExample,
-                wordExampleTranslation: p.wordExampleTranslation,
-                opposite: p.opposite,
-                oppositeMeaning: p.oppositeMeaning,
-                oppositeExample: p.oppositeExample,
-                oppositeExampleTranslation: p.oppositeExampleTranslation,
+                cefrLevel: a.cefrLevel,
+                kind: mode,
+                word: a.word,
+                wordMeaning: a.meaning,
+                wordExample: a.exampleSentence,
+                wordExampleTranslation: a.sentenceTranslation,
+                opposite: b.word,
+                oppositeMeaning: b.meaning,
+                oppositeExample: b.exampleSentence,
+                oppositeExampleTranslation: b.sentenceTranslation,
               });
               known.add(key);
               setAllSaved((prev) => [record, ...prev]);
@@ -247,10 +275,10 @@ export default function OppositesPage() {
         setProgress({ done, total: clean.length });
         await sleep(400);
       }
-      if (created > 0 && failed === 0) toast.success(t('opposites.autoSavedToast', '{n} new pairs saved here', { n: created }));
-      else if (created > 0) toast(t('opposites.partialSavedToast', '{n} pairs saved, {m} failed — Regenerate to try again', { n: created, m: failed }));
+      if (created > 0 && failed === 0) toast.success(t('opposites.foundToast', '{n} pairs found in your lessons and saved', { n: created }));
+      else if (created > 0) toast(t('opposites.partialSavedToast', '{n} pairs saved, {m} failed — search again to retry', { n: created, m: failed }));
       else if (failed > 0) toast.error(t('opposites.noneSavedToast', 'Could not save the pairs — try again'));
-      else toast(t('opposites.nothingNewToast', 'Every generated pair is already saved'));
+      else toast(t('opposites.nothingNewToast', 'All found pairs are already saved'));
     } catch (e) {
       setErr(e instanceof Error ? e.message : t('review.aiErr', 'AI request failed'));
     } finally {
@@ -279,7 +307,9 @@ export default function OppositesPage() {
           : t('opposites.generating', 'Thinking…')
         : saved.length > 0
           ? t('opposites.regenerate', 'Regenerate')
-          : t('opposites.generate', 'Generate opposites')}
+          : mode === 'synonym'
+            ? t('synonyms.generate', 'Generate synonyms')
+            : t('opposites.generate', 'Generate opposites')}
     </Button>
   );
 
@@ -291,12 +321,16 @@ export default function OppositesPage() {
             aria-hidden="true"
             className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-card bg-accent-soft text-accent-strong max-md:h-14 max-md:w-14"
           >
-            <ArrowLeftRight className="h-8 w-8" strokeWidth={1.5} />
+            {mode === 'synonym' ? <Combine className="h-8 w-8" strokeWidth={1.5} /> : <FlipHorizontal2 className="h-8 w-8" strokeWidth={1.5} />}
           </div>
           <div className="min-w-0">
-            <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">{t('nav.opposites', 'Opposite words')}</h1>
+            <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">
+              {mode === 'synonym' ? t('nav.synonyms', 'Synonyms') : t('nav.opposites', 'Antonyms')}
+            </h1>
             <p className="mt-0.5 text-[14px] text-fg2">
-              {t('opposites.subtitle', 'Antonym pairs the AI drafts for your level — generated pairs save here automatically as your own collection.')}
+              {mode === 'synonym'
+                ? t('synonyms.subtitle', 'Synonym pairs the AI drafts for your level — generated pairs save here automatically as your own collection.')
+                : t('opposites.subtitle', 'Antonym pairs the AI drafts for your level — generated pairs save here automatically as your own collection.')}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               <span className="inline-flex h-[26px] items-center rounded-full bg-accent-soft px-2.5 text-[12.5px] font-semibold text-accent-strong">
@@ -365,7 +399,9 @@ export default function OppositesPage() {
             icon={<BookOpen className="h-[22px] w-[22px]" />}
             title={t('opposites.emptyTitle', 'No saved pairs yet')}
             text={aiOk
-              ? t('opposites.emptyText', 'Generate a set of opposite pairs — each word with its meaning and a short example sentence — and save the ones worth keeping.')
+              ? (mode === 'synonym'
+                ? t('synonyms.emptyText', 'Generate a set of synonym pairs — each word with its meaning and a short example sentence — and save the ones worth keeping.')
+                : t('opposites.emptyText', 'Generate a set of opposite pairs — each word with its meaning and a short example sentence — and save the ones worth keeping.'))
               : t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.')}
             action={(
               <div className="flex flex-col items-center gap-3">
@@ -381,7 +417,7 @@ export default function OppositesPage() {
         ) : filtered.length === 0 ? (
           <EmptyState
             small
-            icon={<ArrowLeftRight className="h-[22px] w-[22px]" />}
+            icon={<FlipHorizontal2 className="h-[22px] w-[22px]" />}
             title={t('opposites.noMatchesTitle', 'No pairs match these filters')}
             text={t('opposites.noMatchesText', 'Loosen a filter or clear them to see all saved pairs.')}
           />
@@ -446,7 +482,9 @@ export default function OppositesPage() {
           onOpenChange={setReading}
           pairs={visible}
           language={lang}
-          title={t('opposites.readTitle', 'Read your opposite pairs')}
+          title={mode === 'synonym'
+            ? t('synonyms.readTitle', 'Read your synonym pairs')
+            : t('opposites.readTitle', 'Read your opposite pairs')}
         />
       ) : null}
     </section>

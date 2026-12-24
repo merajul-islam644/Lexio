@@ -148,8 +148,10 @@ export interface FeedbackRecord {
   createdAt: string;
 }
 
-/** One saved opposite-word pair — the learner's own study material on the
- *  Opposite words page, stored in its own collection (owner-only RLS). */
+/** One saved word pair — the learner's own study material on the Antonym /
+ *  Synonym pages, stored in one shared collection (owner-only RLS). */
+export type PairKind = 'antonym' | 'synonym';
+
 export interface OppositePairRecord {
   id: string;
   languageCode: string;
@@ -162,6 +164,8 @@ export interface OppositePairRecord {
   oppositeMeaning: string;
   oppositeExample: string;
   oppositeExampleTranslation: string;
+  /** Rows written before the field existed read as 'antonym'. */
+  kind: PairKind;
   createdAt: string;
 }
 

@@ -130,6 +130,19 @@
       "fields": [],
       "validationRule": null,
       "defaultValue": null
+    },
+    {
+      "name": "kind",
+      "type": "String",
+      "isArray": false,
+      "enumValues": [],
+      "isPIIData": false,
+      "isUniqueData": false,
+      "description": "Which pair relation this row holds: 'antonym' (default for rows written before the field existed) or 'synonym'",
+      "requiredOn": "None",
+      "fields": [],
+      "validationRule": null,
+      "defaultValue": null
     }
   ],
   "schemaName": "OppositePair",

@@ -28,7 +28,7 @@ const notifications = blocksClient.data.collection<BlockRow>('AppNotification', 
 const activity = blocksClient.data.collection<BlockRow>('ActivityEntry', { fields: ['type','wordId','languageCode','detail','at'] });
 const wordPool = blocksClient.data.collection<BlockRow>('WordPool', { fields: ['languageCode','word','meaning','exampleSentence','sentenceTranslation','source','cefrLevel','letterKey','difficulty','notes'] });
 const grammarChapters = blocksClient.data.collection<BlockRow>('GrammarChapter', { fields: ['topicId','chapterSlug','language','chapterNumber','partIndex','titleDe','titleEn','titleBn','contentMd','isPublished'] });
-const oppositePairs = blocksClient.data.collection<BlockRow>('OppositePair', { fields: ['languageCode','cefrLevel','word','wordMeaning','wordExample','wordExampleTranslation','opposite','oppositeMeaning','oppositeExample','oppositeExampleTranslation'] });
+const oppositePairs = blocksClient.data.collection<BlockRow>('OppositePair', { fields: ['languageCode','cefrLevel','word','wordMeaning','wordExample','wordExampleTranslation','opposite','oppositeMeaning','oppositeExample','oppositeExampleTranslation','kind'] });
 const feedback = blocksClient.data.collection<BlockRow>('Feedback', { fields: ['name','email','type','message'] });
 let settingsItemId: string | undefined;
 const settings = blocksClient.data.collection<BlockRow>('AppSettings', { fields: ['theme','dailyGoal','srsJson','levelTargetsJson','expandedDatesJson','studyTimeJson'] });
@@ -240,6 +240,7 @@ export function mapOppositePair(r: BlockRow): OppositePairRecord {
     oppositeMeaning: String(r.oppositeMeaning ?? ''),
     oppositeExample: String(r.oppositeExample ?? ''),
     oppositeExampleTranslation: String(r.oppositeExampleTranslation ?? ''),
+    kind: String(r.kind ?? '') === 'synonym' ? 'synonym' : 'antonym',
     createdAt: sys.created(r),
   };
 }

@@ -136,7 +136,8 @@ function MainApp() {
             <Route path="/language/:language/:level" element={<LevelPage />} />
             <Route path="/language/:language/:level/:letter" element={<LetterPage />} />
             <Route path="/my-words" element={<MyWordsPage />} />
-            <Route path="/opposites" element={<OppositesPage />} />
+            <Route path="/opposites" element={<OppositesPage mode="antonym" />} />
+            <Route path="/synonyms" element={<OppositesPage mode="synonym" />} />
             <Route path="/review" element={<ReviewPage />} />
             {/* Grammar has no landing page — /grammar lands on the first topic. */}
             <Route path="/grammar" element={<Navigate to="/grammar/basic-foundation" replace />} />

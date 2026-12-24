@@ -6,7 +6,7 @@
  *  behind accent-strong icons — the combinations the app already proves. */
 import { useEffect, useState } from 'react';
 import {
-  ArrowLeftRight, ArrowRight, BookMarked, Check, Flame, Heart, Languages,
+  ArrowRight, BookMarked, Check, Flame, FlipHorizontal2, Heart, Languages,
   MessageSquare, Moon, NotebookPen, RotateCcw, Sparkles, Sun, TrendingUp,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
@@ -125,7 +125,7 @@ export default function LandingPage() {
       body: t('site.f4b', '92 chapters of German grammar with rules, tables, exercises and answer keys — drafted for your level and readable in your language.'),
     },
     {
-      icon: ArrowLeftRight,
+      icon: FlipHorizontal2,
       title: t('site.f5t', 'Opposite words, paired'),
       body: t('site.f5b', 'Antonym pairs generated at your level, each word with a meaning and a short example sentence — saved as a collection you can read like a book.'),
     },

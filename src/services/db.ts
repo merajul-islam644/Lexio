@@ -574,6 +574,12 @@ function byteLength(text: string): number {
  * Split markdown into chunks under maxBytes of UTF-8 each (the gateway
  * truncates bigger write bodies), preferring paragraph boundaries and never
  * splitting a multi-byte character or a markdown table row.
+ *
+ * Lossless: the reader joins the stored parts with '', so the '\n\n' that
+ * separates two blocks must ride INSIDE a part — a forced push that dropped
+ * it would fuse the blocks when the chapter is reassembled (a heading would
+ * swallow the next paragraph). The separator therefore travels inside the
+ * byte budget: prefixed to the first fragment of whatever follows a push.
  */
 export function splitMarkdownToParts(markdown: string, maxBytes = 300): string[] {
   const blocks = markdown.split(/\n{2,}/).filter((b) => b.trim().length > 0);
@@ -581,17 +587,21 @@ export function splitMarkdownToParts(markdown: string, maxBytes = 300): string[]
   const parts: string[] = [];
   let current = '';
   for (const block of blocks) {
-    const candidate = current ? `${current}\n\n${block}` : block;
-    if (byteLength(candidate) <= maxBytes) {
-      current = candidate;
+    const separator = current ? '\n\n' : '';
+    if (byteLength(`${current}${separator}${block}`) <= maxBytes) {
+      current = `${current}${separator}${block}`;
       continue;
     }
+    // Cannot merge into `current` — push it and carry the separator on what
+    // comes next instead of dropping it.
     if (current) parts.push(current);
-    // A single block bigger than the budget is hard-cut on whitespace.
     if (byteLength(block) > maxBytes) {
-      current = '';
+      // Oversized block: hard-cut on whitespace, then on codepoint-safe
+      // boundaries; the separator rides on the very first fragment.
+      const lines = block.split('\n');
       let piece = '';
-      for (const chunk of block.split('\n')) {
+      for (let i = 0; i < lines.length; i++) {
+        const chunk = i === 0 ? `${separator}${lines[0]}` : lines[i];
         if (piece && byteLength(`${piece}\n${chunk}`) > maxBytes) {
           parts.push(piece);
           piece = chunk;
@@ -609,7 +619,7 @@ export function splitMarkdownToParts(markdown: string, maxBytes = 300): string[]
       }
       current = piece;
     } else {
-      current = block;
+      current = `${separator}${block}`;
     }
   }
   if (current) parts.push(current);

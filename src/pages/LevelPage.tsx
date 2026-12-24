@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { CalendarDays, ChevronDown } from 'lucide-react';
-import { getCefrLevel, getLanguage, getSupportLanguage, isCefrLevel } from '@/config/languages';
+import { getCefrLevel, getLanguage, isCefrLevel } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { useLevelSummaries } from '@/hooks/useLetterCounts';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
@@ -27,7 +27,7 @@ export default function LevelPage() {
   const profile = useAppStore((s) => s.profile);
   const activeLanguageCode = useAppStore((s) => s.activeLanguageCode);
   const settings = useAppStore((s) => s.settings);
-  const { t } = useLocalization();
+  const { t, language: uiLanguage } = useLocalization();
   const [readingDate, setReadingDate] = useState<string | null>(null);
 
   // Hooks must run unconditionally — validate after.
@@ -59,7 +59,7 @@ export default function LevelPage() {
   const summary = summaries[level];
   const target = settings.levelTargets[level] ?? 0;
   const pct = target > 0 ? Math.min(100, Math.round((summary.total / target) * 100)) : null;
-  const locale = profile ? getSupportLanguage(profile.preferredSupportLanguage).code : 'en';
+  const locale = uiLanguage;
   const today = profile ? todayInTZ(profile.timeZone) : '';
 
   const readingWords = readingDate

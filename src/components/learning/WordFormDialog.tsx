@@ -53,7 +53,7 @@ export function WordFormDialog() {
   const isEdit = Boolean(wordForm?.word);
   const isPool = !isEdit && Boolean(wordForm?.pool);
   const support = getSupportLanguage(profile?.preferredSupportLanguage ?? 'en');
-  const { t } = useLocalization();
+  const { t, language: uiLanguage } = useLocalization();
   const aiOk = useAiConfigured();
   const [aiBusy, setAiBusy] = useState(false);
   const [aiContentBusy, setAiContentBusy] = useState(false);
@@ -451,7 +451,7 @@ export function WordFormDialog() {
           <div className="mt-3.5 flex flex-wrap gap-2 border-t border-dashed border-line pt-3">
             {isEdit ? (
               <span className="rounded-full bg-surface2 px-3 py-1 text-[12px] text-fg2">
-                Learning date {formatDateMedium(editing?.learningDate ?? today, profile?.preferredSupportLanguage ?? 'en')} — editing never moves a word to another day
+                Learning date {formatDateMedium(editing?.learningDate ?? today, uiLanguage)} — editing never moves a word to another day
               </span>
             ) : isPool ? (
               <span className="rounded-full bg-accent-soft px-3 py-1 text-[12px] font-semibold text-accent-strong">
@@ -459,7 +459,7 @@ export function WordFormDialog() {
               </span>
             ) : (
               <span className="rounded-full bg-accent-soft px-3 py-1 text-[12px] font-semibold text-accent-strong">
-                Will be filed under today — {formatDateLong(today, profile?.preferredSupportLanguage ?? 'en')}
+                Will be filed under today — {formatDateLong(today, uiLanguage)}
               </span>
             )}
           </div>

@@ -246,7 +246,7 @@ function SubscriptionSection() {
  *  submission, so the signed-in owner sees what visitors sent. */
 function FeedbackInboxSection() {
   const profile = useAppStore((s) => s.profile);
-  const { t } = useLocalization();
+  const { t, language: uiLanguage } = useLocalization();
   const [items, setItems] = useState<FeedbackRecord[] | null>(null);
 
   useEffect(() => {
@@ -292,7 +292,7 @@ function FeedbackInboxSection() {
                   {f.email ? (
                     <a href={`mailto:${f.email}`} className="text-[12px] text-accent-strong hover:underline">{f.email}</a>
                   ) : null}
-                  <span className="ml-auto text-[11.5px] text-fg3">{formatDateMedium(f.createdAt.slice(0, 10), profile?.preferredSupportLanguage ?? 'en')}</span>
+                  <span className="ml-auto text-[11.5px] text-fg3">{formatDateMedium(f.createdAt.slice(0, 10), uiLanguage)}</span>
                 </div>
                 <p className="mt-1 text-[13px] leading-relaxed text-fg2">{f.message}</p>
               </div>

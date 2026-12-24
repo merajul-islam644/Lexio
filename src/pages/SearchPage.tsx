@@ -60,7 +60,7 @@ export default function SearchPage() {
   const profile = useAppStore((s) => s.profile);
   const words = useAppStore((s) => s.words);
   const activeLanguageCode = useAppStore((s) => s.activeLanguageCode);
-  const { t } = useLocalization();
+  const { t, language: uiLanguage } = useLocalization();
   const lang = getLanguage(activeLanguageCode);
   const support = getSupportLanguage(profile?.preferredSupportLanguage ?? 'en');
 
@@ -319,7 +319,7 @@ export default function SearchPage() {
                 {q.trim() && !semantic ? <Snippet word={w} q={q.trim()} /> : null}
               </span>
               <span className="whitespace-nowrap pt-0.5 text-xs text-fg2">
-                {w.cefrLevel} / {w.letterKey} · {formatDateMedium(w.learningDate, support.code)}
+                {w.cefrLevel} / {w.letterKey} · {formatDateMedium(w.learningDate, uiLanguage)}
               </span>
             </Link>
           ))}

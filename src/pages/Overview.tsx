@@ -81,7 +81,7 @@ export default function Overview() {
   const removePoolWord = useAppStore((s) => s.removePoolWord);
   const openReviewSession = useUiStore((s) => s.openReviewSession);
   const navigate = useNavigate();
-  const { t } = useLocalization();
+  const { t, language: uiLanguage } = useLocalization();
   const aiOk = useAiConfigured();
   const lessonRun = useAppStore((s) => s.lessonRun);
   const setLessonRun = useAppStore((s) => s.setLessonRun);
@@ -537,7 +537,7 @@ export default function Overview() {
       <div className="mb-5 flex items-end justify-between gap-4 max-md:flex-col max-md:items-start max-md:gap-2">
         <div>
           <p className="text-[13px] font-semibold text-fg2">
-            {formatDateLong(today, profile.preferredSupportLanguage)}
+            {formatDateLong(today, uiLanguage)}
           </p>
           <h1 className="mt-0.5 text-[28px] font-bold tracking-tight max-md:text-2xl">
             {greeting}, {profile.displayName.split(' ')[0]}
@@ -634,7 +634,7 @@ export default function Overview() {
                     {t('overview.levelTargetLabel', 'Level Target')}: <strong className="font-semibold text-fg">{fmt(levelTarget)}</strong>
                   </span>
                 ) : null}
-                <span>{formatDateLong(today, support.code)}</span>
+                <span>{formatDateLong(today, uiLanguage)}</span>
               </span>
             </CardHeader>
             {stats.totalWords === 0 ? (
@@ -733,7 +733,7 @@ export default function Overview() {
                       words={stats.mine}
                       reviews={reviews}
                       studySec={settings.studyTime?.[lang.code] ?? {}}
-                      locale={profile.preferredSupportLanguage}
+                      locale={uiLanguage}
                     />
                   </div>
                 </div>
@@ -863,7 +863,7 @@ export default function Overview() {
           words={readingWords}
           language={lang}
           title={t('read.title', 'Read today’s words')}
-          dateLabel={formatDateLong(today, profile.preferredSupportLanguage)}
+          dateLabel={formatDateLong(today, uiLanguage)}
         />
       ) : null}
 

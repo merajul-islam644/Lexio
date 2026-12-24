@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { BookOpen } from 'lucide-react';
-import { getLanguage, getSupportLanguage, isCefrLevel, isValidLetter } from '@/config/languages';
+import { getLanguage, isCefrLevel, isValidLetter } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { formatDateLong, todayInTZ } from '@/utils/dates';
@@ -27,7 +27,7 @@ export default function LetterPage() {
   const words = useAppStore((s) => s.words);
   const activeLanguageCode = useAppStore((s) => s.activeLanguageCode);
   const openReviewSession = useUiStore((s) => s.openReviewSession);
-  const { t } = useLocalization();
+  const { t, language: uiLanguage } = useLocalization();
 
   const [visibleCount, setVisibleCount] = useState(INITIAL_DATES);
   const [flashId, setFlashId] = useState<string | null>(null);
@@ -96,7 +96,7 @@ export default function LetterPage() {
   const expandedSet = new Set(settings.expandedDates[stateKey] ?? (groups.some((g) => g.date === today) ? [today] : []));
   const learnedCount = letterWords.filter((w) => w.learningStatus === 'learned').length;
 
-  const locale = getSupportLanguage(profile.preferredSupportLanguage).code;
+  const locale = uiLanguage;
 
   return (
     <section className="animate-page-in">

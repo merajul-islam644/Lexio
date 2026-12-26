@@ -8,7 +8,7 @@ import { Sparkles } from 'lucide-react';
 import { z } from 'zod';
 import type { LanguageCatalogEntry, LearningWord } from '@/types';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
-import { chatJson, useAiConfigured, useAiOutputLanguage } from '@/lib/ai';
+import { chat, chatJson, useAiConfigured, useAiOutputLanguage } from '@/lib/ai';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/utils/cn';
@@ -83,16 +83,20 @@ export function AiCoachCard(props: AiCoachCardProps) {
     const dataText = `Learner's ${props.language?.name ?? ''} data: ${JSON.stringify(payload)}`;
     const insightJob = (async () => {
       try {
-        const res = await chatJson(
-          z.object({ insight: z.string().min(1) }),
+        // The insight is plain prose — no JSON needed, so it rides the plain
+        // chat surface. Forcing it through chatJson made it the one call a
+        // loosely-formatted model could fail ("kept returning malformed
+        // JSON") while its sibling suggestions succeeded.
+        const raw = await chat(
           [
             { role: 'system', content: 'You are a warm, honest study coach. You only interpret the numbers given to you — never invent data, never exaggerate.' },
-            { role: 'user', content: `${dataText}\n\nReturn JSON with key insight: max 3 sentences grounded ONLY in these numbers. Write in ${outLang.name} (${outLang.code}) — the interface language the learner picked.` },
+            { role: 'user', content: `${dataText}\n\nWrite a short insight: max 3 sentences grounded ONLY in these numbers. No headings, no lists, no quotation marks around the text — just the sentences themselves. Write in ${outLang.name} (${outLang.code}) — the interface language the learner picked.` },
           ],
           { maxTokens: 3000, temperature: 0.4, timeoutMs: 90000 },
         );
         if (cancelRef.current) return;
-        setInsight(res.insight);
+        // A model occasionally wraps prose in quotes — unwrap before showing.
+        setInsight(raw.replace(/^["“”'\s]+|["“”'\s]+$/g, ''));
         setInsightStage('done');
       } catch (e) {
         if (cancelRef.current) return;

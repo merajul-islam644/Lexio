@@ -1,0 +1,666 @@
+/**
+ * The "Today's learning" card — the daily lesson surface, scoped to ONE
+ * CEFR level. Overview mounts it for the working lesson level; every level
+ * page (A1–C2) mounts it for its own level, so each page shows and builds
+ * its own day: today's words at that level, the daily-goal progress, the
+ * live lesson-builder strip and the level-scoped actions.
+ *
+ * The builder follows the same rules on every surface — plan gate first,
+ * yesterday's gate for THIS level (each level's pass is remembered
+ * separately), My-words placement before generation, per-letter AI workers
+ * with live status chips — and the run state lives in shared refs
+ * (lib/lessonRun) so a run started on one page stays cancellable and
+ * visible from another. A level whose target is met, or that the CEFR
+ * ladder still locks, never generates: manual adds stay open everywhere,
+ * generated lessons follow the ladder (lib/levels).
+ */
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { BookOpen, BookOpenText, Lock, Sparkles } from 'lucide-react';
+import { z } from 'zod';
+import { getSupportLanguage } from '@/config/languages';
+import { blockerHint, blockerStory, computeLevelAccess, normalizeWordKey } from '@/lib/levels';
+import { lessonRunRefs, type LessonLetterStatus } from '@/lib/lessonRun';
+import { chatJson, useAiConfigured } from '@/lib/ai';
+import { formatDateLong, todayInTZ } from '@/utils/dates';
+import { fmt } from '@/utils/format';
+import { useLocalization } from '@/lib/i18n/LocalizationProvider';
+import { useAppStore } from '@/store/useAppStore';
+import { useUiStore } from '@/store/useUiStore';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader, CardTitle, EmptyState, Progress } from '@/components/ui/card';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
+import { AnalyticsStrip } from '@/components/common/AnalyticsStrip';
+import { LessonFirstCartoon } from '@/components/common/ModalCartoons';
+import { DayReading } from '@/components/learning/DayReading';
+import { LessonGateModal, buildGateQuiz, type GateQuestion } from '@/components/learning/LessonGateModal';
+import { useEntitlements } from '@/hooks/useEntitlements';
+import { cn } from '@/utils/cn';
+import type { CefrLevel, LanguageCatalogEntry, LearningWord } from '@/types';
+
+export interface TodayLearningCardProps {
+  language: LanguageCatalogEntry;
+  /** The CEFR level this card owns — every count, button and generated word stays inside it. */
+  level: CefrLevel;
+  /** The owning surface has nothing saved yet (Overview: the workspace; a level page: this level) — shows the first-words empty state. */
+  empty?: boolean;
+  className?: string;
+}
+
+export function TodayLearningCard({ language, level, empty = false, className }: TodayLearningCardProps) {
+  const profile = useAppStore((s) => s.profile);
+  const settings = useAppStore((s) => s.settings);
+  const words = useAppStore((s) => s.words);
+  const reviews = useAppStore((s) => s.reviews);
+  const activity = useAppStore((s) => s.activity);
+  const pool = useAppStore((s) => s.pool);
+  const saveWord = useAppStore((s) => s.saveWord);
+  const removePoolWord = useAppStore((s) => s.removePoolWord);
+  const refreshActivity = useAppStore((s) => s.refreshActivity);
+  const lessonRun = useAppStore((s) => s.lessonRun);
+  const setLessonRun = useAppStore((s) => s.setLessonRun);
+  const openPlans = useUiStore((s) => s.openPlans);
+  const { t, language: uiLanguage } = useLocalization();
+  const aiOk = useAiConfigured();
+  const ent = useEntitlements();
+
+  const [gate, setGate] = useState<null | { variant: 'incomplete'; words: LearningWord[] } | { variant: 'quiz'; questions: GateQuestion[] }>(null);
+  const [reading, setReading] = useState(false);
+  const [readLockedOpen, setReadLockedOpen] = useState(false);
+
+  const making = lessonRun.making;
+  const lessonStatus = lessonRun.statuses;
+  const poolNote = lessonRun.note;
+
+  const today = profile ? todayInTZ(profile.timeZone) : '';
+  const support = getSupportLanguage(profile?.preferredSupportLanguage ?? 'en');
+
+  const access = useMemo(
+    () => computeLevelAccess(words, language.code, settings.levelTargets),
+    [words, language.code, settings.levelTargets],
+  );
+  const locked = access.locked[level];
+  const blocker = access.blockerFor(level);
+  const target = settings.levelTargets[level] ?? 0;
+
+  const mine = useMemo(
+    () => words.filter((w) => w.languageCode === language.code),
+    [words, language.code],
+  );
+  const levelWords = useMemo(
+    () => mine.filter((w) => w.cefrLevel === level),
+    [mine, level],
+  );
+
+  if (!profile || !today) return null;
+
+  // Everything below is scoped to this card's level: today's words here,
+  // the per-letter counts here, the target remaining here.
+  const todayWords = levelWords.filter((w) => w.learningDate === today);
+  const remainingAtLevel = target > 0 ? Math.max(0, target - levelWords.length) : 0;
+  // A met level target means the ladder has moved on — generation belongs
+  // to the next level now (the chip already shows the check mark).
+  const targetMet = target > 0 && levelWords.length >= target;
+
+  // Reading practice is strictly TODAY'S words at THIS level: a lesson made
+  // yesterday never masquerades as "today". Before today's lesson exists the
+  // button stays locked and clicking it tells the learner to build the
+  // lesson first; it unlocks while a lesson is being built (words stream
+  // into the reader live) and once today has AI-added words (activity proof).
+  const readingIds = new Set(todayWords.map((w) => w.id));
+  const readingTexts = new Set(todayWords.map((w) => w.word));
+  // Entries logged before the read-back fix carry wordId: "" — fall back to
+  // the word text + today's date for those.
+  const lessonMade = activity.some((a) => {
+    if (a.type !== 'word_added_ai') return false;
+    if (a.wordId && readingIds.has(a.wordId)) return true;
+    return a.at.slice(0, 10) === today && readingTexts.has(a.detail);
+  });
+  const readReady = making || (todayWords.length > 0 && lessonMade);
+  const readTodayBtn = (
+    <Button
+      variant="soft"
+      title={readReady
+        ? undefined
+        : t('read.lockedTitle', 'Make today’s lesson first')}
+      onClick={() => {
+        if (readReady) {
+          setReading(true);
+          return;
+        }
+        setReadLockedOpen(true);
+      }}
+    >
+      {readReady ? <BookOpenText className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+      {t('read.button', 'Read today’s lesson')}
+    </Button>
+  );
+
+  /** Stop claiming new letters; in-flight ones finish (their words stay). */
+  const cancelLesson = () => {
+    lessonRunRefs.cancel.current = true;
+    toast(t('overview.cancellingLesson', 'Stopping — words already created will stay.'));
+  };
+
+  /** "Make my lesson": every letter page of the alphabet gets the Settings
+   *  "Words per day" count of fresh words, filed under today's date row, at
+   *  THIS card's level. One gateway call per letter (the AI is told the
+   *  exact letter), three calls in parallel, with live per-letter progress.
+   *  Once every letter page is full for today the button disables itself
+   *  as "Today's lesson created" — nothing left to build. */
+  const makeMyLesson = async () => {
+    if (locked || targetMet) return;
+    // The plan gate runs before anything else — an expired trial opens the
+    // Plans dialog (the gate there explains itself), it never reaches AI.
+    if (!ent.canUseAi) {
+      openPlans('trialEnded');
+      return;
+    }
+    if (!aiOk) {
+      toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'));
+      return;
+    }
+    // Gate: the LAST lesson must be finished before a new one builds —
+    // every unlearned word from earlier days plus today's AI-added ones is
+    // marked learned first; once they are all learned, the quick check
+    // stands between the learner and the build (once per lesson, per
+    // session). Anchored to the last lesson, NOT the calendar's yesterday:
+    // a lesson made today or left unlearned days ago holds just the same.
+    if (gateWords.length > 0) {
+      setGate({ variant: 'incomplete', words: gateWords });
+      return;
+    }
+    const latestLessonDate = levelWords.reduce<string>((m, w) => (w.learningDate > m ? w.learningDate : m), '');
+    const quizWords = levelWords.filter((w) => w.learningDate === latestLessonDate && w.learningStatus === 'learned');
+    if (quizWords.length > 0 && lessonRunRefs.gatePassed.current[level] !== latestLessonDate) {
+      setGate({ variant: 'quiz', questions: buildGateQuiz(quizWords, quizWords) });
+      return;
+    }
+    const goal = settings.dailyGoal;
+    setLessonRun({ note: null });
+    const todayCount = new Map<string, number>();
+    for (const w of todayWords) {
+      todayCount.set(w.letterKey, (todayCount.get(w.letterKey) ?? 0) + 1);
+    }
+    // My words first: captured words are the lesson's raw material. The AI
+    // decides which letter page each belongs on, fills any missing details
+    // and consumes the entry; leftovers (wrong level, full page) stay in the
+    // pool for a later day. Only then does the AI generate whatever is still
+    // missing on its own.
+    const poolWords = pool.filter((p) => p.languageCode === language.code);
+    // The one-duplicate rule for the whole lesson run: every normalized word
+    // already living in the vocabulary or waiting in My words. Both sets are
+    // maintained as saves land, so no phase (pool placement or letter
+    // workers) can file the same word twice — across every level and letter.
+    const vocabKeys = new Set(mine.map((w) => normalizeWordKey(w.word)));
+    const poolKeys = new Set(poolWords.map((p) => normalizeWordKey(p.word)));
+    let poolAdded = 0;
+    if (poolWords.length > 0) {
+      setLessonRun({ making: true });
+      lessonRunRefs.cancel.current = false;
+      setLessonRun({ note: t('mywords.poolWorking', 'My words…') });
+      try {
+        const poolSchema = z.array(z.object({
+          word: z.string().min(1),
+          letterKey: z.string().min(1),
+          meaning: z.string().min(1),
+          exampleSentence: z.string(),
+          sentenceTranslation: z.string(),
+          accept: z.boolean(),
+        }));
+        const placements = await chatJson(poolSchema, [
+          { role: 'system', content: `You build daily vocabulary lessons for a ${language.name} learner. Support language for meanings and translations: ${support.name}. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
+          { role: 'user', content: `Today's lesson is for CEFR level ${level}. The learner captured these words in their "My words" list: ${poolWords.map((p) => `"${p.word}"${p.meaning.trim() ? ` (meaning: ${p.meaning.trim()})` : ''}`).join('; ')}. For each captured word decide accept=true if it is a real, common ${language.name} word that fits a level-${level} learner, otherwise accept=false. For accepted words: letterKey (exactly one character — the letter the word starts with, ignoring articles like der/die/das, from this alphabet: ${language.alphabet.map((l) => l.key).join('')}), meaning (in ${support.name}), exampleSentence (a SHORT natural sentence in ${language.name}, max 8 words), sentenceTranslation (of that sentence, in ${support.name}). For accept=false objects give only word and accept. Output ONLY a JSON array, one object per captured word, keys: word, letterKey, meaning, exampleSentence, sentenceTranslation, accept.` },
+        ], { maxTokens: 3000, temperature: 0.4, timeoutMs: 90000 });
+        const byWord = new Map(poolWords.map((p) => [normalizeWordKey(p.word), p]));
+        for (const pl of placements) {
+          if (!pl.accept) continue;
+          // Match by normalized key — the AI may drop or re-attach articles.
+          const entry = byWord.get(normalizeWordKey(pl.word));
+          if (!entry) continue;
+          const letter = language.alphabet.find((l) => l.key === pl.letterKey.trim().toUpperCase())
+            ?? (entry.letterKey ? language.alphabet.find((l) => l.key === entry.letterKey.toUpperCase()) : undefined)
+            ?? language.alphabet.find((l) => normalizeWordKey(entry.word).startsWith(l.key.toLowerCase()));
+          if (!letter) continue;
+          const wordText = pl.word.trim();
+          const meaning = pl.meaning.trim();
+          if (!wordText || !meaning) continue;
+          const dedupeKey = normalizeWordKey(wordText);
+          // Pool placement consumes a pool entry — only a word already
+          // living in the vocabulary blocks it here (pool keys can't: the
+          // entry being placed IS in the pool).
+          if (vocabKeys.has(dedupeKey) || (todayCount.get(letter.key) ?? 0) >= goal) continue;
+          vocabKeys.add(dedupeKey);
+          try {
+            await saveWord({
+              word: wordText,
+              meaning,
+              exampleSentence: pl.exampleSentence.trim(),
+              sentenceTranslation: pl.sentenceTranslation.trim(),
+              notes: '',
+              difficulty: 'medium',
+              isFrequentlyForgotten: false,
+              learningStatus: 'not_learned',
+              cefrLevel: level,
+              letterKey: letter.key,
+            }, { languageCode: language.code, level, letterKey: letter.key }, entry.source);
+            await removePoolWord(entry.id);
+            todayCount.set(letter.key, (todayCount.get(letter.key) ?? 0) + 1);
+            poolAdded += 1;
+          } catch { /* skip the failing word, keep the lesson going */ }
+        }
+        if (poolAdded > 0) setLessonRun({ note: t('overview.fromMyWords', '{n} from My words', { n: poolAdded }) });
+        else setLessonRun({ note: null });
+      } catch (poolErr) {
+        console.error('[My words] pool placement failed:', poolErr);
+        setLessonRun({ note: null });
+        toast(t('overview.poolSkipped', 'My words could not be placed — building the lesson without them'));
+      }
+    }
+    const plan = language.alphabet
+      .map((l) => ({ letter: l.key, need: Math.max(0, goal - (todayCount.get(l.key) ?? 0)) }))
+      .filter((p) => p.need > 0);
+    if (plan.length === 0) {
+      setLessonRun({ making: false });
+      setLessonRun({ note: null });
+      if (poolAdded > 0) {
+        toast.success(t('overview.lessonReady', '{level} lesson ready — {n} new words today', { n: poolAdded, level }));
+      } else {
+        toast(t('overview.lessonComplete', 'Today’s lesson is already complete'));
+      }
+      return;
+    }
+    setLessonRun({ making: true });
+    lessonRunRefs.cancel.current = false;
+    lessonRunRefs.statuses.current = Object.fromEntries(plan.map((p) => [p.letter, 'queued' as const]));
+    setLessonRun({ statuses: lessonRunRefs.statuses.current });
+    toast.info(t('overview.lessonStarted', 'Building today’s {level} lesson for {n} letter pages — a few minutes…', { n: plan.length, level }));
+    const lessonSchema = z.array(z.object({
+      word: z.string().min(1),
+      meaning: z.string().min(1),
+      exampleSentence: z.string(),
+      sentenceTranslation: z.string(),
+    }));
+    let added = 0;
+    let failed = 0;
+    let emptyLetters = 0;
+    const setLetterStatus = (letter: string, st: LessonLetterStatus) => {
+      lessonRunRefs.statuses.current = { ...lessonRunRefs.statuses.current, [letter]: st };
+      setLessonRun({ statuses: lessonRunRefs.statuses.current });
+    };
+    const worker = async () => {
+      for (;;) {
+        if (lessonRunRefs.cancel.current) return;
+        const job = plan.find((p) => lessonRunRefs.statuses.current[p.letter] === 'queued');
+        if (!job) return;
+        setLetterStatus(job.letter, 'making');
+        try {
+          const alreadyThere = mine
+            .filter((w) => w.letterKey === job.letter)
+            .slice(0, 12)
+            .map((w) => w.word);
+          const raw = await chatJson(
+            lessonSchema,
+            [
+              { role: 'system', content: `You build daily vocabulary lessons for a ${language.name} learner collecting words under CEFR levels and alphabet letters. Support language for meanings and translations: ${support.name}. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
+              { role: 'user', content: `Today's lesson is for the letter "${job.letter}" ONLY. Create exactly ${job.need} common, useful ${language.name} words at CEFR level ${level}, every word starting with the letter "${job.letter}" (alphabet: ${language.alphabet.map((l) => l.key).join('')}), no articles like der/die/das/le/la in the word itself. Words already saved under "${job.letter}" — do NOT repeat them or close variants: ${alreadyThere.length > 0 ? alreadyThere.join(', ') : '(none)'}. For each NEW word: word (starts with "${job.letter}"), meaning (in ${support.name}), exampleSentence (a SHORT natural sentence in ${language.name}, max 8 words), sentenceTranslation (of that sentence, in ${support.name}). JSON array with keys word, meaning, exampleSentence, sentenceTranslation.` },
+            ],
+            { maxTokens: 2000, temperature: 0.5, timeoutMs: 90000 },
+          );
+          const fresh: { word: string; meaning: string; example: string; translation: string }[] = [];
+          for (const r of raw) {
+            const word = r.word.trim();
+            const meaning = r.meaning.trim();
+            if (!word || !meaning) continue;
+            const dedupeKey = normalizeWordKey(word);
+            // One-duplicate rule, run-wide: skip anything already in the
+            // vocabulary, still waiting in My words, or filed by another
+            // worker moments ago.
+            if (vocabKeys.has(dedupeKey) || poolKeys.has(dedupeKey)) continue;
+            vocabKeys.add(dedupeKey);
+            fresh.push({ word, meaning, example: r.exampleSentence.trim(), translation: r.sentenceTranslation.trim() });
+            if (fresh.length >= job.need) break;
+          }
+          if (fresh.length === 0) {
+            // Not an error — some letters (Z, Q in German) simply have no
+            // common words the model can offer. Shown as a neutral "–".
+            // Keep this worker alive — it still has queued letters to do.
+            emptyLetters += 1;
+            setLetterStatus(job.letter, 'empty');
+            continue;
+          }
+          let savedHere = 0;
+          const saveOne = (f: { word: string; meaning: string; example: string; translation: string }) =>
+            saveWord({
+              word: f.word,
+              meaning: f.meaning,
+              exampleSentence: f.example,
+              sentenceTranslation: f.translation,
+              notes: '',
+              difficulty: 'medium',
+              isFrequentlyForgotten: false,
+              learningStatus: 'not_learned',
+              cefrLevel: level,
+              letterKey: job.letter,
+            }, { languageCode: language.code, level, letterKey: job.letter }, 'ai');
+          for (const f of fresh) {
+            try {
+              await saveOne(f);
+              added += 1;
+              savedHere += 1;
+            } catch {
+              // The gateway's WAF occasionally drops single requests
+              // mid-burst (seen live: one word insert and one activity log
+              // out of hundreds). One quiet retry after a short pause
+              // usually gets it through.
+              await new Promise((r) => setTimeout(r, 1500));
+              try {
+                await saveOne(f);
+                added += 1;
+                savedHere += 1;
+              } catch { /* skip the failing word, keep the lesson going */ }
+            }
+          }
+          if (savedHere === 0) {
+            // The AI offered words but not one actually persisted — calling
+            // this letter "done" would lie about the workspace's contents.
+            failed += 1;
+            setLetterStatus(job.letter, 'failed');
+          } else {
+            setLetterStatus(job.letter, 'done');
+          }
+        } catch {
+          failed += 1;
+          setLetterStatus(job.letter, 'failed');
+          // One failed letter must not kill this worker — keep going.
+          continue;
+        }
+      }
+    };
+    try {
+      await Promise.all([worker(), worker(), worker()]);
+      if (lessonRunRefs.cancel.current) {
+        toast(t('overview.lessonCancelled', 'Lesson stopped — {n} words added. Run “Make my lesson” again to continue.', { n: added }));
+      } else if (added === 0 && failed > 0 && emptyLetters === 0) {
+        toast.error(t('overview.lessonNone', 'The AI could not build a lesson — try again'));
+      } else {
+        toast.success(emptyLetters > 0
+          ? `${t('overview.lessonReady', '{level} lesson ready — {n} new words today', { n: added + poolAdded, level })} · ${emptyLetters} ${t('overview.lettersNoWords', 'letters had no common words')}`
+          : t('overview.lessonReady', '{level} lesson ready — {n} new words today', { n: added + poolAdded, level }));
+      }
+    } catch (err) {
+      toast.error(`${t('review.aiErr', 'AI request failed')} — ${err instanceof Error ? err.message : 'unknown error'}`);
+    } finally {
+      setLessonRun({ making: false });
+      // The run logged dozens of activity entries — pull the fresh list so
+      // Recent activity tells the real story without a page refresh.
+      void refreshActivity();
+    }
+  };
+
+  /** Live lesson-builder strip (pool note + per-letter chips) — shared by
+   *  the empty and non-empty Today's-learning states so streaming progress
+   *  is visible on a brand-new workspace too. */
+  const progressStrip = (poolNote || Object.keys(lessonStatus).length > 0) ? (
+    <div className="flex flex-wrap gap-1" aria-live="polite">
+      {poolNote ? (
+        <span className={cn(
+          'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold',
+          poolNote.endsWith('…') ? 'animate-pulse border-accent bg-accent-soft text-accent-strong' : 'border-accent bg-accent-soft text-accent-strong',
+        )}>
+          {poolNote}
+        </span>
+      ) : null}
+      {language.alphabet.filter((l) => lessonStatus[l.key]).map((l) => {
+        const st = lessonStatus[l.key];
+        return (
+          <span
+            key={l.key}
+            title={st === 'empty' ? t('overview.noWordsForLetter', 'No common words available for this letter') : undefined}
+            className={cn(
+              'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold',
+              st === 'making' && 'animate-pulse border-accent bg-accent-soft text-accent-strong',
+              st === 'done' && 'border-line bg-surface2 text-success-strong',
+              st === 'failed' && 'border-line bg-surface2 text-danger-strong',
+              st === 'empty' && 'border-line bg-surface2 text-fg3',
+              st === 'queued' && 'border-line bg-surface2 text-fg3',
+            )}
+          >
+            {l.key}
+            {st === 'making' ? ' ⟳' : st === 'done' ? ' ✓' : st === 'failed' ? ' !' : st === 'empty' ? ' –' : ''}
+          </span>
+        );
+      })}
+    </div>
+  ) : null;
+
+  // The lesson is "made" once every letter page holds its full "Words per
+  // day" count of today's words — counted at THIS card's level, not mixed
+  // across levels. Then the build button disables itself with a "created"
+  // label: nothing left to build today.
+  const todayByLetter = new Map<string, number>();
+  for (const w of todayWords) {
+    todayByLetter.set(w.letterKey, (todayByLetter.get(w.letterKey) ?? 0) + 1);
+  }
+  const allAtGoal = settings.dailyGoal > 0
+    && language.alphabet.every((l) => (todayByLetter.get(l.key) ?? 0) >= settings.dailyGoal);
+  // Today's goal as a TOTAL: the per-letter daily goal summed across the
+  // whole alphabet — the same sum the lesson builder works toward. The old
+  // headline compared the day's count against ONE letter's goal and read
+  // "reached" while most letters were still empty.
+  const totalGoal = settings.dailyGoal * language.alphabet.length;
+  // The gate, surfaced on the button itself: the LAST lesson at this level
+  // must be fully learned before a new one builds — every unlearned word
+  // from earlier days, plus today's AI-added ones (manual captures of
+  // today don't block; the AI proof is the same one the Read button uses).
+  // Anchored to the last lesson, not the calendar's yesterday: a lesson
+  // made today or left unlearned days ago holds the ladder just the same.
+  const prevUnlearned = levelWords.filter((w) => w.learningStatus !== 'learned' && w.learningDate < today);
+  const gateWords = [
+    ...prevUnlearned,
+    ...(lessonMade ? todayWords.filter((w) => w.learningStatus !== 'learned') : []),
+  ];
+  const gateBlocked = gateWords.length > 0;
+  const makingLabel = t('overview.makingLesson', 'Making {level} lesson… ({completed}/{total})', {
+    level,
+    completed: Object.values(lessonStatus).filter((s) => s === 'done').length,
+    total: Object.keys(lessonStatus).length,
+  });
+  const makeLabel = t('overview.makeMyLesson', 'Make my today’s lesson');
+  const hasFailed = Object.values(lessonStatus).includes('failed');
+  const makeButton = making ? (
+    <Button onClick={() => void makeMyLesson()} disabled>
+      <Sparkles className="h-4 w-4" />
+      {makingLabel}
+    </Button>
+  ) : allAtGoal ? (
+    <Button onClick={() => void makeMyLesson()} disabled>
+      <Sparkles className="h-4 w-4" />
+      {t('overview.todayLessonCreated', 'Today’s lesson created')}
+    </Button>
+  ) : gateBlocked ? (
+    <Button onClick={() => setGate({ variant: 'incomplete', words: gateWords })}>
+      <Lock className="h-4 w-4" />
+      {makeLabel}
+    </Button>
+  ) : (
+    <Button onClick={() => void makeMyLesson()}>
+      <Sparkles className="h-4 w-4" />
+      {hasFailed ? t('overview.tryAgain', 'Try again') : makeLabel}
+    </Button>
+  );
+  const cancelButton = making ? (
+    <Button variant="ghostDanger" onClick={cancelLesson}>
+      {t('overview.cancelLesson', 'Cancel')}
+    </Button>
+  ) : null;
+  /** A locked level never generates — the hint names the prerequisite and
+   *  what is still missing, exactly like the sidebar's explainer. */
+  const lockedHint = (
+    <span
+      className="flex items-center gap-2 text-[13px] text-fg2"
+      title={blocker ? blockerHint(blocker, t) : undefined}
+    >
+      <Lock className="h-4 w-4 shrink-0 text-fg3" />
+      {blocker ? blockerStory(blocker, level, t) : null}
+    </span>
+  );
+  const builderAction = locked || targetMet
+    ? (targetMet
+      ? (
+        <span className="flex items-center gap-2 text-[13px] text-fg2">
+          <Sparkles className="h-4 w-4 shrink-0 text-fg3" />
+          {t('overview.levelTargetMet', 'Level target reached — every target word learned')}
+        </span>
+      )
+      : lockedHint)
+    : (<>{makeButton}{cancelButton}</>);
+
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          {t('overview.todayTitle', 'Today’s learning')}
+          <span
+            title={target > 0
+              ? (remainingAtLevel > 0
+                ? t('overview.todayRemainingProgress', 'Today’s words at this level — {remaining} still to learn toward the target', { remaining: fmt(remainingAtLevel) })
+                : t('overview.levelTargetMet', 'Level target reached — every target word learned'))
+              : t('overview.lessonLevelTitle', 'Today’s lesson level')}
+            className="inline-flex items-center rounded-md bg-accent-soft px-1.5 py-0.5 align-middle text-[11px] font-bold tracking-wide text-accent-strong"
+          >
+            {level}
+            {target > 0 ? (
+              <span className="font-semibold opacity-80">
+                &nbsp;·&nbsp;{remainingAtLevel > 0 ? `${fmt(todayWords.length)}/${fmt(remainingAtLevel)}` : '✓'}
+              </span>
+            ) : null}
+          </span>
+        </CardTitle>
+        <span className="flex flex-wrap items-center justify-end gap-x-3 text-[13px] text-fg2">
+          {target > 0 ? (
+            <span title={t('overview.levelTargetTitle', 'The word target set for this level in Settings')}>
+              {t('overview.levelTargetLabel', 'Level Target')}: <strong className="font-semibold text-fg">{fmt(target)}</strong>
+            </span>
+          ) : null}
+          <span>{formatDateLong(today, uiLanguage)}</span>
+        </span>
+      </CardHeader>
+      {empty ? (
+        <EmptyState
+          icon={<BookOpen className="h-[22px] w-[22px]" />}
+          title={t('overview.noWordsTitle', 'No words yet')}
+          text={t('overview.noWordsText', 'Capture your first words in My words — a lesson builds from them.')}
+          action={(
+            <div className="flex flex-col items-center gap-3">
+              {progressStrip ? <div className="flex justify-center">{progressStrip}</div> : null}
+              <div className="flex flex-wrap justify-center gap-2.5">
+                {builderAction}
+              </div>
+            </div>
+          )}
+        />
+      ) : (
+        <>
+          <div className="flex flex-col gap-2 pb-2.5">
+            <div className="flex items-baseline gap-2.5 text-[14.5px]">
+              <strong>
+                {todayWords.length === 1
+                  ? t('overview.wordTodayOne', '{n} word added today', { n: fmt(todayWords.length) })
+                  : t('overview.wordTodayMany', '{n} words added today', { n: fmt(todayWords.length) })}
+              </strong>
+              <span className="text-fg2">
+                {totalGoal > 0 && todayWords.length >= totalGoal
+                  ? t('overview.goalReached', 'Daily goal of {n} reached', { n: fmt(totalGoal) })
+                  : t('overview.goal', 'Daily goal: {n}', { n: fmt(totalGoal) })}
+              </span>
+            </div>
+            <Progress value={todayWords.length} max={totalGoal} success={totalGoal > 0 && todayWords.length >= totalGoal} />
+          </div>
+          {progressStrip}
+          <div className="flex flex-wrap gap-2.5 border-t border-dashed border-line pt-2.5">
+            {builderAction}
+            {readTodayBtn}
+            {/* Compact analytics: the last 14 days of words learned, today's
+                bar in accent, tooltips carry the breakdown. */}
+            <div className="ml-auto self-center hidden md:block">
+              <AnalyticsStrip
+                today={today}
+                dailyGoal={settings.dailyGoal}
+                words={mine}
+                reviews={reviews}
+                studySec={settings.studyTime?.[language.code] ?? {}}
+                locale={uiLanguage}
+              />
+            </div>
+          </div>
+        </>
+      )}
+
+      {gate ? (
+        <LessonGateModal
+          variant={gate.variant}
+          level={level}
+          unlearned={gate.variant === 'incomplete' ? gate.words : undefined}
+          questions={gate.variant === 'quiz' ? gate.questions : undefined}
+          onAllLearned={() => {
+            const latest = levelWords.reduce<string>((m, w) => (w.learningDate > m ? w.learningDate : m), '');
+            const quizWords = levelWords.filter((w) => w.learningDate === latest && w.learningStatus === 'learned');
+            if (quizWords.length > 0) {
+              setGate({ variant: 'quiz', questions: buildGateQuiz(quizWords, quizWords) });
+            } else {
+              lessonRunRefs.gatePassed.current[level] = latest;
+              setGate(null);
+              void makeMyLesson();
+            }
+          }}
+          onPass={() => {
+            const latest = levelWords.reduce<string>((m, w) => (w.learningDate > m ? w.learningDate : m), '');
+            lessonRunRefs.gatePassed.current[level] = latest;
+            setGate(null);
+            void makeMyLesson();
+          }}
+          onClose={() => setGate(null)}
+        />
+      ) : null}
+
+      {reading ? (
+        <DayReading
+          open={reading}
+          onOpenChange={setReading}
+          words={todayWords}
+          language={language}
+          title={t('read.title', 'Read today’s words')}
+          dateLabel={formatDateLong(today, uiLanguage)}
+        />
+      ) : null}
+
+      {/* Locked reading: the lesson-first explainer — a quiet modal, not a
+          toast, so the rule lands with the weight it deserves. "Got it"
+          closes it and the learner is right back in the flow. */}
+      {readLockedOpen ? (
+        <Dialog open={readLockedOpen} onOpenChange={setReadLockedOpen}>
+          <DialogContent size="sm">
+            <DialogHeader
+              title={t('read.lockedTitle', 'Make today’s lesson first')}
+              onClose={() => setReadLockedOpen(false)}
+            />
+            <DialogBody>
+              <div className="flex items-center gap-3.5">
+                <LessonFirstCartoon />
+                <p className="text-[13.5px] leading-relaxed text-fg2">
+                  {t('read.lockedBody', 'The reading page shows today’s lesson words. Once the lesson is built, this button opens straight into them — word by word, with meanings and examples.')}
+                </p>
+              </div>
+            </DialogBody>
+            <DialogFooter className="justify-end">
+              <Button onClick={() => setReadLockedOpen(false)}>
+                {t('action.gotIt', 'Got it')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </Card>
+  );
+}

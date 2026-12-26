@@ -14,6 +14,25 @@ import { Input, Textarea } from '@/components/ui/input';
 import { submitFeedback } from '@/services/db';
 import { Button } from '@/components/ui/button';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
+import { CEFR_ORDER, CURRICULUM_LEVEL_TARGETS } from '@/lib/levels';
+import { getCefrLevel } from '@/config/languages';
+import { fmt } from '@/utils/format';
+import { LEVEL_FOCUS } from '@/components/learning/LevelTargetsDialog';
+
+/** The per-level target ladder shown on the public page — the same single
+ *  source the app's serial ladder reads, with running cumulative totals. */
+const TARGET_ROWS = (() => {
+  let cumulative = 0;
+  return CEFR_ORDER.map((level) => {
+    cumulative += CURRICULUM_LEVEL_TARGETS[level];
+    return {
+      level,
+      target: CURRICULUM_LEVEL_TARGETS[level],
+      cumulative,
+      label: getCefrLevel(level)?.label ?? level,
+    };
+  });
+})();
 
 /** The Lexora brand mark, verbatim — the same one the sidebar carries. */
 function BrandMark({ size = 26 }: { size?: number }) {
@@ -83,6 +102,7 @@ export default function LandingPage() {
     { id: 'features', label: t('site.navFeatures', 'Features') },
     { id: 'languages', label: t('site.navLanguages', 'Languages') },
     { id: 'how', label: t('site.navHow', 'How it works') },
+    { id: 'targets', label: t('site.navTargets', 'Level targets') },
     { id: 'pricing', label: t('site.navPricing', 'Pricing') },
     { id: 'feedback', label: t('site.navFeedback', 'Feedback') },
   ];
@@ -333,6 +353,37 @@ export default function LandingPage() {
             </div>
           ))}
         </div>
+      </section>
+
+      {/* ------------------------------ targets ------------------------------ */}
+      <section id="targets" className="mx-auto max-w-[1100px] px-5 py-16 max-md:py-12">
+        <h2 className="text-[28px] font-bold tracking-tight">{t('site.targetsTitle', 'A clear goal for every level')}</h2>
+        <p className="mt-2.5 max-w-[62ch] text-[14.5px] leading-relaxed text-fg2">
+          {t('targets.intro', 'CEFR describes what you can do at each level — it sets no official word counts. Lexio follows widely used curriculum estimates, so every level has a clear goal.')}
+        </p>
+        <div className="mt-8 grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
+          {TARGET_ROWS.map((r) => (
+            <div key={r.level} className="rounded-card border border-line bg-surface p-5 transition-transform hover:-translate-y-1">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-[22px] min-w-8 items-center justify-center rounded-md bg-surface2 px-1.5 text-[11px] font-bold tracking-wide text-fg2">
+                  {r.level}
+                </span>
+                <span className="min-w-0 truncate text-[14px] font-bold">{t(`level.${r.level}`, r.label)}</span>
+                <span className="ml-auto shrink-0 text-right">
+                  <span className="block text-[19px] font-bold leading-none tabular-nums">{fmt(r.target)}</span>
+                  <span className="block text-[10.5px] text-fg3">{t('targets.newAtLevel', 'new words at this level')}</span>
+                </span>
+              </div>
+              <p className="mt-3 text-[13px] leading-relaxed text-fg2">{t(`levelFocus.${r.level}`, LEVEL_FOCUS[r.level])}</p>
+              <p className="mt-2.5 border-t border-dashed border-line pt-2.5 text-[12px] tabular-nums text-fg3">
+                {t('targets.totalByLevel', '{n} in total by this level', { n: fmt(r.cumulative) })}
+              </p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-5 max-w-[80ch] text-[12.5px] leading-relaxed text-fg3">
+          {t('targets.note', 'Word counts vary across research and frameworks — these are practical learning targets, not an official CEFR assessment.')}
+        </p>
       </section>
 
       {/* ------------------------------- pricing ----------------------------- */}

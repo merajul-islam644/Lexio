@@ -26,8 +26,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { useUiStore } from "@/store/useUiStore";
 import { useAvatarSrc } from "@/hooks/useAvatarSrc";
 import { useLevelSummaries } from "@/hooks/useLetterCounts";
-import { computeLevelAccess, type LevelBlocker } from "@/lib/levels";
-import { fmt } from "@/utils/format";
+import { blockerHint, blockerStory, computeLevelAccess, type LevelBlocker } from "@/lib/levels";
 import { useLocalization } from "@/lib/i18n/LocalizationProvider";
 import {
   Dialog,
@@ -133,15 +132,7 @@ export function Sidebar({
           <div className="flex items-center gap-3.5">
             <LevelStepsCartoon />
             <p className="text-[13.5px] leading-relaxed text-fg2">
-              {t(
-                "sidebar.lockedModalBody",
-                "To learn {level}, finish {prev} first — {need} more words and it unlocks. Levels move in order: A1 → A2 → B1 → …",
-                {
-                  level: lockedModal.level,
-                  prev: lockedModal.blocker.level,
-                  need: fmt(lockedModal.blocker.need),
-                },
-              )}
+              {blockerStory(lockedModal.blocker, lockedModal.level, t)}
             </p>
           </div>
         </DialogBody>
@@ -451,21 +442,11 @@ export function Sidebar({
                 {isLocked ? (
                   <span
                     className="flex items-center justify-end text-fg3"
-                    title={
-                      blocker
-                        ? t(
-                            "overview.lockedHint",
-                            "{need} more words at {prev} to unlock {level}",
-                            {
-                              need: blocker.need,
-                              prev: blocker.level,
-                              level: level.id,
-                            },
-                          )
-                        : t("sidebar.levelLocked", "Complete {level} first", {
-                            level: level.id,
-                          })
-                    }
+                    title={blocker
+                      ? blockerHint(blocker, t)
+                      : t("sidebar.levelLocked", "Complete {level} first", {
+                          level: level.id,
+                        })}
                   >
                     <Lock className="h-3.5 w-3.5" />
                   </span>

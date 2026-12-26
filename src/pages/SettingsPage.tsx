@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import { toast } from 'sonner';
@@ -34,7 +34,6 @@ export default function SettingsPage() {
 
       <div className="flex flex-col gap-4">
         <GoalSection />
-        <TargetsSection />
         <ScheduleSection />
         <LanguagesSection languages={languages} onNavigate={navigate} />
         <AiGatewaySection />
@@ -76,58 +75,6 @@ function GoalSection() {
           }}
         >
           {saving ? t('words.saving', 'Saving…') : t('settings.saveGoal', 'Save goal')}
-        </Button>
-      </div>
-    </Section>
-  );
-}
-
-function TargetsSection() {
-  const settings = useAppStore((s) => s.settings);
-  const updateSettings = useAppStore((s) => s.updateSettings);
-  const { t } = useLocalization();
-  const inputs = useRef<Record<string, HTMLInputElement | null>>({});
-  const [saving, setSaving] = useState(false);
-
-  return (
-    <Section title={t('settings.targetsTitle', 'Level targets')} desc={t('settings.targetsDesc', 'Optional personal word-count targets per CEFR level. Without a target, level pages show counts only.')}>
-      <div className="grid grid-cols-3 gap-x-6 gap-y-3 max-md:grid-cols-2">
-        {(['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const).map((level) => (
-          <div key={level} className="flex max-w-[160px] flex-col gap-1.5">
-            <Label htmlFor={`target-${level}`} className="gap-2">
-              <span className="inline-flex h-[22px] min-w-8 items-center justify-center rounded-md bg-surface2 px-1.5 text-[11px] font-bold tracking-wide text-fg2">{level}</span>
-              <span className="text-xs font-normal text-fg2">{t('settings.targetWords', 'words')}</span>
-            </Label>
-            <Input
-              id={`target-${level}`}
-              ref={(n) => { inputs.current[level] = n; }}
-              type="number"
-              min={0}
-              placeholder="—"
-              defaultValue={settings.levelTargets[level] ? String(settings.levelTargets[level]) : ''}
-            />
-          </div>
-        ))}
-      </div>
-      <div className="mt-3">
-        <Button
-          disabled={saving}
-          onClick={async () => {
-            const next: Record<string, number> = {};
-            for (const [level, el] of Object.entries(inputs.current)) {
-              const v = parseInt(el?.value ?? '', 10);
-              if (v > 0) next[level] = v;
-            }
-            setSaving(true);
-            try {
-              await updateSettings({ levelTargets: next });
-              toast(t('settings.targetsSavedToast', 'Targets saved'));
-            } finally {
-              setSaving(false);
-            }
-          }}
-        >
-          {saving ? t('words.saving', 'Saving…') : t('settings.saveTargets', 'Save targets')}
         </Button>
       </div>
     </Section>

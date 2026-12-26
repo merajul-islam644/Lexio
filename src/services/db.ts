@@ -8,7 +8,7 @@
  */
 import { isPersistent } from './storage';
 import { data } from './blocks-data';
-import { findExistingCapture } from '@/lib/levels';
+import { findExistingCapture, CURRICULUM_LEVEL_TARGETS } from '@/lib/levels';
 import { todayInTZ, addDaysStr, computeStreak, isValidTimeZone, isValidDateStr, localTimeZone } from '@/utils/dates';
 import { nextReview, SRS_DEFAULTS, buildQueue } from '@/utils/srs';
 import { getLanguage, isCefrLevel, isValidLetter } from '@/config/languages';
@@ -21,7 +21,7 @@ import type {
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
   dailyGoal: 5,
-  levelTargets: {},
+  levelTargets: { ...CURRICULUM_LEVEL_TARGETS },
   srs: { ...SRS_DEFAULTS },
   expandedDates: {},
   studyTime: {},
@@ -164,7 +164,9 @@ export async function readSettings(): Promise<AppSettings> {
     ...s,
     theme,
     srs: { ...SRS_DEFAULTS, ...(s.srs ?? {}) },
-    levelTargets: { ...(s.levelTargets ?? {}) },
+    // The curriculum targets are fixed — stored levelTargets values from
+    // before the Settings section was removed are deliberately not read back.
+    levelTargets: { ...CURRICULUM_LEVEL_TARGETS },
     expandedDates: { ...(s.expandedDates ?? {}) },
     studyTime: { ...(s.studyTime ?? {}) },
   };

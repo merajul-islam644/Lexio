@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { CalendarDays, ChevronDown } from 'lucide-react';
+import { CalendarDays, ChevronDown, Info } from 'lucide-react';
 import { getCefrLevel, getLanguage, isCefrLevel } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { useLevelSummaries } from '@/hooks/useLetterCounts';
@@ -9,6 +9,8 @@ import { formatDateLong, formatDateMedium, todayInTZ } from '@/utils/dates';
 import { LangMark, StatChip } from '@/components/ui/badge';
 import { DayReading } from '@/components/learning/DayReading';
 import { LetterGrid } from '@/components/learning/LetterGrid';
+import { TodayLearningCard } from '@/components/learning/TodayLearningCard';
+import { LevelTargetsDialog, LEVEL_FOCUS } from '@/components/learning/LevelTargetsDialog';
 import { Progress } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -29,6 +31,7 @@ export default function LevelPage() {
   const settings = useAppStore((s) => s.settings);
   const { t, language: uiLanguage } = useLocalization();
   const [readingDate, setReadingDate] = useState<string | null>(null);
+  const [targetsInfoOpen, setTargetsInfoOpen] = useState(false);
 
   // Hooks must run unconditionally — validate after.
   const summaries = useLevelSummaries(words, langParam ?? '');
@@ -78,6 +81,9 @@ export default function LevelPage() {
           {level} — {t(`level.${level}`, levelMeta?.label ?? level)}
         </h1>
         <p className="mt-1 text-[14px] text-fg2">{t(`levelDesc.${level}`, levelMeta?.description ?? '')}</p>
+        <p className="mt-1.5 max-w-[720px] text-[13px] leading-relaxed text-fg2">
+          {t(`levelFocus.${level}`, LEVEL_FOCUS[level])}
+        </p>
         <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
           <StatChip><strong>{summary.total}</strong>&nbsp;{summary.total === 1 ? t('letter.savedCountOne', 'word saved') : t('letter.savedCountMany', 'words saved')}</StatChip>
           <StatChip><strong>{summary.learned}</strong>&nbsp;{t('letter.learnedTail', 'learned')}</StatChip>
@@ -87,6 +93,16 @@ export default function LevelPage() {
               {t('levelPage.targetPct', '{pct}% of {target} target', { pct, target })}
             </StatChip>
           ) : null}
+          <button
+            type="button"
+            onClick={() => setTargetsInfoOpen(true)}
+            aria-label={t('targets.aboutLink', 'About these targets')}
+            title={t('targets.aboutLink', 'About these targets')}
+            className="inline-flex h-[38px] items-center gap-2 rounded-btn border border-line bg-surface px-3 text-[13.5px] font-medium text-fg2 transition-colors hover:bg-surface2 hover:text-fg"
+          >
+            <Info className="h-4 w-4" />
+            <span className="hidden md:inline">{t('targets.aboutLink', 'About these targets')}</span>
+          </button>
           {dayOptions.length > 0 ? (
             <div className="ml-auto">
               <DayPicker dates={dayOptions} locale={locale} onPick={setReadingDate} />
@@ -94,6 +110,10 @@ export default function LevelPage() {
           ) : null}
         </div>
       </div>
+
+      {/* The daily lesson surface, scoped to THIS level: today's words here,
+          the daily-goal progress and this level's own lesson builder. */}
+      <TodayLearningCard language={lang} level={level} empty={summary.total === 0} className="mb-6" />
 
       <LetterGrid language={lang} level={level} summary={summary} />
 
@@ -108,6 +128,10 @@ export default function LevelPage() {
             : t('read.titleDate', 'Words from {date}', { date: readingLabel })}
           dateLabel={readingLabel}
         />
+      ) : null}
+
+      {targetsInfoOpen ? (
+        <LevelTargetsDialog onClose={() => setTargetsInfoOpen(false)} />
       ) : null}
     </section>
   );

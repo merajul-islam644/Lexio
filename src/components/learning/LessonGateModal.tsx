@@ -129,7 +129,7 @@ export function LessonGateModal({ variant, level, unlearned = [], questions = []
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent size="lg">
         <DialogHeader onClose={onClose} title={variant === 'incomplete'
-          ? t('overview.gateTitle', 'Finish yesterday’s lesson first')
+          ? t('overview.gateTitle', 'Finish previous lesson first')
           : level
             ? t('overview.gateQuizTitleLevel', 'Quick check — then your {level} lesson unlocks', { level })
             : t('overview.gateQuizTitle', 'Quick check — then today’s lesson unlocks')} />
@@ -137,7 +137,7 @@ export function LessonGateModal({ variant, level, unlearned = [], questions = []
           {variant === 'incomplete' ? (
             <>
               <p className="text-[13.5px] text-fg2">
-                {t('overview.gateIncompleteText', '{n} word(s) from yesterday’s lesson still need to be marked as learned.', { n: remaining.length })}
+                {t('overview.gateIncompleteText', '{n} word(s) from the previous lesson still need to be marked as learned.', { n: remaining.length })}
               </p>
               <div className="mt-2.5 flex flex-col divide-y divide-dashed divide-line rounded-xl border border-line">
                 {/* Every word keeps its row in place — marking only flips the

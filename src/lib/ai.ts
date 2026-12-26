@@ -247,7 +247,9 @@ export async function chatJson<T>(schema: z.ZodType<T>, messages: ChatMessage[],
   };
   let lastError: unknown = null;
   let lastRaw = '';
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // Three attempts, not two: small gateways misformat JSON often enough that
+  // one extra round with the bad answer shown turns most flaky runs good.
+  for (let attempt = 0; attempt < 3; attempt++) {
     const round = attempt === 0
       ? strict
       : [...strict, { role: 'assistant' as const, content: String(lastRaw).slice(0, 800) }, {

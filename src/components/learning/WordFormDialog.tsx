@@ -478,9 +478,9 @@ export function WordFormDialog() {
             {isEdit ? <DeleteWordButton wordId={wordForm.word?.id ?? ''} word={wordForm.word?.word ?? ''} onDone={closeWordForm} /> : null}
           </div>
           <div className="flex gap-2.5">
-            <Button variant="secondary" onClick={closeWordForm}>{t('common.cancel', 'Cancel')}</Button>
+            <Button variant="secondary" onClick={closeWordForm}>{t('cancel', 'Cancel')}</Button>
             <Button type="submit" form="word-form" disabled={isSubmitting || Boolean(dupMessage)}>
-              {isSubmitting ? t('common.saving', 'Saving…') : isEdit ? t('common.saveChanges', 'Save changes') : t('common.saveWord', 'Save word')}
+              {isSubmitting ? t('saving', 'Saving…') : isEdit ? t('saveChanges', 'Save changes') : t('saveWord', 'Save word')}
             </Button>
           </div>
         </DialogFooter>

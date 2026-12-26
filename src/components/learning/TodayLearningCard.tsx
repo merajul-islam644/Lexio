@@ -6,7 +6,7 @@
  * live lesson-builder strip and the level-scoped actions.
  *
  * The builder follows the same rules on every surface — plan gate first,
- * yesterday's gate for THIS level (each level's pass is remembered
+ * the last-lesson gate for THIS level (each level's pass is remembered
  * separately), My-words placement before generation, per-letter AI workers
  * with live status chips — and the run state lives in shared refs
  * (lib/lessonRun) so a run started on one page stays cancellable and
@@ -160,19 +160,16 @@ export function TodayLearningCard({ language, level, empty = false, className }:
       toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'));
       return;
     }
-    // Gate: the LAST lesson must be finished before a new one builds —
-    // every unlearned word from earlier days plus today's AI-added ones is
-    // marked learned first; once they are all learned, the quick check
-    // stands between the learner and the build (once per lesson, per
-    // session). Anchored to the last lesson, NOT the calendar's yesterday:
-    // a lesson made today or left unlearned days ago holds just the same.
+    // Gate: the LAST lesson must be finished before a new one builds — its
+    // unlearned words (plus today's AI-added ones) get marked learned
+    // first; once they are all learned, the quick check stands between the
+    // learner and the build (once per lesson, per session).
     if (gateWords.length > 0) {
-      setGate({ variant: 'incomplete', words: gateWords });
+      setGate({ variant: 'incomplete', words: gateList });
       return;
     }
-    const latestLessonDate = levelWords.reduce<string>((m, w) => (w.learningDate > m ? w.learningDate : m), '');
-    const quizWords = levelWords.filter((w) => w.learningDate === latestLessonDate && w.learningStatus === 'learned');
-    if (quizWords.length > 0 && lessonRunRefs.gatePassed.current[level] !== latestLessonDate) {
+    const quizWords = gateLesson.filter((w) => w.learningStatus === 'learned');
+    if (quizWords.length > 0 && lessonRunRefs.gatePassed.current[level] !== lastLessonDate) {
       setGate({ variant: 'quiz', questions: buildGateQuiz(quizWords, quizWords) });
       return;
     }
@@ -449,18 +446,23 @@ export function TodayLearningCard({ language, level, empty = false, className }:
   // headline compared the day's count against ONE letter's goal and read
   // "reached" while most letters were still empty.
   const totalGoal = settings.dailyGoal * language.alphabet.length;
-  // The gate, surfaced on the button itself: the LAST lesson at this level
-  // must be fully learned before a new one builds — every unlearned word
-  // from earlier days, plus today's AI-added ones (manual captures of
-  // today don't block; the AI proof is the same one the Read button uses).
-  // Anchored to the last lesson, not the calendar's yesterday: a lesson
-  // made today or left unlearned days ago holds the ladder just the same.
-  const prevUnlearned = levelWords.filter((w) => w.learningStatus !== 'learned' && w.learningDate < today);
-  const gateWords = [
-    ...prevUnlearned,
-    ...(lessonMade ? todayWords.filter((w) => w.learningStatus !== 'learned') : []),
+  // The gate anchors to the LESSON — the latest learning day at this level,
+  // plus today's AI-added words once a lesson is being built. That unit is
+  // what the gate shows, counts and blocks with: read it top to bottom with
+  // its learned/unlearned breakdown, mark it learned, pass the check, done.
+  // Stray unlearned words from older days stay on their letter pages for
+  // manual learning instead of holding every future lesson hostage.
+  const lastLessonDate = levelWords.reduce<string>(
+    (m, w) => (w.learningDate < today && w.learningDate > m ? w.learningDate : m),
+    '',
+  );
+  const gateLesson = [
+    ...(lastLessonDate ? levelWords.filter((w) => w.learningDate === lastLessonDate) : []),
+    ...(lessonMade ? todayWords : []),
   ];
+  const gateWords = gateLesson.filter((w) => w.learningStatus !== 'learned');
   const gateBlocked = gateWords.length > 0;
+  const gateList = gateLesson;
   const makingLabel = t('overview.makingLesson', 'Making {level} lesson… ({completed}/{total})', {
     level,
     completed: Object.values(lessonStatus).filter((s) => s === 'done').length,
@@ -479,7 +481,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
       {t('overview.todayLessonCreated', 'Today’s lesson created')}
     </Button>
   ) : gateBlocked ? (
-    <Button onClick={() => setGate({ variant: 'incomplete', words: gateWords })}>
+    <Button onClick={() => setGate({ variant: 'incomplete', words: gateList })}>
       <Lock className="h-4 w-4" />
       {makeLabel}
     </Button>
@@ -601,22 +603,22 @@ export function TodayLearningCard({ language, level, empty = false, className }:
         <LessonGateModal
           variant={gate.variant}
           level={level}
-          unlearned={gate.variant === 'incomplete' ? gate.words : undefined}
+          words={gate.variant === 'incomplete' ? gate.words : undefined}
+          language={language}
+          dateLabel={t('overview.gateMeta', 'Previous lesson')}
           questions={gate.variant === 'quiz' ? gate.questions : undefined}
           onAllLearned={() => {
-            const latest = levelWords.reduce<string>((m, w) => (w.learningDate > m ? w.learningDate : m), '');
-            const quizWords = levelWords.filter((w) => w.learningDate === latest && w.learningStatus === 'learned');
+            const quizWords = gateLesson.filter((w) => w.learningStatus === 'learned');
             if (quizWords.length > 0) {
               setGate({ variant: 'quiz', questions: buildGateQuiz(quizWords, quizWords) });
             } else {
-              lessonRunRefs.gatePassed.current[level] = latest;
+              lessonRunRefs.gatePassed.current[level] = lastLessonDate;
               setGate(null);
               void makeMyLesson();
             }
           }}
           onPass={() => {
-            const latest = levelWords.reduce<string>((m, w) => (w.learningDate > m ? w.learningDate : m), '');
-            lessonRunRefs.gatePassed.current[level] = latest;
+            lessonRunRefs.gatePassed.current[level] = lastLessonDate;
             setGate(null);
             void makeMyLesson();
           }}

@@ -7,7 +7,7 @@ import { ArrowLeftRight, Equal, Eye, EyeOff, Plus, X } from 'lucide-react';
 import type { CefrLevel, LanguageCatalogEntry, OppositePairRecord } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
-import { Dialog, DialogBody, DialogContent, DialogPrimitive } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogPrimitive } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
 export interface PairReadingProps {
@@ -145,6 +145,12 @@ export function PairReading({ open, onOpenChange, pairs, language, title }: Pair
             ))}
           </article>
         </DialogBody>
+        {/* Same footer affordance as the day reading and the lesson gate. */}
+        <DialogFooter className="justify-end">
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            {t('action.cancel', 'Cancel')}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

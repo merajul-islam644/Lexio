@@ -27,6 +27,8 @@ export interface DayReadingProps {
   /** Dialog heading — callers phrase it for today vs a past day. */
   title: string;
   dateLabel: string;
+  /** False hides the per-word Mark-as-learned buttons (see ReadingPage). */
+  showMarkLearned?: boolean;
 }
 
 interface LetterGroup {
@@ -60,13 +62,16 @@ export interface ReadingPageProps {
   dateLabel: string;
   /** The italic hint under the heading — defaults to the read-top-to-bottom hint. */
   hint?: string;
+  /** False hides the per-word Mark-as-learned buttons (the reading is
+   *  view-only; the learned ✓ and the progress strip stay). */
+  showMarkLearned?: boolean;
   /** Rendered at the end of the header row — the hosting dialog's close button. */
   headerExtra?: ReactNode;
 }
 
 /** The book page itself — no Dialog of its own; hosts it inside whatever
  *  dialog mounts it (DayReading's own modal, or the lesson gate's). */
-export function ReadingPage({ words, language, title, dateLabel, hint, headerExtra }: ReadingPageProps) {
+export function ReadingPage({ words, language, title, dateLabel, hint, showMarkLearned = true, headerExtra }: ReadingPageProps) {
   const { t } = useLocalization();
   const editWord = useAppStore((s) => s.editWord);
   const openWordForm = useAppStore((s) => s.openWordForm);
@@ -236,24 +241,28 @@ export function ReadingPage({ words, language, title, dateLabel, hint, headerExt
                       ) : null}
                     </div>
                     <div className="shrink-0 pt-0.5">
-                      <Button
-                        size="xs"
-                        variant={learned ? 'ghost' : 'secondary'}
-                        disabled={markingId === w.id || learned}
-                        aria-pressed={learned}
-                        className={learned ? 'border border-success-soft bg-success-soft text-success-strong' : undefined}
-                        title={learned
-                          ? t('status.learned', 'Learned')
-                          : t('letter.markLearned', 'Mark as learned')}
-                        onClick={() => void markLearned(w)}
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        {learned
-                          ? t('status.learned', 'Learned')
-                          : markingId === w.id
-                            ? t('words.saving', 'Saving…')
+                      {showMarkLearned ? (
+                        <Button
+                          size="xs"
+                          variant={learned ? 'ghost' : 'secondary'}
+                          disabled={markingId === w.id || learned}
+                          aria-pressed={learned}
+                          className={learned ? 'border border-success-soft bg-success-soft text-success-strong' : undefined}
+                          title={learned
+                            ? t('status.learned', 'Learned')
                             : t('letter.markLearned', 'Mark as learned')}
-                      </Button>
+                          onClick={() => void markLearned(w)}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          {learned
+                            ? t('status.learned', 'Learned')
+                            : markingId === w.id
+                              ? t('words.saving', 'Saving…')
+                              : t('letter.markLearned', 'Mark as learned')}
+                        </Button>
+                      ) : learned ? (
+                        <CheckCircle2 className="h-5 w-5 text-success-strong" aria-label={t('status.learned', 'Learned')} />
+                      ) : null}
                     </div>
                   </div>
                 );
@@ -271,7 +280,7 @@ export function ReadingPage({ words, language, title, dateLabel, hint, headerExt
   );
 }
 
-export function DayReading({ open, onOpenChange, words, language, title, dateLabel }: DayReadingProps) {
+export function DayReading({ open, onOpenChange, words, language, title, dateLabel, showMarkLearned }: DayReadingProps) {
   const { t } = useLocalization();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -283,6 +292,7 @@ export function DayReading({ open, onOpenChange, words, language, title, dateLab
           language={language}
           title={title}
           dateLabel={dateLabel}
+          showMarkLearned={showMarkLearned}
           headerExtra={
             <DialogPrimitive.Close
               aria-label="Close dialog"

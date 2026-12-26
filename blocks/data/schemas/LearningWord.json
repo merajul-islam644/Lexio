@@ -132,6 +132,19 @@
       "defaultValue": null
     },
     {
+      "name": "topic",
+      "type": "String",
+      "isArray": false,
+      "enumValues": [],
+      "isPIIData": false,
+      "isUniqueData": false,
+      "description": "Topic label assigned by the AI organizer ('' until sorted)",
+      "requiredOn": "None",
+      "fields": [],
+      "validationRule": null,
+      "defaultValue": null
+    },
+    {
       "name": "learningDate",
       "type": "String",
       "isArray": false,

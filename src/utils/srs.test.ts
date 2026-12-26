@@ -10,7 +10,7 @@ function word(overrides: Partial<LearningWord> = {}): LearningWord {
     id: 'w1', userId: 'u1', languageCode: 'de', cefrLevel: 'A1', letterKey: 'A',
     word: 'Apfel', meaning: 'apple', exampleSentence: '', sentenceTranslation: '',
     difficulty: 'easy', isFrequentlyForgotten: false, learningStatus: 'learning',
-    notes: '', learningDate: addDaysStr(today, -1), srsStreak: 0,
+    notes: '', topic: '', learningDate: addDaysStr(today, -1), srsStreak: 0,
     createdAt: '2026-12-22T00:00:00Z', updatedAt: '2026-12-22T00:00:00Z',
     ...overrides,
   };
@@ -88,13 +88,13 @@ describe('queueReason — why a word needs attention', () => {
   });
 });
 
-describe('buildQueue — ranked by reason, then newest first', () => {
-  it('orders forgotten → due → hard → new, newest date first within a reason', () => {
-    const forgotten = word({ id: 'f', isFrequentlyForgotten: true, learningDate: '2026-12-01' });
-    const due = word({ id: 'd', learningDate: '2026-12-01' });
-    const dueNewer = word({ id: 'd2', learningDate: '2026-12-05' });
-    const hard = word({ id: 'h', difficulty: 'hard', learningDate: '2026-12-10' });
-    const fresh = word({ id: 'n', learningDate: '2026-12-20' });
+describe('buildQueue — alphabetical by word', () => {
+  it('sorts every queued word A→Z regardless of reason', () => {
+    const forgotten = word({ id: 'f', word: 'Abend', isFrequentlyForgotten: true, learningDate: '2026-12-01' });
+    const due = word({ id: 'd', word: 'Auto', learningDate: '2026-12-01' });
+    const dueNewer = word({ id: 'd2', word: 'Arbeit', learningDate: '2026-12-05' });
+    const hard = word({ id: 'h', word: 'Buch', difficulty: 'hard', learningDate: '2026-12-10' });
+    const fresh = word({ id: 'n', word: 'Zeit', learningDate: '2026-12-20' });
     const queue = buildQueue(
       [fresh, hard, dueNewer, forgotten, due],
       new Map([

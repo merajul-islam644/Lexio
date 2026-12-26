@@ -137,17 +137,19 @@ export default function SearchPage() {
   }, [q, semantic, aiOk, filtered]);
 
   const results = useMemo(() => {
+    let list = filtered;
     if (semantic) {
       if (!aiMatches) return [];
-      return filtered.filter((w) => aiMatches[w.id] !== undefined);
+      list = list.filter((w) => aiMatches[w.id] !== undefined);
+    } else {
+      const needle = q.trim().toLowerCase();
+      if (needle) {
+        list = list.filter((w) =>
+          [w.word, w.meaning, w.exampleSentence, w.notes].some((f) => (f || '').toLowerCase().includes(needle)));
+      }
     }
-    let list = filtered;
-    const needle = q.trim().toLowerCase();
-    if (needle) {
-      list = list.filter((w) =>
-        [w.word, w.meaning, w.exampleSentence, w.notes].some((f) => (f || '').toLowerCase().includes(needle)));
-    }
-    return list;
+    // Dictionary order — alphabetical by word, like every other list.
+    return [...list].sort((a, b) => a.word.localeCompare(b.word));
   }, [semantic, aiMatches, filtered, q]);
 
   // Any change to query/filters/matches/page size sends the reader back to page 1.

@@ -10,7 +10,7 @@ import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import type { CefrLevel, LearningWord } from '@/types';
 import { StatChip } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { EmptyState, Skeleton } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/card';
 import { DailyAccordion, groupByDate } from '@/components/learning/DailyAccordion';
 import { WordCard } from '@/components/learning/WordCard';
 import NotFoundPage from './NotFoundPage';
@@ -31,7 +31,6 @@ export default function LetterPage() {
 
   const [visibleCount, setVisibleCount] = useState(INITIAL_DATES);
   const [flashId, setFlashId] = useState<string | null>(null);
-  const [booted, setBooted] = useState(false);
   const wordRefs = useRef(new Map<string, HTMLDivElement>());
 
   const lang = getLanguage(langParam);
@@ -75,25 +74,19 @@ export default function LetterPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deepLinkId, valid, groups.length]);
 
-  // Ensure today's section is expanded on first visit (persisted afterwards).
-  useEffect(() => {
-    if (!valid || !profile || booted) return;
-    const key = `${lang?.code}|${levelParam}|${letterKey}`;
-    if (!(key in settings.expandedDates)) {
-      const initial = groups.some((g) => g.date === today) ? [today] : [];
-      void setDateSectionExpanded(key, today, initial.includes(today)).then(() => setBooted(true));
-    } else {
-      setBooted(true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [valid, profile, groups.length]);
-
   if (!valid || !profile || !lang || !levelParam) {
     return <NotFoundPage language={langParam} level={levelParam} letter={letterKey} />;
   }
 
   const stateKey = `${lang.code}|${levelParam}|${letterKey}`;
-  const expandedSet = new Set(settings.expandedDates[stateKey] ?? (groups.some((g) => g.date === today) ? [today] : []));
+  // Single-open accordion, same rule as the topics rows: all dates start
+  // collapsed and only the MOST RECENTLY opened date stays open — the
+  // stored list keeps its entries in open order, so the last one is the
+  // visible row and opening another date closes this one. Adding a word
+  // still auto-opens today's row (the store appends it), and deep links
+  // expand their target the same way.
+  const storedDates = settings.expandedDates[stateKey] ?? [];
+  const expandedSet = new Set(storedDates.length ? [storedDates[storedDates.length - 1]] : []);
   const learnedCount = letterWords.filter((w) => w.learningStatus === 'learned').length;
 
   const locale = uiLanguage;
@@ -123,13 +116,7 @@ export default function LetterPage() {
         </div>
       </div>
 
-      {!booted ? (
-        <div className="flex flex-col gap-3" role="status" aria-label={t('letter.loading', 'Loading')}>
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-        </div>
-      ) : letterWords.length === 0 && groups.length === 1 ? (
+      {letterWords.length === 0 && groups.length === 1 ? (
         <EmptyState
           icon={<BookOpen className="h-[22px] w-[22px]" />}
           title={t('letter.emptyTitle', 'No words under {letter} yet', { letter: letterDisplay })}

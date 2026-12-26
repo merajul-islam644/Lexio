@@ -134,12 +134,16 @@ export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind })
   );
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return saved.filter((r) => {
+    const hits = saved.filter((r) => {
       if (levelFilter && r.cefrLevel !== levelFilter) return false;
       if (!q) return true;
       return [r.word, r.opposite, r.wordMeaning, r.oppositeMeaning, r.wordExample, r.oppositeExample]
         .some((f) => (f || '').toLowerCase().includes(q));
     });
+    // Dictionary order: alphabetically by the pair's first word, then its
+    // opposite — the same A→Z rule the topics rows follow.
+    return [...hits].sort((a, b) =>
+      a.word.localeCompare(b.word) || a.opposite.localeCompare(b.opposite));
   }, [saved, query, levelFilter]);
   const hasFilters = Boolean(query.trim() || levelFilter);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -303,7 +307,7 @@ export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind })
       <Sparkles className="h-4 w-4" />
       {busy
         ? progress
-          ? t('opposites.savingProgress', 'Saving {done}/{total}…', { done: progress.done, total: progress.total })
+          ? t('opposites.savingProgressLive', 'Saving… {done}/{total}', { done: progress.done, total: progress.total })
           : t('opposites.generating', 'Thinking…')
         : saved.length > 0
           ? t('opposites.regenerate', 'Regenerate')

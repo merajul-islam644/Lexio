@@ -20,7 +20,7 @@ import type {
 
 type BlockRow = Record<string, unknown> & { ItemId?: string };
 
-const words = blocksClient.data.collection<BlockRow>('LearningWord', { fields: ['languageCode','cefrLevel','letterKey','word','meaning','exampleSentence','sentenceTranslation','difficulty','learningStatus','notes','learningDate','isFrequentlyForgotten','srsStreak'] });
+const words = blocksClient.data.collection<BlockRow>('LearningWord', { fields: ['languageCode','cefrLevel','letterKey','word','meaning','exampleSentence','sentenceTranslation','difficulty','learningStatus','notes','topic','learningDate','isFrequentlyForgotten','srsStreak'] });
 const reviews = blocksClient.data.collection<BlockRow>('WordReview', { fields: ['wordId','rating','reviewedAt','nextReviewAt'] });
 const languages = blocksClient.data.collection<BlockRow>('LearningLanguage', { fields: ['languageCode','languageName','isActive'] });
 const profiles = blocksClient.data.collection<BlockRow>('UserProfile', { fields: ['displayName','email','avatarUrl','timeZone','preferredSupportLanguage'] });
@@ -134,6 +134,7 @@ export function mapWord(r: BlockRow, userId: string): LearningWord {
     isFrequentlyForgotten: Boolean(r.isFrequentlyForgotten),
     learningStatus: (r.learningStatus as LearningWord['learningStatus']) ?? 'not_learned',
     notes: String(r.notes ?? ''),
+    topic: String(r.topic ?? ''),
     learningDate: String(r.learningDate ?? ''),
     srsStreak: Number(r.srsStreak ?? 0),
     createdAt: sys.created(r),

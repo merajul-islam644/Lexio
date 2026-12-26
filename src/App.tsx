@@ -14,6 +14,7 @@ import LetterPage from '@/pages/LetterPage';
 import MyWordsPage from '@/pages/MyWordsPage';
 import ReviewPage from '@/pages/ReviewPage';
 import OppositesPage from '@/pages/OppositesPage';
+import TopicsPage from '@/pages/TopicsPage';
 import GrammarPage from '@/pages/GrammarPage';
 import GrammarChapterPage from '@/pages/GrammarChapterPage';
 import SearchPage from '@/pages/SearchPage';
@@ -138,6 +139,7 @@ function MainApp() {
             <Route path="/my-words" element={<MyWordsPage />} />
             <Route path="/opposites" element={<OppositesPage mode="antonym" />} />
             <Route path="/synonyms" element={<OppositesPage mode="synonym" />} />
+            <Route path="/topics" element={<TopicsPage />} />
             <Route path="/review" element={<ReviewPage />} />
             {/* Grammar has no landing page — /grammar lands on the first topic. */}
             <Route path="/grammar" element={<Navigate to="/grammar/basic-foundation" replace />} />

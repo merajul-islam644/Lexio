@@ -43,6 +43,9 @@ export interface LearningWord {
   isFrequentlyForgotten: boolean;
   learningStatus: LearningStatus;
   notes: string;
+  /** Topic label the AI organizer assigned — '' until "Words by topic"
+   *  sorts the word; also '' on rows written before the field existed. */
+  topic: string;
   /** Date-only 'YYYY-MM-DD' in the learner's timezone. Immutable on edit. */
   learningDate: string;
   srsStreak: number;

@@ -7,7 +7,7 @@ function word(overrides: Partial<LearningWord> = {}): LearningWord {
     id: 'w1', userId: 'u1', languageCode: 'de', cefrLevel: 'A1', letterKey: 'A',
     word: 'Apfel', meaning: 'apple', exampleSentence: '', sentenceTranslation: '',
     difficulty: 'easy', isFrequentlyForgotten: false, learningStatus: 'learning',
-    notes: '', learningDate: '2026-12-22', srsStreak: 0,
+    notes: '', topic: '', learningDate: '2026-12-22', srsStreak: 0,
     createdAt: '2026-12-22T00:00:00Z', updatedAt: '2026-12-22T00:00:00Z',
     ...overrides,
   };

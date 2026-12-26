@@ -75,7 +75,7 @@ interface AppState {
   openWordForm(target: WordFormTarget): void;
   closeWordForm(): void;
   saveWord(values: WordFormValues, target: WordFormTarget, source?: 'ai' | 'user'): Promise<LearningWord>;
-  editWord(id: string, patch: Partial<LearningWord> & Partial<WordFormValues>): Promise<LearningWord>;
+  editWord(id: string, patch: Partial<LearningWord> & Partial<WordFormValues>, opts?: { quiet?: boolean }): Promise<LearningWord>;
   deleteWord(id: string): Promise<void>;
   submitReview(word: LearningWord, rating: RecallRating): Promise<void>;
   addPoolWord(input: { languageCode: string; word: string; meaning?: string; exampleSentence?: string; sentenceTranslation?: string; source: 'user' | 'ai'; cefrLevel?: string; letterKey?: string; difficulty?: string; notes?: string }): Promise<PoolWord>;
@@ -382,7 +382,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     return word;
   },
 
-  async editWord(id, patch) {
+  async editWord(id, patch, opts) {
     const profile = get().profile;
     if (!profile) throw new db.DataError('No profile');
     planGate(get());
@@ -391,7 +391,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     // the store's original createdAt keeps every ordering exactly where it
     // was, so an edit never visually moves a word.
     const existing = get().words.find((w) => w.id === id);
-    const updated = await db.updateWord(profile.id, id, patch);
+    const updated = await db.updateWord(profile.id, id, patch, opts);
     const stable = existing ? { ...updated, createdAt: existing.createdAt } : updated;
     set((s) => ({ words: sortWords(s.words.map((w) => (w.id === id ? stable : w))) }));
     return updated;

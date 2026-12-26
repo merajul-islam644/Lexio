@@ -17,6 +17,7 @@ import {
   Search,
   Sprout,
   Settings,
+  Tags,
   X,
 } from "lucide-react";
 import { CEFR_LEVELS, getLanguage } from "@/config/languages";
@@ -288,6 +289,18 @@ export function Sidebar({
             <Combine className="h-[17px] w-[17px]" strokeWidth={1.75} />
           </NavLink>
           <NavLink
+            to="/topics"
+            title={t("nav.wordTopics", "Words by topic")}
+            className={({ isActive }) =>
+              cn(
+                "flex h-10 w-10 items-center justify-center rounded-btn text-fg2 no-underline hover:bg-surface2 hover:text-fg",
+                isActive && "bg-accent-soft text-accent-strong",
+              )
+            }
+          >
+            <Tags className="h-[17px] w-[17px]" strokeWidth={1.75} />
+          </NavLink>
+          <NavLink
             to="/search"
             title={t("nav.wordFinder", "Word finder")}
             className={({ isActive }) =>
@@ -543,6 +556,17 @@ export function Sidebar({
             <Combine />
           </span>
           <span className="flex-1">{t("nav.synonyms", "Synonyms")}</span>
+        </NavLink>
+        <NavLink
+          to="/topics"
+          className={({ isActive }) =>
+            cn(rowClasses, "text-fg", isActive && activeRowClasses)
+          }
+        >
+          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]">
+            <Tags />
+          </span>
+          <span className="flex-1">{t("nav.wordTopics", "Words by topic")}</span>
         </NavLink>
         <NavLink
           to="/search"

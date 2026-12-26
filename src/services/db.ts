@@ -309,6 +309,7 @@ export async function createWord(userId: string, timeZone: string, input: WordFo
     isFrequentlyForgotten: input.isFrequentlyForgotten,
     learningStatus: input.learningStatus,
     notes: normalize(input.notes),
+    topic: '',
     learningDate,
     srsStreak: 0,
   };
@@ -334,7 +335,7 @@ export async function createWord(userId: string, timeZone: string, input: WordFo
   return createdWord;
 }
 
-export async function updateWord(userId: string, id: string, patch: Partial<LearningWord>): Promise<LearningWord> {
+export async function updateWord(userId: string, id: string, patch: Partial<LearningWord>, opts: { quiet?: boolean } = {}): Promise<LearningWord> {
   // The get-by-id read can briefly return a hollow row (ItemId present,
   // data fields still empty — the gateway's read race). Spreading that
   // into the update would wipe the real row's fields with empty strings,
@@ -351,7 +352,7 @@ export async function updateWord(userId: string, id: string, patch: Partial<Lear
 
   if (patch.word !== undefined) next.word = normalize(patch.word) || prev.word;
   if (patch.meaning !== undefined) next.meaning = normalize(patch.meaning) || prev.meaning;
-  for (const f of ['exampleSentence', 'sentenceTranslation', 'notes'] as const) {
+  for (const f of ['exampleSentence', 'sentenceTranslation', 'notes', 'topic'] as const) {
     if (patch[f] !== undefined) next[f] = normalize(patch[f]);
   }
   if (patch.difficulty) next.difficulty = patch.difficulty;
@@ -383,15 +384,20 @@ export async function updateWord(userId: string, id: string, patch: Partial<Lear
     difficulty: next.difficulty,
     learningStatus: next.learningStatus,
     notes: next.notes,
+    topic: next.topic,
     learningDate: next.learningDate,
     isFrequentlyForgotten: next.isFrequentlyForgotten,
     srsStreak: next.srsStreak,
   });
-  await logActivity(userId, { type: 'word_updated', wordId: next.id, languageCode: next.languageCode, detail: next.word });
-  // A learned mark is its own milestone — log it separately so Recent
-  // activity tells the real story (the key + meta icon already exist).
-  if (next.learningStatus === 'learned' && prev.learningStatus !== 'learned') {
-    await logActivity(userId, { type: 'word_learned', wordId: next.id, languageCode: next.languageCode, detail: next.word });
+  // Quiet writes (the topic organizer's bulk pass) skip the activity log —
+  // sorting three hundred words must not flood Recent activity.
+  if (!opts.quiet) {
+    await logActivity(userId, { type: 'word_updated', wordId: next.id, languageCode: next.languageCode, detail: next.word });
+    // A learned mark is its own milestone — log it separately so Recent
+    // activity tells the real story (the key + meta icon already exist).
+    if (next.learningStatus === 'learned' && prev.learningStatus !== 'learned') {
+      await logActivity(userId, { type: 'word_learned', wordId: next.id, languageCode: next.languageCode, detail: next.word });
+    }
   }
   return next;
 }

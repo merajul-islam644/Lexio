@@ -8,15 +8,17 @@ import { getCefrLevel, getLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { useUiStore } from '@/store/useUiStore';
 import { buildQueue, QUEUE_REASONS } from '@/utils/srs';
-import { blockerHint, computeLevelAccess } from '@/lib/levels';
+import { blockerHint, blockerStory, computeLevelAccess, type LevelBlocker } from '@/lib/levels';
 import { latestReviewMap } from '@/services/db';
 import { computeStreak, daysSinceEpoch, formatDateLong, greetingKey, hourInTZ, todayInTZ } from '@/utils/dates';
 import { fmt, fmtDuration, timeAgo } from '@/utils/format';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
-import type { ActivityType, QueueReason } from '@/types';
+import type { ActivityType, CefrLevel, QueueReason } from '@/types';
 import { Badge, LangMark } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, EmptyState, Progress } from '@/components/ui/card';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
+import { LevelStepsCartoon } from '@/components/common/ModalCartoons';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { AiCoachCard } from '@/components/common/AiCoachCard';
 import { SwitcherHint } from '@/components/common/SwitcherHint';
@@ -67,6 +69,9 @@ export default function Overview() {
   const openPlans = useUiStore((s) => s.openPlans);
   const ent = useEntitlements();
   const [targetsInfoOpen, setTargetsInfoOpen] = useState(false);
+  // Clicking a LOCKED level row never navigates — it opens the same
+  // explainer the sidebar shows (cartoon + what is still missing).
+  const [lockedModal, setLockedModal] = useState<{ level: CefrLevel; blocker: LevelBlocker } | null>(null);
   const timeLabels = {
     justNow: t('time.justNow', 'just now'),
     minAgo: t('time.minAgo', '{n}m ago'),
@@ -257,12 +262,8 @@ export default function Overview() {
                 const meta = getCefrLevel(level);
                 const target = settings.levelTargets[level] ?? 0;
                 const blocker = access.blockerFor(level);
-                return (
-                  <Link
-                    key={level}
-                    to={`/language/${lang.code}/${level}`}
-                    className="grid grid-cols-[40px_minmax(0,1fr)_160px_150px] items-center gap-3 rounded-btn px-2.5 py-2 no-underline transition-colors hover:bg-surface2 max-md:grid-cols-[40px_minmax(0,1fr)_auto]"
-                  >
+                const row = (
+                  <>
                     <span className="inline-flex h-[22px] min-w-8 items-center justify-center rounded-md bg-surface2 px-1.5 text-[11px] font-bold tracking-wide text-fg2">
                       {level}
                     </span>
@@ -290,6 +291,26 @@ export default function Overview() {
                     ) : (
                       <span className="text-right text-xs text-fg2 max-md:hidden">{t('overview.noTarget', 'No target')}</span>
                     )}
+                  </>
+                );
+                // A locked row never navigates — the click opens the same
+                // explainer modal the sidebar shows; unlocked rows Link.
+                return blocker ? (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => setLockedModal({ level, blocker })}
+                    className="grid w-full grid-cols-[40px_minmax(0,1fr)_160px_150px] items-center gap-3 rounded-btn px-2.5 py-2 text-left transition-colors hover:bg-surface2 max-md:grid-cols-[40px_minmax(0,1fr)_auto]"
+                  >
+                    {row}
+                  </button>
+                ) : (
+                  <Link
+                    key={level}
+                    to={`/language/${lang.code}/${level}`}
+                    className="grid grid-cols-[40px_minmax(0,1fr)_160px_150px] items-center gap-3 rounded-btn px-2.5 py-2 no-underline transition-colors hover:bg-surface2 max-md:grid-cols-[40px_minmax(0,1fr)_auto]"
+                  >
+                    {row}
                   </Link>
                 );
               })}
@@ -377,6 +398,35 @@ export default function Overview() {
 
       {targetsInfoOpen ? (
         <LevelTargetsDialog onClose={() => setTargetsInfoOpen(false)} />
+      ) : null}
+
+      {lockedModal ? (
+        <Dialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setLockedModal(null);
+          }}
+        >
+          <DialogContent size="sm">
+            <DialogHeader
+              title={t('sidebar.lockedModalTitle', 'Complete {level} first', { level: lockedModal.blocker.level })}
+              onClose={() => setLockedModal(null)}
+            />
+            <DialogBody>
+              <div className="flex items-center gap-3.5">
+                <LevelStepsCartoon />
+                <p className="text-[13.5px] leading-relaxed text-fg2">
+                  {blockerStory(lockedModal.blocker, lockedModal.level, t)}
+                </p>
+              </div>
+            </DialogBody>
+            <DialogFooter className="justify-end">
+              <Button onClick={() => setLockedModal(null)}>
+                {t('action.gotIt', 'Got it')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       ) : null}
     </section>
   );

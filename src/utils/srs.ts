@@ -57,9 +57,9 @@ export function queueReason(word: LearningWord, latest: WordReview | undefined, 
   return null;
 }
 
-const REASON_ORDER: Record<QueueReason, number> = { forgotten: 0, due: 1, hard: 2, new: 3 };
-
-/** Ranked review queue for a set of words + latest-review map. */
+/** The review queue — every word that needs attention, alphabetically by
+ *  word text (the same dictionary order as topics and the pair lists); the
+ *  reason badge on each item still says why it is here. */
 export function buildQueue(
   words: LearningWord[],
   latest: Map<string, WordReview>,
@@ -70,7 +70,6 @@ export function buildQueue(
     const reason = queueReason(w, latest.get(w.id), todayStr);
     if (reason) queue.push({ word: w, reason });
   }
-  queue.sort((a, b) =>
-    REASON_ORDER[a.reason] - REASON_ORDER[b.reason] || b.word.learningDate.localeCompare(a.word.learningDate));
+  queue.sort((a, b) => a.word.word.localeCompare(b.word.word));
   return queue;
 }

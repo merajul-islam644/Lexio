@@ -16,6 +16,7 @@
  * resolves once with the full text instead of streaming deltas.
  */
 import { z } from 'zod';
+import { BlocksApiError } from '@seliseblocks/client';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { blocksClient } from '@/lib/blocks/client';
 import { blocksConfig } from '@/lib/blocks/config';
@@ -107,15 +108,29 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
   let raw: unknown;
   try {
     raw = await withWaitCap(
-      blocksClient.http.external(`${AI_FN_BASE}/api/fn/${HOSTED_AI_FUNCTION_ID}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-blocks-key': blocksConfig.xBlocksKey },
-        body: JSON.stringify({
-          messages,
-          maxTokens: opts.maxTokens,
-          temperature: opts.temperature,
-        }),
-      }),
+      (async () => {
+        // The fn app scales to zero when idle (free plan); the first call
+        // after idle fails fast with 503 FN_WAKING/FN_UNAVAILABLE while pods
+        // boot. Those never ran anything — wait a little and try again,
+        // twice, before surfacing the error to the learner.
+        for (let attempt = 0; ; attempt++) {
+          try {
+            return await blocksClient.http.external(`${AI_FN_BASE}/api/fn/${HOSTED_AI_FUNCTION_ID}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-blocks-key': blocksConfig.xBlocksKey },
+              body: JSON.stringify({
+                messages,
+                maxTokens: opts.maxTokens,
+                temperature: opts.temperature,
+              }),
+            });
+          } catch (err) {
+            const cold = err instanceof BlocksApiError && err.status === 503;
+            if (!cold || attempt === 2) throw err;
+            await new Promise((r) => setTimeout(r, attempt === 0 ? 3000 : 8000));
+          }
+        }
+      })(),
       opts,
       'The gateway',
     );

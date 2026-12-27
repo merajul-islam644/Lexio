@@ -1,9 +1,10 @@
 /**
  * AI assist layer — every AI feature in the app funnels through here.
  *
- * AI is hosted: calls go to the `ai-gateway` Blocks Logic function on the
- * central OS gateway (VITE_AI_FUNCTION_ID, base VITE_AI_FN_BASE, default
- * https://os.seliseblocks.com). The function attaches the real upstream key
+ * AI is hosted: calls go to the `ai-gateway` Blocks Logic function through
+ * the per-tenant fn endpoint — `${VITE_BLOCKS_API_URL}/fn/v4/ai-gateway`
+ * (the same blocksapi host the app already talks to, so the session cookie
+ * can authenticate it too). The function attaches the real upstream key
  * from the Blocks secret store, so the browser never sees a credential —
  * only the public project key (x-blocks-key) travels, and there is nothing
  * for the user to configure or maintain.
@@ -22,7 +23,6 @@ import { blocksClient } from '@/lib/blocks/client';
 import { blocksConfig } from '@/lib/blocks/config';
 
 const HOSTED_AI_FUNCTION_ID = import.meta.env.VITE_AI_FUNCTION_ID as string | undefined;
-const AI_FN_BASE = (import.meta.env.VITE_AI_FN_BASE as string | undefined)?.replace(/\/+$/, '') || 'https://os.seliseblocks.com';
 
 export function isAiConfigured(): boolean {
   return Boolean(HOSTED_AI_FUNCTION_ID);
@@ -115,7 +115,7 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
         // twice, before surfacing the error to the learner.
         for (let attempt = 0; ; attempt++) {
           try {
-            return await blocksClient.http.external(`${AI_FN_BASE}/api/fn/${HOSTED_AI_FUNCTION_ID}`, {
+            return await blocksClient.http.external(`${blocksConfig.apiUrl}/fn/v4/${HOSTED_AI_FUNCTION_ID}`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'x-blocks-key': blocksConfig.xBlocksKey },
               body: JSON.stringify({

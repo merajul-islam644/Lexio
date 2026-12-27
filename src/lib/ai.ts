@@ -1,54 +1,35 @@
 /**
  * AI assist layer — every AI feature in the app funnels through here.
  *
- * The gateway is the user's own OpenAI-compatible endpoint, configured in
- * Settings → AI Gateway and held in sessionStorage (`ll.aiGateway`), so the
- * key never reaches the Blocks database or a JSON export. Calls go straight
- * from the browser to the gateway — never through Blocks.
+ * AI is hosted: calls go to the `ai-gateway` Blocks Logic function on the
+ * central OS gateway (VITE_AI_FUNCTION_ID, base VITE_AI_FN_BASE, default
+ * https://os.seliseblocks.com). The function attaches the real upstream key
+ * from the Blocks secret store, so the browser never sees a credential —
+ * only the public project key (x-blocks-key) travels, and there is nothing
+ * for the user to configure or maintain.
+ *
+ * The function answers HTTP 200 with the envelope
+ *   { ok: true, status: 200, data: <chat completion> }  or
+ *   { ok: false, status: <code>, error: <message> }
+ * (plain-return contract — see functions-app/functions/ai-gateway.ts).
+ * Its run profile is 30 s / 128 MB, so answers arrive one-shot: chatStream
+ * resolves once with the full text instead of streaming deltas.
  */
-import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
+import { blocksClient } from '@/lib/blocks/client';
+import { blocksConfig } from '@/lib/blocks/config';
 
-const AI_STORAGE_KEY = 'll.aiGateway';
-const AI_CONFIG_EVENT = 'll-ai-config-changed';
-
-export interface AiGatewayConfig {
-  url: string;
-  apiKey: string;
-  model: string;
-}
-
-export function readAiGateway(): AiGatewayConfig | null {
-  try {
-    const raw = sessionStorage.getItem(AI_STORAGE_KEY);
-    if (!raw) return null;
-    const c: Partial<AiGatewayConfig> = { url: '', apiKey: '', model: '', ...JSON.parse(raw) };
-    if (!c.url || !c.apiKey || !c.model) return null;
-    return { url: c.url.replace(/\/+$/, ''), apiKey: c.apiKey, model: c.model };
-  } catch {
-    return null;
-  }
-}
+const HOSTED_AI_FUNCTION_ID = import.meta.env.VITE_AI_FUNCTION_ID as string | undefined;
+const AI_FN_BASE = (import.meta.env.VITE_AI_FN_BASE as string | undefined)?.replace(/\/+$/, '') || 'https://os.seliseblocks.com';
 
 export function isAiConfigured(): boolean {
-  return readAiGateway() !== null;
+  return Boolean(HOSTED_AI_FUNCTION_ID);
 }
 
-/** Settings dispatches this after saving the gateway, so open screens re-render. */
-export function notifyAiConfigChanged(): void {
-  try { window.dispatchEvent(new Event(AI_CONFIG_EVENT)); } catch { /* older browsers — ignore */ }
-}
-
-/** Reactive `isAiConfigured()` for show/hide decisions. */
+/** Build-time constant (the endpoint is wired at build, not at runtime). */
 export function useAiConfigured(): boolean {
-  const [ok, setOk] = useState(isAiConfigured());
-  useEffect(() => {
-    const fn = () => setOk(isAiConfigured());
-    window.addEventListener(AI_CONFIG_EVENT, fn);
-    return () => window.removeEventListener(AI_CONFIG_EVENT, fn);
-  }, []);
-  return ok;
+  return isAiConfigured();
 }
 
 /**
@@ -75,7 +56,8 @@ export interface ChatOptions {
   maxTokens?: number;
   temperature?: number;
   timeoutMs?: number;
-  /** Extra abort signal (e.g. a cancel button) — combined with the timeout. */
+  /** Extra abort signal (e.g. a cancel button) — stops the WAIT, the server
+   *  side still runs to its own 30 s limit. */
   signal?: AbortSignal;
   /** chatJson sets this: when content carries no braces but reasoning does,
    *  prefer the reasoning — thinking models sometimes leave the JSON there. */
@@ -84,113 +66,86 @@ export interface ChatOptions {
 
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
-/** One chat completion against the configured gateway; returns the message text. */
-export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Promise<string> {
-  const c = readAiGateway();
-  if (!c) throw new AiGatewayError('AI Gateway is not configured');
-  let res: Response;
-  try {
-    res = await fetch(`${c.url}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.apiKey}` },
-      body: JSON.stringify({
-        model: c.model,
-        messages,
-        max_tokens: opts.maxTokens ?? 1500,
-        temperature: opts.temperature ?? 0.4,
-      }),
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 30000),
-    });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    throw new AiGatewayError(/abort/i.test(msg) ? 'The gateway did not answer in time' : msg);
-  }
-  if (!res.ok) {
-    const detail = await res.text().then((x) => x.slice(0, 300)).catch(() => '');
-    throw new AiGatewayError(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`, res.status);
-  }
-  const data = await res.json().catch(() => null) as { choices?: { message?: { content?: string; reasoning_content?: string } }[] } | null;
-  const msg = data?.choices?.[0]?.message;
+/** `http.external` takes no signal and the run finishes server-side anyway,
+ *  so this races the wait against the caller's timeout/cancel. */
+function withWaitCap<T>(p: Promise<T>, opts: ChatOptions, what: string): Promise<T> {
+  const timerMs = opts.timeoutMs ?? 45000;
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new AiGatewayError(`${what} did not answer in time`)), timerMs);
+    const onAbort = () => { clearTimeout(timer); reject(new AiGatewayError('Generation stopped')); };
+    if (opts.signal) {
+      if (opts.signal.aborted) { clearTimeout(timer); reject(new AiGatewayError('Generation stopped')); return; }
+      opts.signal.addEventListener('abort', onAbort, { once: true });
+    }
+    p.then(
+      (v) => { clearTimeout(timer); opts.signal?.removeEventListener('abort', onAbort); resolve(v); },
+      (e) => {
+        clearTimeout(timer);
+        opts.signal?.removeEventListener('abort', onAbort);
+        reject(e instanceof AiGatewayError ? e : new AiGatewayError(e instanceof Error ? e.message : String(e)));
+      },
+    );
+  });
+}
+
+/** Pull the message text out of an OpenAI-shaped chat completion. Thinking
+ *  models sometimes spend everything on reasoning and leave the content
+ *  without the answer — the reasoning usually carries it. */
+function completionText(data: unknown, preferJson?: boolean): string {
+  const msg = (data as { choices?: { message?: { content?: string; reasoning_content?: string } }[] } | null)
+    ?.choices?.[0]?.message;
   let text = String(msg?.content ?? '').trim();
-  // Thinking models sometimes spend everything on reasoning and leave the
-  // content without the answer — the reasoning usually carries it.
   const reasoning = typeof msg?.reasoning_content === 'string' ? msg.reasoning_content.trim() : '';
   if (!text && reasoning) text = reasoning;
-  else if (opts.preferJson && text && !/[{[]/.test(text) && /[{[]/.test(reasoning)) text = reasoning;
+  else if (preferJson && text && !/[{[]/.test(text) && /[{[]/.test(reasoning)) text = reasoning;
+  return text;
+}
+
+/** One chat completion through the hosted ai-gateway; returns the message text. */
+export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Promise<string> {
+  if (!HOSTED_AI_FUNCTION_ID) throw new AiGatewayError('AI is not available in this build');
+  let raw: unknown;
+  try {
+    raw = await withWaitCap(
+      blocksClient.http.external(`${AI_FN_BASE}/api/fn/${HOSTED_AI_FUNCTION_ID}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-blocks-key': blocksConfig.xBlocksKey },
+        body: JSON.stringify({
+          messages,
+          maxTokens: opts.maxTokens,
+          temperature: opts.temperature,
+        }),
+      }),
+      opts,
+      'The gateway',
+    );
+  } catch (err) {
+    throw err instanceof AiGatewayError ? err : new AiGatewayError(err instanceof Error ? err.message : String(err));
+  }
+  // The envelope { ok, status, data | error }; tolerate a bare completion too.
+  let data: unknown = raw;
+  if (raw && typeof raw === 'object' && 'ok' in (raw as object)) {
+    const r = raw as { ok?: boolean; status?: number; data?: unknown; error?: string };
+    if (r.ok !== true) {
+      throw new AiGatewayError(r.error || `The gateway answered with status ${r.status ?? 'unknown'}`, typeof r.status === 'number' ? r.status : undefined);
+    }
+    data = r.data;
+  }
+  const text = completionText(data, opts.preferJson);
   if (!text) throw new AiGatewayError('The model returned an empty answer');
   return text;
 }
 
-/**
- * Streaming chat completion: same gateway, `stream: true` (SSE). Calls
- * `onDelta` with each content chunk as it arrives and resolves with the
- * full text. Falls back to a plain completion when the gateway answers
- * without an event stream (some gateways ignore `stream`).
- */
+/** Same endpoint, kept for the progressive-reading UIs: the hosted function
+ *  answers one-shot (30 s run cap), so this resolves once with the full text
+ *  and calls `onDelta` a single time. */
 export async function chatStream(
   messages: ChatMessage[],
   opts: ChatOptions = {},
   onDelta: (delta: string) => void = () => {},
 ): Promise<string> {
-  const c = readAiGateway();
-  if (!c) throw new AiGatewayError('AI Gateway is not configured');
-  let res: Response;
-  try {
-    res = await fetch(`${c.url}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.apiKey}` },
-      body: JSON.stringify({
-        model: c.model,
-        messages,
-        max_tokens: opts.maxTokens ?? 1500,
-        temperature: opts.temperature ?? 0.4,
-        stream: true,
-      }),
-      signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(opts.timeoutMs ?? 600000)]) : AbortSignal.timeout(opts.timeoutMs ?? 600000),
-    });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    throw new AiGatewayError(/abort/i.test(msg) ? 'Generation stopped' : msg);
-  }
-  if (!res.ok) {
-    const detail = await res.text().then((x) => x.slice(0, 300)).catch(() => '');
-    throw new AiGatewayError(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`, res.status);
-  }
-  // Gateways that ignore `stream` answer with a normal JSON completion.
-  if (!(res.headers.get('content-type') || '').includes('event-stream')) {
-    const data = await res.json().catch(() => null) as { choices?: { message?: { content?: string } }[] } | null;
-    const text = String(data?.choices?.[0]?.message?.content ?? '');
-    if (text) onDelta(text);
-    if (!text) throw new AiGatewayError('The model returned an empty answer');
-    return text;
-  }
-  const reader = res.body?.getReader();
-  if (!reader) throw new AiGatewayError('The gateway returned no stream');
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let full = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() ?? '';
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith('data:')) continue;
-      const payload = trimmed.slice(5).trim();
-      if (payload === '[DONE]') continue;
-      try {
-        const delta = JSON.parse(payload) as { choices?: { delta?: { content?: string } }[] } | null;
-        const piece = delta?.choices?.[0]?.delta?.content;
-        if (piece) {
-          full += piece;
-          onDelta(piece);
-        }
-      } catch { /* partial SSE line across chunk boundaries — keep going */ }
-    }
-  }
-  if (!full.trim()) throw new AiGatewayError('The model returned an empty answer');
+  const full = await chat(messages, opts);
+  onDelta(full);
   return full;
 }
 
@@ -235,7 +190,7 @@ function extractJson(text: string): unknown {
 
 /**
  * `chat()` for structured answers: appends a strict-JSON instruction, extracts
- * the JSON, validates with Zod — and retries once with the bad answer shown,
+ * the JSON, validates with Zod — and retries with the bad answer shown,
  * because small models drop the format surprisingly often.
  */
 export async function chatJson<T>(schema: z.ZodType<T>, messages: ChatMessage[], opts: ChatOptions = {}): Promise<T> {
@@ -247,8 +202,8 @@ export async function chatJson<T>(schema: z.ZodType<T>, messages: ChatMessage[],
   };
   let lastError: unknown = null;
   let lastRaw = '';
-  // Three attempts, not two: small gateways misformat JSON often enough that
-  // one extra round with the bad answer shown turns most flaky runs good.
+  // Three attempts: small models misformat JSON often enough that a round
+  // with the bad answer shown turns most flaky runs good.
   for (let attempt = 0; attempt < 3; attempt++) {
     const round = attempt === 0
       ? strict

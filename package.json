@@ -23,7 +23,7 @@
     "@radix-ui/react-progress": "^1.1.1",
     "@radix-ui/react-select": "^2.1.4",
     "@radix-ui/react-tabs": "^1.1.2",
-    "@seliseblocks/client": "^0.3.0",
+    "@seliseblocks/client": "^0.5.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",

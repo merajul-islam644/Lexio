@@ -3,10 +3,11 @@
  *
  * AI is hosted: calls go to the `ai-gateway` Blocks Logic function through
  * the per-tenant fn endpoint — `${VITE_BLOCKS_API_URL}/fn/v4/ai-gateway`
- * (the same blocksapi host the app already talks to, so the session cookie
- * can authenticate it too). The function attaches the real upstream key
- * from the Blocks secret store, so the browser never sees a credential —
- * only the public project key (x-blocks-key) travels, and there is nothing
+ * (the same blocksapi host the app already talks to). The function is
+ * signed-in-only: `http.send` carries the hosted-login session cookie
+ * (credentials: include, same registrable domain) plus the public project
+ * key, and the function attaches the real upstream key from the Blocks
+ * secret store — the browser never sees a credential, and there is nothing
  * for the user to configure or maintain.
  *
  * The function answers HTTP 200 with the envelope
@@ -17,7 +18,6 @@
  * resolves once with the full text instead of streaming deltas.
  */
 import { z } from 'zod';
-import { BlocksApiError } from '@seliseblocks/client';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { blocksClient } from '@/lib/blocks/client';
 import { blocksConfig } from '@/lib/blocks/config';
@@ -114,21 +114,28 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
         // boot. Those never ran anything — wait a little and try again,
         // twice, before surfacing the error to the learner.
         for (let attempt = 0; ; attempt++) {
-          try {
-            return await blocksClient.http.external(`${blocksConfig.apiUrl}/fn/v4/${HOSTED_AI_FUNCTION_ID}`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-blocks-key': blocksConfig.xBlocksKey },
-              body: JSON.stringify({
-                messages,
-                maxTokens: opts.maxTokens,
-                temperature: opts.temperature,
-              }),
-            });
-          } catch (err) {
-            const cold = err instanceof BlocksApiError && err.status === 503;
-            if (!cold || attempt === 2) throw err;
-            await new Promise((r) => setTimeout(r, attempt === 0 ? 3000 : 8000));
+          // http.send (not http.external) is what makes the signed-in gate
+          // work: it sends credentials: "include", so the hosted-login
+          // session cookie rides along and IAM-side identifies the caller.
+          // The URL shares the apiUrl origin, so the SDK's same-origin
+          // guard passes.
+          const res = await blocksClient.http.send(`${blocksConfig.apiUrl}/fn/v4/${HOSTED_AI_FUNCTION_ID}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-blocks-key': blocksConfig.xBlocksKey },
+            body: JSON.stringify({
+              messages,
+              maxTokens: opts.maxTokens,
+              temperature: opts.temperature,
+            }),
+          });
+          const body: unknown = await res.json().catch(() => undefined);
+          if (res.ok) return body;
+          const cold = res.status === 503;
+          if (!cold || attempt === 2) {
+            const detail = body && typeof body === 'object' && 'message' in body ? String((body as { message?: unknown }).message) : '';
+            throw new AiGatewayError(detail || `The gateway answered with status ${res.status}`, res.status);
           }
+          await new Promise((r) => setTimeout(r, attempt === 0 ? 3000 : 8000));
         }
       })(),
       opts,

@@ -1,5 +1,5 @@
 {
-  "visibility": "public",
+  "visibility": "signed-in",
   "triggers": [
     "http"
   ]

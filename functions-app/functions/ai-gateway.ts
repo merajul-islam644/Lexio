@@ -90,21 +90,39 @@ function validateRequest(body: any): { error?: string; messages?: ChatMessage[];
 
 /** @type {import("@seliseblocks/client/functions").FunctionHandler} */
 export default async function handler(input: any, ctx: any) {
-  // On this runtime `input` IS the parsed request body (no method/path
-  // envelope). A body-less call — e.g. a plain GET — doubles as the health
-  // check; a body with `messages` is a chat request.
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
+  // Transport surfaces differ: the os /api/fn gateway passes `input` as the
+  // parsed body object, while the per-tenant /fn/v4/ gateway (cookie
+  // authenticated) can hand it over as the raw JSON string or a wrapper.
+  // Normalise before validating; logs carry shapes only, never contents.
+  let body: any = input;
+  try {
+    if (typeof body === "string") body = JSON.parse(body);
+  } catch {
+    body = null;
+  }
+  if (body && typeof body === "object" && !Array.isArray(body) && !body.messages && body.body && typeof body.body === "object") {
+    body = body.body;
+  }
+
+  if (!body || typeof body !== "object" || Array.isArray(body) || !body.messages) {
+    // A body-less call doubles as the health check; a real chat body that
+    // still fails normalisation lands here too, and the shape log says why.
+    ctx?.log?.info?.("chat body not recognised", {
+      inputType: typeof input,
+      inputKeys: input && typeof input === "object" ? Object.keys(input).slice(0, 8) : null,
+      hasCtxRequest: Boolean(ctx?.request),
+    });
     return { ok: true, status: 200, data: { service: "ai-gateway", live: true } };
   }
 
-  const checked = validateRequest(input);
+  const checked = validateRequest(body);
   if (checked.error || !checked.messages) {
     return { ok: false, status: 400, error: checked.error ?? "invalid request" };
   }
 
-  const model = ALLOWED_MODELS.includes(input.body?.model) ? input.body.model : DEFAULT_MODEL;
-  const maxTokens = clampNumber(input.body?.maxTokens, 1, MAX_TOKENS_MAX - THINKING_HEADROOM, 1500);
-  const temperature = clampNumber(input.body?.temperature, 0, 2, 0.4);
+  const model = ALLOWED_MODELS.includes(body.model) ? body.model : DEFAULT_MODEL;
+  const maxTokens = clampNumber(body.maxTokens, 1, MAX_TOKENS_MAX - THINKING_HEADROOM, 1500);
+  const temperature = clampNumber(body.temperature, 0, 2, 0.4);
 
   const started = Date.now();
   const key = await resolveKey(ctx);

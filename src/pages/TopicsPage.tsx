@@ -12,7 +12,7 @@ import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { BookOpen, BookOpenText, CheckCircle2, ChevronDown, Sparkles, Tags } from 'lucide-react';
-import { getLanguage } from '@/config/languages';
+import { getLanguage, getSupportLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { chatJson, useAiConfigured, useAiOutputLanguage } from '@/lib/ai';
 import { normalizeWordKey } from '@/lib/levels';
@@ -28,6 +28,8 @@ import { useUiStore } from '@/store/useUiStore';
 import { cn } from '@/utils/cn';
 
 const CHUNK = 25;
+/** Words shown per expanded topic panel before its pager kicks in. */
+const WORDS_PER_PAGE = 10;
 const SAVE_PAUSE_MS = 400;
 const RETRY_PAUSE_MS = 1500;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -36,6 +38,28 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // models misformat long JSON (the AI-coach lesson) and a map is the most
 // token-efficient, hardest-to-break shape for N assignments.
 const topicSchema = z.record(z.string(), z.string());
+
+/** The word-detail fill: same fields the My words page's "Fill with AI"
+ *  generates, plus a memory-aid note and a difficulty verdict — everything
+ *  the topic rows display that a saved word may still be missing. */
+const detailSchema = z.object({
+  meaning: z.string().min(1),
+  exampleSentence: z.string().min(1),
+  sentenceTranslation: z.string().min(1),
+  notes: z.string().min(1),
+  difficulty: z.enum(['easy', 'medium', 'hard']),
+});
+
+/** "Easy" / "Medium" / "Hard" — the My words page's capitalized chip text. */
+function difficultyLabel(difficulty: LearningWord['difficulty']): string {
+  return difficulty ? difficulty.charAt(0).toUpperCase() + difficulty.slice(1) : '';
+}
+
+/** A word the organizer still has work for: meaning, example sentence or
+ *  the memory-aid note is missing. */
+function needsDetailFill(w: LearningWord): boolean {
+  return !w.meaning.trim() || !w.exampleSentence.trim() || !w.notes.trim();
+}
 
 /** The compare key for matching AI answers back to vocabulary words:
  *  normalizeWordKey (articles/case/punctuation) plus ß→ss — German models
@@ -76,8 +100,19 @@ export default function TopicsPage() {
   // the organizer's targets all read the filtered list, so "filter to A1,
   // then Organize" sorts only A1's unsorted words.
   const [levelFilter, setLevelFilter] = useState('');
+  // Topic rows paginate like My words — 10 per page by default, the
+  // selector growing to 20/50/100. The unsorted tail keeps its place
+  // below the rows on every page: it is the organizer's queue.
+  const [pageSize, setPageSize] = useState(10);
+  const [page, setPage] = useState(1);
+  // Words inside an expanded row page at WORDS_PER_PAGE per view — one
+  // counter per row key, clamped when the row's list shrinks. The page
+  // size is shared by every open row and selectable in each pager.
+  const [wordPages, setWordPages] = useState<Record<string, number>>({});
+  const [wordPageSize, setWordPageSize] = useState(WORDS_PER_PAGE);
 
   const lang = getLanguage(activeLanguageCode);
+  const support = getSupportLanguage(profile?.preferredSupportLanguage ?? 'en');
   const mine = useMemo(
     () => words.filter((w) => w.languageCode === (lang?.code ?? '')),
     [words, lang],
@@ -112,8 +147,22 @@ export default function TopicsPage() {
     return unorganized.filter((w) =>
       w.word.toLowerCase().includes(needle) || w.meaning.toLowerCase().includes(needle));
   }, [unorganized, searching, needle]);
+  const totalPages = Math.max(1, Math.ceil(filteredGroups.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const visibleGroups = filteredGroups.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   if (!profile || !lang) return null;
+
+  /** AI fill for one saved word — the My words "Fill with AI" flow, pointed
+   *  at lesson words: fills whatever detail the row is missing (meaning,
+   *  example, translation) and always adds a memory-aid note plus a
+   *  difficulty verdict for the chips. */
+  const aiFillFor = (w: LearningWord) => {
+    return chatJson(detailSchema, [
+      { role: 'system', content: `You help a ${lang.name} learner. Support language for explanations: ${support.name}.` },
+      { role: 'user', content: `For the ${lang.name} word "${w.word}" (CEFR ${w.cefrLevel}) give: meaning (in ${support.name}), exampleSentence (a natural everyday sentence in ${lang.name}), sentenceTranslation (of that sentence, in ${support.name}), notes (a one-line memory aid for the word, in ${support.name}), difficulty (easy, medium or hard for a learner at ${w.cefrLevel}). JSON object.` },
+    ], { maxTokens: 900, temperature: 0.4, timeoutMs: 90000 });
+  };
 
   /** The organizer: chunked AI scan (3 parallel workers, the lesson
    *  builder's pattern) proposes a topic per word, every proposal is
@@ -130,7 +179,7 @@ export default function TopicsPage() {
       toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'));
       return;
     }
-    if (unorganized.length === 0) {
+    if (unorganized.length === 0 && !filteredMine.some(needsDetailFill)) {
       toast(t('topics.noneToSort', 'Every word already has a topic'));
       return;
     }
@@ -199,32 +248,60 @@ export default function TopicsPage() {
         canonical.set(key, finalLabel);
         assignments.push({ word: w, topic: finalLabel });
       }
-      if (assignments.length === 0) {
+      if (assignments.length === 0 && !filteredMine.some(needsDetailFill)) {
         setErr(t('topics.noneFound', 'The AI could not sort these words — try again'));
         return;
+      }
+      // Words that already carry a topic but still miss details join the
+      // same pass — one button, one run, nothing left half-done.
+      const jobs: { word: LearningWord; topic?: string }[] = assignments.map(
+        (a) => ({ word: a.word, topic: a.topic }),
+      );
+      const jobIds = new Set(jobs.map((j) => j.word.id));
+      for (const w of filteredMine) {
+        if (!jobIds.has(w.id) && needsDetailFill(w)) jobs.push({ word: w });
       }
       // Persist with light pacing and one quiet retry per word — the
       // gateway's WAF has taught every bulk writer here the same dance.
       // Quiet = no activity log, so sorting 300 words floods nothing.
+      // A job missing details makes one extra gateway call first and
+      // writes topic + generated details together as a single save.
       let saved = 0;
       let failed = 0;
       let done = 0;
-      for (const { word, topic } of assignments) {
+      for (const { word, topic } of jobs) {
         if (!cancelRef.current) {
-          let savedOk = false;
-          for (const delay of [0, RETRY_PAUSE_MS]) {
-            if (delay) await sleep(delay);
+          const patch: Partial<LearningWord> = {};
+          if (topic) patch.topic = topic;
+          if (needsDetailFill(word)) {
             try {
-              await editWord(word.id, { topic }, { quiet: true });
-              saved += 1;
-              savedOk = true;
-              break;
-            } catch { /* one quiet retry, then honest failure */ }
+              const d = await aiFillFor(word);
+              if (!word.meaning.trim()) patch.meaning = d.meaning.trim();
+              if (!word.exampleSentence.trim()) patch.exampleSentence = d.exampleSentence.trim();
+              if (!word.sentenceTranslation.trim()) patch.sentenceTranslation = d.sentenceTranslation.trim();
+              if (!word.notes.trim()) patch.notes = d.notes.trim();
+              patch.difficulty = d.difficulty;
+            } catch {
+              // The fill failed: still save the topic when there is one —
+              // only a word with nothing else to write counts as failed.
+            }
           }
-          if (!savedOk) failed += 1;
+          if (Object.keys(patch).length > 0) {
+            let savedOk = false;
+            for (const delay of [0, RETRY_PAUSE_MS]) {
+              if (delay) await sleep(delay);
+              try {
+                await editWord(word.id, patch, { quiet: true });
+                saved += 1;
+                savedOk = true;
+                break;
+              } catch { /* one quiet retry, then honest failure */ }
+            }
+            if (!savedOk) failed += 1;
+          }
         }
         done += 1;
-        setProgress({ done, total: assignments.length });
+        setProgress({ done, total: jobs.length });
         await sleep(SAVE_PAUSE_MS);
       }
       const distinct = new Set(assignments.map((a) => a.topic));
@@ -245,7 +322,8 @@ export default function TopicsPage() {
     }
   };
 
-  const organizeLabel = unorganized.length === 0
+  const nothingPending = unorganized.length === 0 && !filteredMine.some(needsDetailFill);
+  const organizeLabel = nothingPending
     ? t('topics.noneToSort', 'Every word already has a topic')
     : groups.length > 0
       ? t('topics.organizeRemaining', 'Organize remaining')
@@ -254,9 +332,9 @@ export default function TopicsPage() {
   const organizeButton = (
     <Button
       onClick={() => void organize()}
-      disabled={busy || unorganized.length === 0}
+      disabled={busy || nothingPending}
       title={aiOk
-        ? (unorganized.length === 0 ? t('topics.noneToSort', 'Every word already has a topic') : undefined)
+        ? (nothingPending ? t('topics.noneToSort', 'Every word already has a topic') : undefined)
         : t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.')}
     >
       <Sparkles className="h-4 w-4" />
@@ -268,14 +346,50 @@ export default function TopicsPage() {
     </Button>
   );
 
+  /** Current words page for a row key, clamped to its real page count. */
+  const wordPageOf = (rowKey: string, count: number): { page: number; total: number } => {
+    const total = Math.max(1, Math.ceil(count / wordPageSize));
+    return { total, page: Math.min(wordPages[rowKey] ?? 1, total) };
+  };
+
+  /** The words-in-row pager — My words' pagination at row scale:
+   *  "Page x of y", Previous/Next and a Per page selector under the list. */
+  const wordsPager = (rowKey: string, count: number) => {
+    if (count <= wordPageSize) return null;
+    const { page: wPage, total } = wordPageOf(rowKey, count);
+    return (
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+        <span className="text-[12.5px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: wPage, total })}</span>
+        <Button size="sm" variant="secondary" disabled={wPage <= 1} onClick={() => setWordPages((p) => ({ ...p, [rowKey]: wPage - 1 }))}>
+          ‹ {t('search.prevPage', 'Previous')}
+        </Button>
+        <Button size="sm" variant="secondary" disabled={wPage >= total} onClick={() => setWordPages((p) => ({ ...p, [rowKey]: wPage + 1 }))}>
+          {t('search.nextPage', 'Next')} ›
+        </Button>
+        <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+          {t('search.perPage', 'Per page')}
+          <Select
+            value={String(wordPageSize)}
+            onChange={(e) => { setWordPageSize(Number(e.target.value)); setWordPages({}); }}
+            className="w-[70px] py-1 text-[12.5px]"
+            aria-label={t('search.perPage', 'Per page')}
+          >
+            {[...new Set([WORDS_PER_PAGE, 10, 20, 50, 100])].map((n) => <option key={n} value={n}>{n}</option>)}
+          </Select>
+        </label>
+      </div>
+    );
+  };
+
   /** One expandable topic row — the date accordion's exact anatomy:
    *  chevron | name | count on the toggle, the words behind an animated
    *  grid-rows panel, Read sitting outside the toggle so it stays
    *  clickable without expanding. */
-  const topicRows = filteredGroups.map((group, gi) => {
+  const topicRows = visibleGroups.map((group, gi) => {
     const open = isRowOpen(group.topic);
     const panelId = `topic-panel-${gi}`;
     const count = group.words.length;
+    const wp = wordPageOf(group.topic, count);
     return (
       <section
         key={group.topic}
@@ -332,20 +446,28 @@ export default function TopicsPage() {
               aria-hidden={!open}
               className={cn('border-t border-line px-4 pb-3.5 max-md:px-3.5', !open && 'invisible')}
             >
-              {group.words.map((w) => (
+              {group.words.slice((wp.page - 1) * wordPageSize, wp.page * wordPageSize).map((w) => (
                 <div key={w.id} className="flex items-center gap-2.5 py-1.5">
                   <span className="inline-flex h-[20px] min-w-7 shrink-0 items-center justify-center rounded-md bg-surface2 px-1.5 text-[10.5px] font-bold text-fg2">
                     {w.letterKey}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13.5px] font-semibold" lang={lang.code}>{w.word}</span>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-[13.5px] font-semibold" lang={lang.code}>{w.word}</span>
+                      <span className="inline-flex h-[18px] items-center rounded bg-accent-soft px-1.5 text-[10.5px] font-bold tracking-wide text-accent-strong">{w.cefrLevel}</span>
+                      <span className="inline-flex h-[18px] items-center rounded bg-surface2 px-1.5 text-[10.5px] font-semibold text-fg2">{difficultyLabel(w.difficulty)}</span>
+                    </span>
                     <span className="block truncate text-[12px] text-fg2">{w.meaning}</span>
+                    {w.notes ? (
+                      <span className="block truncate text-[11.5px] text-fg3">{w.notes}</span>
+                    ) : null}
                   </span>
                   {w.learningStatus === 'learned' ? (
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-success-strong" />
                   ) : null}
                 </div>
               ))}
+              {wordsPager(group.topic, count)}
             </div>
           </div>
         </div>
@@ -360,6 +482,7 @@ export default function TopicsPage() {
     const open = isRowOpen('__unorganized__');
     const panelId = 'topic-panel-unorganized';
     const count = listed.length;
+    const utPage = wordPageOf('__unorganized__', count);
     return (
       <section
         className={cn(
@@ -399,22 +522,26 @@ export default function TopicsPage() {
               aria-hidden={!open}
               className={cn('border-t border-line px-4 pb-3.5 max-md:px-3.5', !open && 'invisible')}
             >
-              {listed.slice(0, 30).map((w) => (
+              {listed.slice((utPage.page - 1) * wordPageSize, utPage.page * wordPageSize).map((w) => (
                 <div key={w.id} className="flex items-center gap-2.5 py-1.5">
                   <span className="inline-flex h-[20px] min-w-7 shrink-0 items-center justify-center rounded-md bg-surface2 px-1.5 text-[10.5px] font-bold text-fg2">
                     {w.letterKey}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13.5px] font-semibold" lang={lang.code}>{w.word}</span>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-[13.5px] font-semibold" lang={lang.code}>{w.word}</span>
+                      <span className="inline-flex h-[18px] items-center rounded bg-accent-soft px-1.5 text-[10.5px] font-bold tracking-wide text-accent-strong">{w.cefrLevel}</span>
+                      <span className="inline-flex h-[18px] items-center rounded bg-surface2 px-1.5 text-[10.5px] font-semibold text-fg2">{difficultyLabel(w.difficulty)}</span>
+                    </span>
                     <span className="block truncate text-[12px] text-fg2">{w.meaning}</span>
+                    {w.notes ? (
+                      <span className="block truncate text-[11.5px] text-fg3">{w.notes}</span>
+                    ) : null}
                   </span>
                 </div>
               ))}
-              {count > 30 ? (
-                <p className="py-2 text-[12.5px] text-fg3">
-                  {t('topics.moreUnsorted', '+ {n} more unsorted words', { n: count - 30 })}
-                </p>
-              ) : null}            </div>
+              {wordsPager('__unorganized__', count)}
+            </div>
           </div>
         </div>
       </section>
@@ -525,10 +652,34 @@ export default function TopicsPage() {
           />
         </Card>
       ) : (
-        <div className="flex flex-col gap-3" aria-label={t('topics.title', 'Words by topic')}>
-          {topicRows}
-          {noTopicRow}
-        </div>
+        <>
+          <div className="flex flex-col gap-3" aria-label={t('topics.title', 'Words by topic')}>
+            {topicRows}
+            {noTopicRow}
+          </div>
+          {filteredGroups.length > pageSize ? (
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
+              <span className="text-[13px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
+              <Button size="sm" variant="secondary" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+                ‹ {t('search.prevPage', 'Previous')}
+              </Button>
+              <Button size="sm" variant="secondary" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+                {t('search.nextPage', 'Next')} ›
+              </Button>
+              <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+                {t('search.perPage', 'Per page')}
+                <Select
+                  value={String(pageSize)}
+                  onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+                  className="w-[70px] py-1 text-[12.5px]"
+                  aria-label={t('search.perPage', 'Per page')}
+                >
+                  {[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+                </Select>
+              </label>
+            </div>
+          ) : null}
+        </>
       )}
 
       {reading ? (

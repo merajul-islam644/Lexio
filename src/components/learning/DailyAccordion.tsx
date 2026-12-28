@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { BookOpen, ChevronDown } from 'lucide-react';
 import type { LearningWord } from '@/types';
 import { formatDateLong, formatDateMedium } from '@/utils/dates';
@@ -6,7 +6,11 @@ import { useAppStore } from '@/store/useAppStore';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/input';
 import { cn } from '@/utils/cn';
+
+/** Words shown per expanded day panel before its pager kicks in. */
+const WORDS_PER_PAGE = 10;
 
 export interface DateGroup {
   date: string;
@@ -48,6 +52,42 @@ export function DailyAccordion({
     return d.toISOString().slice(0, 10);
   }, [today]);
 
+  // Words inside an expanded day panel page at WORDS_PER_PAGE per view —
+  // one counter per date, clamped when the day's list shrinks. The page
+  // size is shared by every open day and selectable in each pager.
+  const [wordPages, setWordPages] = useState<Record<string, number>>({});
+  const [wordPageSize, setWordPageSize] = useState(WORDS_PER_PAGE);
+  const wordPageOf = (date: string, count: number): { page: number; total: number } => {
+    const total = Math.max(1, Math.ceil(count / wordPageSize));
+    return { total, page: Math.min(wordPages[date] ?? 1, total) };
+  };
+  const wordsPager = (date: string, count: number) => {
+    if (count <= wordPageSize) return null;
+    const { page: wPage, total } = wordPageOf(date, count);
+    return (
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+        <span className="text-[12.5px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: wPage, total })}</span>
+        <Button size="sm" variant="secondary" disabled={wPage <= 1} onClick={() => setWordPages((p) => ({ ...p, [date]: wPage - 1 }))}>
+          ‹ {t('search.prevPage', 'Previous')}
+        </Button>
+        <Button size="sm" variant="secondary" disabled={wPage >= total} onClick={() => setWordPages((p) => ({ ...p, [date]: wPage + 1 }))}>
+          {t('search.nextPage', 'Next')} ›
+        </Button>
+        <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+          {t('search.perPage', 'Per page')}
+          <Select
+            value={String(wordPageSize)}
+            onChange={(e) => { setWordPageSize(Number(e.target.value)); setWordPages({}); }}
+            className="w-[70px] py-1 text-[12.5px]"
+            aria-label={t('search.perPage', 'Per page')}
+          >
+            {[...new Set([WORDS_PER_PAGE, 10, 20, 50, 100])].map((n) => <option key={n} value={n}>{n}</option>)}
+          </Select>
+        </label>
+      </div>
+    );
+  };
+
   return (
     <div className="flex flex-col gap-3" aria-label={t('letter.daysAria', 'Learning days')}>
       {groups.map((group) => {
@@ -55,6 +95,7 @@ export function DailyAccordion({
         const relative = group.date === today ? t('letter.today', 'Today') : group.date === yesterday ? t('letter.yesterday', 'Yesterday') : null;
         const panelId = `date-panel-${stateKey.replace(/[^a-z0-9]/gi, '-')}-${group.date}`;
         const count = group.words.length;
+        const wp = wordPageOf(group.date, count);
         return (
           <section
             key={group.date}
@@ -115,7 +156,10 @@ export function DailyAccordion({
                       </div>
                     </div>
                   ) : (
-                    group.words.map((w) => renderWord(w))
+                    <>
+                      {group.words.slice((wp.page - 1) * wordPageSize, wp.page * wordPageSize).map((w) => renderWord(w))}
+                      {wordsPager(group.date, count)}
+                    </>
                   )}
                 </div>
               </div>

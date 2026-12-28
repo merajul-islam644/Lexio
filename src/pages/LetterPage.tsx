@@ -11,6 +11,7 @@ import type { CefrLevel, LearningWord } from '@/types';
 import { StatChip } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/card';
+import { Select } from '@/components/ui/input';
 import { DailyAccordion, groupByDate } from '@/components/learning/DailyAccordion';
 import { WordCard } from '@/components/learning/WordCard';
 import NotFoundPage from './NotFoundPage';
@@ -29,7 +30,10 @@ export default function LetterPage() {
   const openReviewSession = useUiStore((s) => s.openReviewSession);
   const { t, language: uiLanguage } = useLocalization();
 
-  const [visibleCount, setVisibleCount] = useState(INITIAL_DATES);
+  // The date rows paginate like the topics rows — 10 rows per page by
+  // default, with a Per page selector under the list.
+  const [pageSize, setPageSize] = useState(INITIAL_DATES);
+  const [page, setPage] = useState(1);
   const [flashId, setFlashId] = useState<string | null>(null);
   const wordRefs = useRef(new Map<string, HTMLDivElement>());
 
@@ -54,6 +58,9 @@ export default function LetterPage() {
     if (!g.some((x) => x.date === today)) g.unshift({ date: today, words: [] as LearningWord[] });
     return g;
   }, [letterWords, today]);
+  const totalPages = Math.max(1, Math.ceil(groups.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const visibleGroups = groups.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   // Deep link: /language/de/A1/A?w=<id> — expand that day, scroll, flash,
   // then consume the param so refreshes don't yank the scroll around.
@@ -62,6 +69,9 @@ export default function LetterPage() {
     if (!valid || !deepLinkId || groups.length === 0) return;
     const target = letterWords.find((w) => w.id === deepLinkId);
     if (!target) return;
+    // The target day's row must sit on the rendered page — jump there first.
+    const rowIndex = groups.findIndex((g) => g.date === target.learningDate);
+    if (rowIndex >= 0) setPage(Math.floor(rowIndex / pageSize) + 1);
     const key = `${lang?.code}|${levelParam}|${letterKey}`;
     void setDateSectionExpanded(key, target.learningDate, true);
     setSearchParams({}, { replace: true });
@@ -125,7 +135,7 @@ export default function LetterPage() {
       ) : (
         <>
           <DailyAccordion
-            groups={groups.slice(0, visibleCount)}
+            groups={visibleGroups}
             expanded={expandedSet}
             today={today}
             stateKey={stateKey}
@@ -150,13 +160,26 @@ export default function LetterPage() {
               </div>
             )}
           />
-          {groups.length > visibleCount ? (
-            <div className="mt-3 text-center">
-              <Button variant="ghost" onClick={() => setVisibleCount((c) => c + 10)}>
-                {groups.length - visibleCount === 1
-                  ? t('letter.showOlderOne', 'Show {n} older date', { n: fmt(groups.length - visibleCount) })
-                  : t('letter.showOlderMany', 'Show {n} older dates', { n: fmt(groups.length - visibleCount) })}
+          {groups.length > pageSize ? (
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
+              <span className="text-[13px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
+              <Button size="sm" variant="secondary" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+                ‹ {t('search.prevPage', 'Previous')}
               </Button>
+              <Button size="sm" variant="secondary" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+                {t('search.nextPage', 'Next')} ›
+              </Button>
+              <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+                {t('search.perPage', 'Per page')}
+                <Select
+                  value={String(pageSize)}
+                  onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+                  className="w-[70px] py-1 text-[12.5px]"
+                  aria-label={t('search.perPage', 'Per page')}
+                >
+                  {[...new Set([INITIAL_DATES, 10, 20, 50, 100])].map((n) => <option key={n} value={n}>{n}</option>)}
+                </Select>
+              </label>
             </div>
           ) : null}
         </>

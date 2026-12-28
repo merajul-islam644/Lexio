@@ -603,7 +603,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
         <LessonGateModal
           variant={gate.variant}
           level={level}
-          words={gate.variant === 'incomplete' ? gate.words : undefined}
+          words={gate.variant === 'incomplete' ? gateList : undefined}
           language={language}
           dateLabel={t('overview.gateMeta', 'Previous lesson')}
           questions={gate.variant === 'quiz' ? gate.questions : undefined}

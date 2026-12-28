@@ -694,6 +694,8 @@
   "overview.todayRemainingProgress": "আজ এই level-এর word — লক্ষ্যের দিকে আরও {remaining}টি শিখতে বাকি",
   "read.lockedBody": "Reading পেজ আজকের lesson-এর word দেখায়। Lesson তৈরি হওয়ার পর এই বাটন সরাসরি সেগুলোতে খুলে যায় — এক এক করে word, অর্থ ও উদাহরণসহ।",
   "read.lockedTitle": "আগে আজকের lesson তৈরি করুন",
+  "read.readyTitle": "আজকের লেসন তৈরি",
+  "read.readyBody": "আজকের word গুলো ইতিমধ্যে তাদের letter page-এ আছে। যখন খুশি “আজকের লেসন পড়ুন” খুলে এক এক করে পড়ে নিন — অর্থ ও উদাহরণসহ।",
   "review.writePlaceholder": "{lang}-এ একটা বাক্য লিখুন…",
   "settings.avatarAlt": "প্রোফাইল ছবি",
   "settings.avatarChange": "ছবি বদলান",

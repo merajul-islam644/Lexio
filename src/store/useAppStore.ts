@@ -55,8 +55,11 @@ interface AppState {
     making: boolean;
     statuses: Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>;
     note: string | null;
+    /** The 'YYYY-MM-DD' the current statuses were produced on — statuses from
+     *  an older day are stale (a new day may fill those letters after all). */
+    day: string;
   };
-  setLessonRun(patch: Partial<{ making: boolean; statuses: Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>; note: string | null }>): void;
+  setLessonRun(patch: Partial<{ making: boolean; statuses: Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>; note: string | null; day: string }>): void;
 
   // Word form dialog (UI state)
   wordForm: (WordFormTarget & { open: boolean }) | null;
@@ -168,7 +171,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   pool: [],
   subscription: null,
   storagePersistent: isPersistent(),
-  lessonRun: { making: false, statuses: {}, note: null },
+  lessonRun: { making: false, statuses: {}, note: null, day: '' },
   wordForm: null,
 
   async bootstrap() {

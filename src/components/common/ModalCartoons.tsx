@@ -55,6 +55,38 @@ export function LessonFirstCartoon() {
   );
 }
 
+/** The lesson-ready modal's cartoon: the same open book with its turning
+ *  page, but the waiting lock is gone — a settled check sits where it used
+ *  to: "today's lesson exists, nothing left to build." */
+export function LessonReadyCartoon() {
+  return (
+    <div aria-hidden="true" className="gotit-art shrink-0 select-none">
+      <style>{GOTIT_STYLE}</style>
+      <svg width="84" height="70" viewBox="0 0 120 100" fill="none" role="presentation">
+        <g fill="var(--accent-strong)">
+          <path className="gotit-twinkle" style={{ animationDelay: '0s' }} transform="translate(14 18)" d="M0 -5 L1.4 -1.4 L5 0 L1.4 1.4 L0 5 L-1.4 1.4 L-5 0 L-1.4 -1.4 Z" />
+          <path className="gotit-twinkle" style={{ animationDelay: '1.1s' }} transform="translate(108 14)" d="M0 -4 L1.2 -1.2 L4 0 L1.2 1.2 L0 4 L-1.2 1.2 L-4 0 L-1.2 -1.2 Z" />
+          <path className="gotit-twinkle" style={{ animationDelay: '1.7s' }} transform="translate(104 72)" d="M0 -5 L1.4 -1.4 L5 0 L1.4 1.4 L0 5 L-1.4 1.4 L-5 0 L-1.4 -1.4 Z" />
+        </g>
+        <g className="gotit-bob" style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+          <path d="M60 28 Q40 16 16 24 L16 70 Q40 62 60 74 Z" fill="var(--surface2)" stroke="var(--fg3)" strokeWidth="2" />
+          <path d="M60 28 Q80 16 104 24 L104 70 Q80 62 60 74 Z" fill="var(--surface2)" stroke="var(--fg3)" strokeWidth="2" />
+          <g stroke="var(--fg3)" strokeWidth="2.4" strokeLinecap="round">
+            <path d="M26 34 L50 40" />
+            <path d="M26 42 L50 48" />
+            <path d="M26 50 L44 55" />
+          </g>
+          <path className="gotit-flip" d="M60 28 Q78 18 98 24 L98 64 Q78 58 60 68 Z" fill="var(--surface2)" stroke="var(--fg3)" strokeWidth="2" opacity="0.95" />
+          {/* the settled check — where the lock used to wait */}
+          <circle cx="96" cy="38" r="11" fill="var(--accent-strong)" />
+          <path d="M91 38 L95 42 L102 34" fill="none" stroke="var(--surface2)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M60 28 L60 74" stroke="var(--fg3)" strokeWidth="2" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 /** The locked-level modal's cartoon: the ladder of levels with a dot
  *  hopping step by step toward the flag — "finish the level below first." */
 export function LevelStepsCartoon() {

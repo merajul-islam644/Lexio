@@ -694,6 +694,8 @@ export const DEFAULT_DICTIONARY: Record<string, string> = {
   "overview.todayRemainingProgress": "Today’s words at this level — {remaining} still to learn toward the target",
   "read.lockedBody": "The reading page shows today’s lesson words. Once the lesson is built, this button opens straight into them — word by word, with meanings and examples.",
   "read.lockedTitle": "Make today’s lesson first",
+  "read.readyTitle": "Today’s lesson is ready",
+  "read.readyBody": "Today’s words are already on their letter pages. Open “Read today’s lesson” any time to go through them word by word, with meanings and examples.",
   "settings.avatarAlt": "Profile photo",
   "settings.avatarChange": "Change photo",
   "settings.avatarDoneToast": "Profile photo updated",

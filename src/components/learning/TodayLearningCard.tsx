@@ -31,7 +31,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, EmptyState, Progress } from '@/components/ui/card';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { AnalyticsStrip } from '@/components/common/AnalyticsStrip';
-import { LessonFirstCartoon } from '@/components/common/ModalCartoons';
+import { LessonFirstCartoon, LessonReadyCartoon } from '@/components/common/ModalCartoons';
 import { DayReading } from '@/components/learning/DayReading';
 import { LessonGateModal, buildGateQuiz, type GateQuestion } from '@/components/learning/LessonGateModal';
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -67,6 +67,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
   const [gate, setGate] = useState<null | { variant: 'incomplete'; words: LearningWord[] } | { variant: 'quiz'; questions: GateQuestion[] }>(null);
   const [reading, setReading] = useState(false);
   const [readLockedOpen, setReadLockedOpen] = useState(false);
+  const [todayReadyOpen, setTodayReadyOpen] = useState(false);
 
   const making = lessonRun.making;
   const lessonStatus = lessonRun.statuses;
@@ -160,10 +161,11 @@ export function TodayLearningCard({ language, level, empty = false, className }:
       toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'));
       return;
     }
-    // Gate: the LAST lesson must be finished before a new one builds — its
-    // unlearned words (plus today's AI-added ones) get marked learned
-    // first; once they are all learned, the quick check stands between the
-    // learner and the build (once per lesson, per session).
+    // Gate: the PREVIOUS day's lesson must be finished before a new one
+    // builds — its unlearned words get marked learned first; once they are
+    // all learned, the quick check stands between the learner and the build
+    // (once per lesson, per session). Today's own words never block
+    // today's build.
     if (gateWords.length > 0) {
       setGate({ variant: 'incomplete', words: gateList });
       return;
@@ -278,7 +280,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     setLessonRun({ making: true });
     lessonRunRefs.cancel.current = false;
     lessonRunRefs.statuses.current = Object.fromEntries(plan.map((p) => [p.letter, 'queued' as const]));
-    setLessonRun({ statuses: lessonRunRefs.statuses.current });
+    setLessonRun({ day: today, statuses: lessonRunRefs.statuses.current });
     toast.info(t('overview.lessonStarted', 'Building today’s {level} lesson for {n} letter pages — a few minutes…', { n: plan.length, level }));
     const lessonSchema = z.array(z.object({
       word: z.string().min(1),
@@ -441,33 +443,47 @@ export function TodayLearningCard({ language, level, empty = false, className }:
 
   // The lesson is "made" once every letter page holds its full "Words per
   // day" count of today's words — counted at THIS card's level, not mixed
-  // across levels. Then the build button disables itself with a "created"
-  // label: nothing left to build today.
+  // across levels. Then the build button turns into "Today's lesson
+  // created" and opens today's reading modal: nothing left to build today,
+  // so a click hands the learner the lesson instead.
   const todayByLetter = new Map<string, number>();
   for (const w of todayWords) {
     todayByLetter.set(w.letterKey, (todayByLetter.get(w.letterKey) ?? 0) + 1);
   }
+  // A letter the builder proved has no common words TODAY (the AI came back
+  // with nothing for it) counts as satisfied: a page that cannot be filled
+  // must not hold today's lesson hostage — the letter reads as a neutral
+  // "–", the lesson counts as made, and the button hands over the reading
+  // instead of re-asking the AI forever. The statuses are only honored on
+  // their own day: after midnight they are stale (the new day's run may
+  // fill those letters after all), so the strict count rules again.
+  const noWordLetters = new Set(
+    lessonRun.day === today
+      ? Object.entries(lessonStatus).filter(([, st]) => st === 'empty').map(([letter]) => letter)
+      : [],
+  );
   const allAtGoal = settings.dailyGoal > 0
-    && language.alphabet.every((l) => (todayByLetter.get(l.key) ?? 0) >= settings.dailyGoal);
+    && language.alphabet.every((l) =>
+      (todayByLetter.get(l.key) ?? 0) >= settings.dailyGoal || noWordLetters.has(l.key));
   // Today's goal as a TOTAL: the per-letter daily goal summed across the
   // whole alphabet — the same sum the lesson builder works toward. The old
   // headline compared the day's count against ONE letter's goal and read
   // "reached" while most letters were still empty.
   const totalGoal = settings.dailyGoal * language.alphabet.length;
-  // The gate anchors to the LESSON — the latest learning day at this level,
-  // plus today's AI-added words once a lesson is being built. That unit is
-  // what the gate shows, counts and blocks with: read it top to bottom with
-  // its learned/unlearned breakdown, mark it learned, pass the check, done.
-  // Stray unlearned words from older days stay on their letter pages for
-  // manual learning instead of holding every future lesson hostage.
+  // The gate anchors to the PREVIOUS day's lesson only — the latest
+  // learning day BEFORE today at this level. Today's own words never stand
+  // in the gate: while today's lesson is being built (or extended) they are
+  // the work in progress, not homework, and once the day rolls over they
+  // simply become the previous lesson the gate asks about. Stray unlearned
+  // words from older days stay on their letter pages for manual learning
+  // instead of holding every future lesson hostage.
   const lastLessonDate = levelWords.reduce<string>(
     (m, w) => (w.learningDate < today && w.learningDate > m ? w.learningDate : m),
     '',
   );
-  const gateLesson = [
-    ...(lastLessonDate ? levelWords.filter((w) => w.learningDate === lastLessonDate) : []),
-    ...(lessonMade ? todayWords : []),
-  ];
+  const gateLesson = lastLessonDate
+    ? levelWords.filter((w) => w.learningDate === lastLessonDate)
+    : [];
   const gateWords = gateLesson.filter((w) => w.learningStatus !== 'learned');
   const gateBlocked = gateWords.length > 0;
   const gateList = gateLesson;
@@ -484,8 +500,8 @@ export function TodayLearningCard({ language, level, empty = false, className }:
       {makingLabel}
     </Button>
   ) : allAtGoal ? (
-    <Button onClick={() => void makeMyLesson()} disabled>
-      <Sparkles className="h-4 w-4" />
+    <Button onClick={() => setTodayReadyOpen(true)} title={t('overview.todayLessonCreated', 'Today’s lesson created')}>
+      <BookOpenText className="h-4 w-4" />
       {t('overview.todayLessonCreated', 'Today’s lesson created')}
     </Button>
   ) : gateBlocked ? (
@@ -665,6 +681,34 @@ export function TodayLearningCard({ language, level, empty = false, className }:
             </DialogBody>
             <DialogFooter className="justify-end">
               <Button onClick={() => setReadLockedOpen(false)}>
+                {t('action.gotIt', 'Got it')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+
+      {/* Lesson ready: the quiet "already built" note — the created-state
+          button lands here instead of the reading page, so the learner
+          learns the fact first; the Read button beside it opens the lesson
+          itself. "Got it" closes and the flow continues. */}
+      {todayReadyOpen ? (
+        <Dialog open={todayReadyOpen} onOpenChange={setTodayReadyOpen}>
+          <DialogContent size="sm">
+            <DialogHeader
+              title={t('read.readyTitle', 'Today’s lesson is ready')}
+              onClose={() => setTodayReadyOpen(false)}
+            />
+            <DialogBody>
+              <div className="flex items-center gap-3.5">
+                <LessonReadyCartoon />
+                <p className="text-[13.5px] leading-relaxed text-fg2">
+                  {t('read.readyBody', 'Today’s words are already on their letter pages. Open “Read today’s lesson” any time to go through them word by word, with meanings and examples.')}
+                </p>
+              </div>
+            </DialogBody>
+            <DialogFooter className="justify-end">
+              <Button onClick={() => setTodayReadyOpen(false)}>
                 {t('action.gotIt', 'Got it')}
               </Button>
             </DialogFooter>

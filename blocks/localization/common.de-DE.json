@@ -694,6 +694,8 @@
   "overview.todayRemainingProgress": "Heutige Wörter in diesem Level — noch {remaining} bis zum Ziel",
   "read.lockedBody": "Die Leseseite zeigt die Wörter der heutigen Lektion. Sobald die Lektion gebaut ist, öffnet dieser Knopf sie direkt — Wort für Wort, mit Bedeutungen und Beispielen.",
   "read.lockedTitle": "Baue zuerst die heutige Lektion",
+  "read.readyTitle": "Die Lektion von heute ist fertig",
+  "read.readyBody": "Die heutigen Wörter liegen schon auf ihren Buchstaben-Seiten. Öffne jederzeit „Die Lektion von heute lesen“, um sie Wort für Wort durchzugehen — mit Bedeutungen und Beispielen.",
   "review.writePlaceholder": "Schreib einen Satz auf {lang}…",
   "settings.avatarAlt": "Profilfoto",
   "settings.avatarChange": "Foto ändern",

@@ -181,16 +181,24 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     }
     // My words first: captured words are the lesson's raw material. The AI
     // decides which letter page each belongs on, fills any missing details
-    // and consumes the entry; leftovers (wrong level, full page) stay in the
+    // and consumes the entry; leftovers (AI-rejected, full page) stay in the
     // pool for a later day. Only then does the AI generate whatever is still
     // missing on its own.
-    const poolWords = pool.filter((p) => p.languageCode === language.code);
+    const poolWordsAll = pool.filter((p) => p.languageCode === language.code);
+    // The capture-time level hint is a HARD filter here, not the model's
+    // judgment: an entry captured for another level waits for THAT level's
+    // lesson run and this card never files it — even if the AI would accept
+    // it. Whatever is placed still lands at this card's level.
+    const poolWords = poolWordsAll.filter((p) => p.cefrLevel === level);
     // The one-duplicate rule for the whole lesson run: every normalized word
     // already living in the vocabulary or waiting in My words. Both sets are
     // maintained as saves land, so no phase (pool placement or letter
     // workers) can file the same word twice — across every level and letter.
     const vocabKeys = new Set(mine.map((w) => normalizeWordKey(w.word)));
-    const poolKeys = new Set(poolWords.map((p) => normalizeWordKey(p.word)));
+    // poolKeys spans ALL pool words (every level): a letter worker must not
+    // mint a word that is already waiting anywhere in My words — its own
+    // level's run will place that entry instead.
+    const poolKeys = new Set(poolWordsAll.map((p) => normalizeWordKey(p.word)));
     let poolAdded = 0;
     if (poolWords.length > 0) {
       setLessonRun({ making: true });

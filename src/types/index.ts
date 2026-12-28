@@ -119,7 +119,8 @@ export interface QueueItem {
  *  The next lesson consumes fitting entries; the AI decides the letter and
  *  fills any missing details. cefrLevel/letterKey/difficulty/notes are the
  *  capture-time hints the learner typed in — shown in the list, and handed
- *  to the lesson AI as context. */
+ *  to the lesson AI as context. cefrLevel also gates placement: an entry is
+ *  offered only to the lesson run of the level it was captured for. */
 export interface PoolWord {
   id: string;
   languageCode: string;

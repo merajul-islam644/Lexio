@@ -164,6 +164,14 @@ export default function TopicsPage() {
     ], { maxTokens: 900, temperature: 0.4, timeoutMs: 90000 });
   };
 
+  // An empty filtered set has no queue either — but "every word already has
+  // a topic" over zero words is a vacuous claim, so the empty state keeps
+  // the neutral "Organize by topic" label, enabled, with this tooltip and
+  // the same guidance as its click toast.
+  const noWordsInFilter = filteredMine.length === 0;
+  const emptyQueueTip = mine.length === 0
+    ? t('topics.emptyText', 'Save a few lesson words first — then organize them by topic.')
+    : t('topics.levelEmptyText', 'Nothing saved at {level} yet — switch the level filter or save words there first.', { level: levelFilter });
   /** The organizer: chunked AI scan (3 parallel workers, the lesson
    *  builder's pattern) proposes a topic per word, every proposal is
    *  re-verified against the vocabulary, then the labels are persisted
@@ -180,7 +188,7 @@ export default function TopicsPage() {
       return;
     }
     if (unorganized.length === 0 && !filteredMine.some(needsDetailFill)) {
-      toast(t('topics.noneToSort', 'Every word already has a topic'));
+      toast(noWordsInFilter ? emptyQueueTip : t('topics.noneToSort', 'Every word already has a topic'));
       return;
     }
     setErr('');
@@ -323,18 +331,22 @@ export default function TopicsPage() {
   };
 
   const nothingPending = unorganized.length === 0 && !filteredMine.some(needsDetailFill);
-  const organizeLabel = nothingPending
-    ? t('topics.noneToSort', 'Every word already has a topic')
-    : groups.length > 0
-      ? t('topics.organizeRemaining', 'Organize remaining')
-      : t('topics.organize', 'Organize by topic');
+  const organizeLabel = noWordsInFilter
+    ? t('topics.organize', 'Organize by topic')
+    : nothingPending
+      ? t('topics.noneToSort', 'Every word already has a topic')
+      : groups.length > 0
+        ? t('topics.organizeRemaining', 'Organize remaining')
+        : t('topics.organize', 'Organize by topic');
 
   const organizeButton = (
     <Button
       onClick={() => void organize()}
-      disabled={busy || nothingPending}
+      disabled={busy || (nothingPending && !noWordsInFilter)}
       title={aiOk
-        ? (nothingPending ? t('topics.noneToSort', 'Every word already has a topic') : undefined)
+        ? (noWordsInFilter
+          ? emptyQueueTip
+          : nothingPending ? t('topics.noneToSort', 'Every word already has a topic') : undefined)
         : t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.')}
     >
       <Sparkles className="h-4 w-4" />

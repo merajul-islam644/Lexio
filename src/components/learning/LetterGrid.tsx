@@ -20,7 +20,11 @@ export function LetterGrid({ language, level, summary }: {
         const entry = summary.letters[letter.key];
         const count = entry?.count ?? 0;
         const complete = count > 0 && (entry?.learned ?? 0) === count;
-        const countLabel = count === 1 ? t('letter.countOne', '1 word') : t('letter.countMany', '{n} words', { n: count });
+        // The params ride along on BOTH branches: the stored value is the
+        // "{n} word" template, so a param-less call prints the raw "{n}".
+        const countLabel = count === 1
+          ? t('letter.countOne', '{n} word', { n: count })
+          : t('letter.countMany', '{n} words', { n: count });
         return (
           <Link
             key={letter.key}

@@ -58,8 +58,15 @@ interface AppState {
     /** The 'YYYY-MM-DD' the current statuses were produced on — statuses from
      *  an older day are stale (a new day may fill those letters after all). */
     day: string;
+    /** The language + level that produced these statuses — the rendered
+     *  outcome belongs to its own surface and is never lent across
+     *  languages or levels (a German "done" chip must not dress a fresh
+     *  French page; a dry letter proven in one language must not satisfy
+     *  another's goal). */
+    lang: string;
+    level: string;
   };
-  setLessonRun(patch: Partial<{ making: boolean; statuses: Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>; note: string | null; day: string }>): void;
+  setLessonRun(patch: Partial<{ making: boolean; statuses: Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>; note: string | null; day: string; lang: string; level: string }>): void;
 
   // Word form dialog (UI state)
   wordForm: (WordFormTarget & { open: boolean }) | null;
@@ -129,6 +136,10 @@ async function loadUserData() {
     const activeWords = words.filter((w) => w.languageCode === active.languageCode);
     await ensureDailyNotifications(profile.id, active.languageCode, profile.timeZone, settings, activeWords).catch(() => {});
   }
+  // The last lesson run's outcome rides in with the activity — a reload
+  // rehydrates the day's "Today's lesson created" state without redoing the
+  // work. Absent row = first boot of the day: the store keeps its empty run.
+  const storedRun = lessonRunStateFromActivity(activity);
   return {
     profile,
     settings,
@@ -140,6 +151,7 @@ async function loadUserData() {
     activity,
     pool,
     subscription,
+    ...(storedRun ? { lessonRun: storedRun } : {}),
   };
 }
 
@@ -153,6 +165,38 @@ function planGate(store: { subscription: SubscriptionRecord | null; profile: Use
   const ent = computeEntitlements(store.subscription, (profile.createdAt || '').slice(0, 10), todayInTZ(profile.timeZone));
   if (!ent.canCapture) {
     throw new db.DataError('Your trial has ended — pick a plan to keep learning.', true);
+  }
+}
+
+/** Lesson-run persistence — the day's run outcome (done chips, the dry "–"
+ *  letters, a failed letter's retry) rides the gateway as one internal
+ *  ActivityEntry (`lesson_run_state`, detail = JSON), so a reload on any
+ *  device lands back on the same "Today's lesson created" state instead of
+ *  asking the builder to redo finished work. `making` is never stored or
+ *  restored — a reload can never resume an in-flight run. */
+type LessonRunStatus = 'queued' | 'making' | 'done' | 'empty' | 'failed';
+const LESSON_RUN_STATES: readonly string[] = ['queued', 'making', 'done', 'empty', 'failed'];
+function lessonRunStateFromActivity(entries: ActivityEntry[]): AppState['lessonRun'] | null {
+  const latest = entries.find((a) => a.type === 'lesson_run_state');
+  if (!latest) return null;
+  try {
+    const parsed = JSON.parse(latest.detail) as { day?: unknown; statuses?: unknown; lang?: unknown; level?: unknown };
+    if (typeof parsed.day !== 'string' || typeof parsed.statuses !== 'object' || parsed.statuses === null) return null;
+    const statuses = Object.fromEntries(
+      Object.entries(parsed.statuses as Record<string, unknown>)
+        .filter(([, v]) => LESSON_RUN_STATES.includes(v as string))
+        .map(([k, v]) => [k, v as LessonRunStatus] as const),
+    );
+    return {
+      making: false,
+      statuses,
+      note: null,
+      day: parsed.day,
+      lang: typeof parsed.lang === 'string' ? parsed.lang : '',
+      level: typeof parsed.level === 'string' ? parsed.level : '',
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -171,7 +215,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   pool: [],
   subscription: null,
   storagePersistent: isPersistent(),
-  lessonRun: { making: false, statuses: {}, note: null, day: '' },
+  lessonRun: { making: false, statuses: {}, note: null, day: '', lang: '', level: '' },
   wordForm: null,
 
   async bootstrap() {
@@ -445,7 +489,25 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setLessonRun(patch) {
-    set((s) => ({ lessonRun: { ...s.lessonRun, ...patch } }));
+    set((s) => {
+      const next = { ...s.lessonRun, ...patch };
+      // Run ended: mirror the day's outcome to the gateway as one internal
+      // activity row, so a reload lands back on "Today's lesson created"
+      // instead of redoing finished work. Mid-run ticks stay in memory — an
+      // interrupted run deserves its fresh start — and `making` is never
+      // stored, since a reload can never resume an in-flight run.
+      if (patch.making === false && next.day) {
+        const userId = s.profile?.id;
+        if (userId) {
+          void db.logActivity(userId, {
+            type: 'lesson_run_state',
+            languageCode: s.activeLanguageCode ?? '',
+            detail: JSON.stringify({ day: next.day, statuses: next.statuses, lang: next.lang, level: next.level }),
+          }).catch(() => { /* the run itself still stands — only the reload-restore is lost */ });
+        }
+      }
+      return { lessonRun: next };
+    });
   },
 
   async refreshActivity() {

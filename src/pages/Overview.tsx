@@ -42,6 +42,9 @@ const ACTIVITY_META: Record<ActivityType, { icon: React.ReactNode; key?: string;
   word_learned: { icon: <CheckCircle2 className="h-3.5 w-3.5" />, key: 'activity.learned', text: 'Marked “{word}” as learned' },
   review: { icon: <RotateCcw className="h-3.5 w-3.5" />, key: 'activity.reviewed', text: 'Reviewed “{word}”' },
   system: { icon: <Clock className="h-3.5 w-3.5" /> },
+  // Internal lesson-run state row — filtered out of the feed above; this
+  // entry only satisfies the record.
+  lesson_run_state: { icon: <Clock className="h-3.5 w-3.5" /> },
 };
 
 const REASON_VARIANT: Record<QueueReason, 'reasonForgotten' | 'reasonDue' | 'reasonHard' | 'reasonNew'> = {
@@ -151,6 +154,9 @@ export default function Overview() {
       langs.add(w.languageCode);
     }
     return activity.filter((a) => {
+      // The lesson run's own state row is plumbing, not activity — it feeds
+      // the reload-restore, never the feed.
+      if (a.type === 'lesson_run_state') return false;
       if (a.type === 'system') return true;
       if (a.languageCode) return a.languageCode === langCode;
       const fromId = a.wordId ? langById.get(a.wordId) : undefined;

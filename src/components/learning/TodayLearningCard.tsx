@@ -21,7 +21,7 @@ import { z } from 'zod';
 import { getSupportLanguage } from '@/config/languages';
 import { blockerHint, blockerStory, computeLevelAccess, normalizeWordKey } from '@/lib/levels';
 import { lessonRunRefs, type LessonLetterStatus } from '@/lib/lessonRun';
-import { chatJson, useAiConfigured } from '@/lib/ai';
+import { AiGatewayError, chatJson, useAiConfigured } from '@/lib/ai';
 import { formatDateLong, todayInTZ } from '@/utils/dates';
 import { fmt } from '@/utils/format';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
@@ -72,6 +72,12 @@ export function TodayLearningCard({ language, level, empty = false, className }:
   const making = lessonRun.making;
   const lessonStatus = lessonRun.statuses;
   const poolNote = lessonRun.note;
+  // The run outcome belongs to the language+level that produced it — a
+  // German run's chips must never dress a fresh French page, and a dry
+  // letter proven in one language must never satisfy another's goal. The
+  // LIVE run itself stays global (visible and cancellable from any page by
+  // design); only its rendered outcome is scoped here.
+  const runIsMine = lessonRun.lang === language.code && lessonRun.level === level;
 
   const today = profile ? todayInTZ(profile.timeZone) : '';
   const support = getSupportLanguage(profile?.preferredSupportLanguage ?? 'en');
@@ -145,10 +151,13 @@ export function TodayLearningCard({ language, level, empty = false, className }:
 
   /** "Make my lesson": every letter page of the alphabet gets the Settings
    *  "Words per day" count of fresh words, filed under today's date row, at
-   *  THIS card's level. One gateway call per letter (the AI is told the
-   *  exact letter), three calls in parallel, with live per-letter progress.
-   *  Once every letter page is full for today the button disables itself
-   *  as "Today's lesson created" — nothing left to build. */
+   *  THIS card's level. Letters fill through small ≤3-word gateway asks
+   *  (the AI is told the exact letter), three workers in parallel, with
+   *  live per-letter progress. An ask that comes back empty proves the
+   *  letter dry — no word in this language starts with it — and today's
+   *  run remembers that, so no language's dead letter ever dead-ends the
+   *  build. Once every letter page is full or proven dry for today the
+   *  button becomes "Today's lesson created" — nothing left to build. */
   const makeMyLesson = async () => {
     if (locked || targetMet) return;
     // The plan gate runs before anything else — an expired trial opens the
@@ -264,9 +273,23 @@ export function TodayLearningCard({ language, level, empty = false, className }:
         toast(t('overview.poolSkipped', 'My words could not be placed — building the lesson without them'));
       }
     }
+    // Letters the AI already proved dry TODAY — it honestly answered []
+    // because no word in this language starts with them — are carried, not
+    // re-asked: they stay out of the plan and re-seed as 'empty' in the
+    // fresh strip, so a rerun neither burns a gateway call on a letter that
+    // has nothing to give nor loses its "–" when the statuses reset. This
+    // is per-language by construction (the model decides), never a
+    // hardcoded letter list. The carry only lives for the run's own
+    // language+level, and only while this level still holds words — a wiped
+    // workspace has no today-run left to carry from, so a fresh build
+    // re-asks every letter. Failed letters are NOT carried — they deserve
+    // their retry.
+    const dryLetters = lessonRun.day === today && runIsMine && levelWords.length > 0
+      ? new Set(Object.entries(lessonStatus).filter(([, st]) => st === 'empty').map(([letter]) => letter))
+      : new Set<string>();
     const plan = language.alphabet
       .map((l) => ({ letter: l.key, need: Math.max(0, goal - (todayCount.get(l.key) ?? 0)) }))
-      .filter((p) => p.need > 0);
+      .filter((p) => p.need > 0 && !dryLetters.has(p.letter));
     if (plan.length === 0) {
       setLessonRun({ making: false });
       setLessonRun({ note: null });
@@ -279,8 +302,13 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     }
     setLessonRun({ making: true });
     lessonRunRefs.cancel.current = false;
-    lessonRunRefs.statuses.current = Object.fromEntries(plan.map((p) => [p.letter, 'queued' as const]));
-    setLessonRun({ day: today, statuses: lessonRunRefs.statuses.current });
+    // Carried dry letters re-seed as 'empty' so the rebuilt strip keeps
+    // their "–" and today's completion check still counts them.
+    lessonRunRefs.statuses.current = Object.fromEntries([
+      ...plan.map((p) => [p.letter, 'queued' as const]),
+      ...[...dryLetters].map((l) => [l, 'empty' as const]),
+    ]);
+    setLessonRun({ day: today, statuses: lessonRunRefs.statuses.current, lang: language.code, level });
     toast.info(t('overview.lessonStarted', 'Building today’s {level} lesson for {n} letter pages — a few minutes…', { n: plan.length, level }));
     const lessonSchema = z.array(z.object({
       word: z.string().min(1),
@@ -306,69 +334,129 @@ export function TodayLearningCard({ language, level, empty = false, className }:
             .filter((w) => w.letterKey === job.letter)
             .slice(0, 12)
             .map((w) => w.word);
-          const raw = await chatJson(
-            lessonSchema,
-            [
-              { role: 'system', content: `You build daily vocabulary lessons for a ${language.name} learner collecting words under CEFR levels and alphabet letters. Support language for meanings and translations: ${support.name}. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
-              { role: 'user', content: `Today's lesson is for the letter "${job.letter}" ONLY. Create exactly ${job.need} common, useful ${language.name} words at CEFR level ${level}, every word starting with the letter "${job.letter}" (alphabet: ${language.alphabet.map((l) => l.key).join('')}), no articles like der/die/das/le/la in the word itself. Words already saved under "${job.letter}" — do NOT repeat them or close variants: ${alreadyThere.length > 0 ? alreadyThere.join(', ') : '(none)'}. For each NEW word: word (starts with "${job.letter}"), meaning (in ${support.name}), exampleSentence (a SHORT natural sentence in ${language.name}, max 8 words), sentenceTranslation (of that sentence, in ${support.name}). JSON array with keys word, meaning, exampleSentence, sentenceTranslation.` },
-            ],
-            { maxTokens: 2000, temperature: 0.5, timeoutMs: 90000 },
-          );
-          const fresh: { word: string; meaning: string; example: string; translation: string }[] = [];
-          for (const r of raw) {
-            const word = r.word.trim();
-            const meaning = r.meaning.trim();
-            if (!word || !meaning) continue;
-            const dedupeKey = normalizeWordKey(word);
-            // One-duplicate rule, run-wide: skip anything already in the
-            // vocabulary, still waiting in My words, or filed by another
-            // worker moments ago.
-            if (vocabKeys.has(dedupeKey) || poolKeys.has(dedupeKey)) continue;
-            vocabKeys.add(dedupeKey);
-            fresh.push({ word, meaning, example: r.exampleSentence.trim(), translation: r.sentenceTranslation.trim() });
-            if (fresh.length >= job.need) break;
-          }
-          if (fresh.length === 0) {
-            // Not an error — some letters (Z, Q in German) simply have no
-            // common words the model can offer. Shown as a neutral "–".
-            // Keep this worker alive — it still has queued letters to do.
-            emptyLetters += 1;
-            setLetterStatus(job.letter, 'empty');
-            continue;
-          }
-          let savedHere = 0;
-          const saveOne = (f: { word: string; meaning: string; example: string; translation: string }) =>
-            saveWord({
-              word: f.word,
-              meaning: f.meaning,
-              exampleSentence: f.example,
-              sentenceTranslation: f.translation,
-              notes: '',
-              difficulty: 'medium',
-              isFrequentlyForgotten: false,
-              learningStatus: 'not_learned',
-              cefrLevel: level,
-              letterKey: job.letter,
-            }, { languageCode: language.code, level, letterKey: job.letter }, 'ai');
-          for (const f of fresh) {
+          const freshHere: string[] = [];
+          /** One small gateway ask — never more than 3 words. A short
+           *  generation answers well inside the gateway's upstream window,
+           *  where one big ask on a rare letter can grind past it and die
+           *  (German ß did, twice, live). `confirm` marks the second look
+           *  after an empty first answer — the model sometimes under-judges
+           *  a perfectly common letter (Urdu ہ did, live) and needs one
+           *  explicit re-think before the letter is called dry. Status-
+           *  carrying failures (the in-envelope 504 the gateway answers
+           *  when the model ran out of time) get two short in-run retries;
+           *  statusless ones pass untouched — a dropped request must never
+           *  be hammered blind. */
+          const askChunk = async (ask: number, confirm = false) => {
+            const call = () => {
+              // The do-not-repeat list grows live: words this run saved
+              // under this letter land here the moment they persist.
+              const avoid = [...alreadyThere, ...freshHere];
+              const confirmNudge = confirm
+                ? ' Double-check before replying []: think of common everyday words that really begin with this letter — an empty answer is only right if the letter truly never begins a word in this language.'
+                : '';
+              return chatJson(
+                lessonSchema,
+                [
+                  { role: 'system', content: `You build daily vocabulary lessons for a ${language.name} learner collecting words under CEFR levels and alphabet letters. Support language for meanings and translations: ${support.name}. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
+                  { role: 'user', content: `Today's lesson is for the letter "${job.letter}" ONLY. Create up to ${ask} common, useful ${language.name} words at CEFR level ${level}, every word starting with the letter "${job.letter}" (alphabet: ${language.alphabet.map((l) => l.key).join('')}), no articles like der/die/das/le/la in the word itself. Words already saved under "${job.letter}" — do NOT repeat them or close variants: ${avoid.length > 0 ? avoid.join(', ') : '(none)'}. For each NEW word: word (starts with "${job.letter}"), meaning (in ${support.name}), exampleSentence (a SHORT natural sentence in ${language.name}, max 8 words), sentenceTranslation (of that sentence, in ${support.name}). Reply with only real ${language.name} words. If the letter is rare, return the best real words it does have — well-known loanwords and slightly-above-level words are fine for a rare letter. Reply with [] ONLY if no real ${language.name} word starts with "${job.letter}" at all — do NOT invent or force words.${confirmNudge} JSON array with keys word, meaning, exampleSentence, sentenceTranslation.` },
+                ],
+                { maxTokens: 2000, temperature: 0.5, timeoutMs: 90000 },
+              );
+            };
             try {
-              await saveOne(f);
-              added += 1;
-              savedHere += 1;
-            } catch {
-              // The gateway's WAF occasionally drops single requests
-              // mid-burst (seen live: one word insert and one activity log
-              // out of hundreds). One quiet retry after a short pause
-              // usually gets it through.
-              await new Promise((r) => setTimeout(r, 1500));
+              return await call();
+            } catch (err) {
+              if (!(err instanceof AiGatewayError) || err.status === undefined) throw err;
+              await new Promise((r) => setTimeout(r, 2500));
+              try {
+                return await call();
+              } catch (err2) {
+                if (!(err2 instanceof AiGatewayError) || err2.status === undefined) throw err2;
+                await new Promise((r) => setTimeout(r, 5000));
+                return await call();
+              }
+            }
+          };
+          let savedHere = 0;
+          let dry = false;
+          let confirmedEmpty = false;
+          // The page fills chunk by chunk; the loop stops at need or at an
+          // honest empty chunk — the model returning nothing new is how a
+          // letter with no more words to give says so, in ANY language,
+          // instantly, instead of grinding to a timeout. An empty chunk
+          // earns one confirm re-ask first: the model under-judges common
+          // letters occasionally (Urdu ہ did, live), and one explicit
+          // re-think sorts a real dry letter (answers [] again) from a
+          // shy one (finds the words).
+          while (savedHere < job.need && !dry) {
+            const ask = Math.min(3, job.need - savedHere);
+            const raw = await askChunk(ask, confirmedEmpty);
+            const batch: { word: string; meaning: string; example: string; translation: string }[] = [];
+            for (const r of raw) {
+              if (batch.length >= ask) break;
+              const word = r.word.trim();
+              const meaning = r.meaning.trim();
+              if (!word || !meaning) continue;
+              const dedupeKey = normalizeWordKey(word);
+              // One-duplicate rule, run-wide: skip anything already in the
+              // vocabulary, still waiting in My words, or filed by another
+              // worker moments ago.
+              if (vocabKeys.has(dedupeKey) || poolKeys.has(dedupeKey)) continue;
+              vocabKeys.add(dedupeKey);
+              batch.push({ word, meaning, example: r.exampleSentence.trim(), translation: r.sentenceTranslation.trim() });
+            }
+            if (batch.length === 0) {
+              if (confirmedEmpty) {
+                // Confirmed twice — this language has no (more) common
+                // words starting with this letter. Shown as a neutral "–".
+                dry = true;
+                break;
+              }
+              confirmedEmpty = true;
+              continue;
+            }
+            const saveOne = (f: { word: string; meaning: string; example: string; translation: string }) =>
+              saveWord({
+                word: f.word,
+                meaning: f.meaning,
+                exampleSentence: f.example,
+                sentenceTranslation: f.translation,
+                notes: '',
+                difficulty: 'medium',
+                isFrequentlyForgotten: false,
+                learningStatus: 'not_learned',
+                cefrLevel: level,
+                letterKey: job.letter,
+              }, { languageCode: language.code, level, letterKey: job.letter }, 'ai');
+            const before = savedHere;
+            for (const f of batch) {
               try {
                 await saveOne(f);
                 added += 1;
                 savedHere += 1;
-              } catch { /* skip the failing word, keep the lesson going */ }
+                freshHere.push(f.word);
+              } catch {
+                // The gateway's WAF occasionally drops single requests
+                // mid-burst (seen live: one word insert and one activity log
+                // out of hundreds). One quiet retry after a short pause
+                // usually gets it through.
+                await new Promise((r) => setTimeout(r, 1500));
+                try {
+                  await saveOne(f);
+                  added += 1;
+                  savedHere += 1;
+                  freshHere.push(f.word);
+                } catch { /* skip the failing word, keep the lesson going */ }
+              }
             }
+            if (savedHere === before) break; // nothing persisted — stop asking
           }
-          if (savedHere === 0) {
+          if (dry) {
+            // A dry letter cannot fill today's goal and must not hold the
+            // lesson hostage — partial fills stay on their page.
+            emptyLetters += 1;
+            setLetterStatus(job.letter, 'empty');
+          } else if (savedHere === 0) {
             // The AI offered words but not one actually persisted — calling
             // this letter "done" would lie about the workspace's contents.
             failed += 1;
@@ -385,7 +473,12 @@ export function TodayLearningCard({ language, level, empty = false, className }:
       }
     };
     try {
-      await Promise.all([worker(), worker(), worker()]);
+      // ONE serial worker: three parallel asks queue at the upstream, and
+      // on a slow model the queued ones die at the gateway's 22s window —
+      // the mass-504 cascade (live-proven 2026-12-29: 3-parallel on a slow
+      // upstream failed 11 of 26 letters; serial asks each get the model to
+      // themselves and answer inside the window).
+      await worker();
       if (lessonRunRefs.cancel.current) {
         toast(t('overview.lessonCancelled', 'Lesson stopped — {n} words added. Run “Make my lesson” again to continue.', { n: added }));
       } else if (added === 0 && failed > 0 && emptyLetters === 0) {
@@ -408,7 +501,10 @@ export function TodayLearningCard({ language, level, empty = false, className }:
   /** Live lesson-builder strip (pool note + per-letter chips) — shared by
    *  the empty and non-empty Today's-learning states so streaming progress
    *  is visible on a brand-new workspace too. */
-  const progressStrip = (poolNote || Object.keys(lessonStatus).length > 0) ? (
+  // The strip belongs to the day it was built on: statuses that rode in
+  // from an older day are stale (a new day's run may fill those letters
+  // after all), so they never render on a fresh morning.
+  const progressStrip = (poolNote || (lessonRun.day === today && runIsMine && Object.keys(lessonStatus).length > 0)) ? (
     <div className="flex flex-wrap gap-1" aria-live="polite">
       {poolNote ? (
         <span className={cn(
@@ -458,7 +554,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
   // their own day: after midnight they are stale (the new day's run may
   // fill those letters after all), so the strict count rules again.
   const noWordLetters = new Set(
-    lessonRun.day === today
+    lessonRun.day === today && runIsMine
       ? Object.entries(lessonStatus).filter(([, st]) => st === 'empty').map(([letter]) => letter)
       : [],
   );
@@ -493,7 +589,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     total: Object.keys(lessonStatus).length,
   });
   const makeLabel = t('overview.makeMyLesson', 'Make my today’s lesson');
-  const hasFailed = Object.values(lessonStatus).includes('failed');
+  const hasFailed = runIsMine && Object.values(lessonStatus).includes('failed');
   const makeButton = making ? (
     <Button onClick={() => void makeMyLesson()} disabled>
       <Sparkles className="h-4 w-4" />

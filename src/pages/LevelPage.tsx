@@ -80,7 +80,6 @@ export default function LevelPage() {
         <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">
           {level} — {t(`level.${level}`, levelMeta?.label ?? level)}
         </h1>
-        <p className="mt-1 text-[14px] text-fg2">{t(`levelDesc.${level}`, levelMeta?.description ?? '')}</p>
         <p className="mt-1.5 max-w-[720px] text-[13px] leading-relaxed text-fg2">
           {t(`levelFocus.${level}`, LEVEL_FOCUS[level])}
         </p>

@@ -416,7 +416,7 @@ export function Sidebar({
             cn(rowClasses, "text-fg", isActive && activeRowClasses)
           }
         >
-          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]">
+          <span className="flex [&_svg]:h-[17px] [&_svg]:w-[17px]">
             <HomeIcon />
           </span>
           <span className="min-w-0 flex-1 truncate">
@@ -447,7 +447,12 @@ export function Sidebar({
                   )}
                 >
                   {t(`level.${level.id}`, level.label)}
-                  <span className="font-normal text-[11px] text-fg3">
+                  <span
+                    className={cn(
+                      "font-normal text-[11px]",
+                      isActive ? "text-accent-strong" : "text-fg3",
+                    )}
+                  >
                     {" "}
                     [{level.id}]
                   </span>
@@ -514,7 +519,7 @@ export function Sidebar({
             cn(rowClasses, "mt-1 text-fg", isActive && activeRowClasses)
           }
         >
-          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]">
+          <span className="flex [&_svg]:h-[17px] [&_svg]:w-[17px]">
             <NotebookPen />
           </span>
           <span className="flex-1">{t("nav.myWords", "My words")}</span>
@@ -530,7 +535,7 @@ export function Sidebar({
             cn(rowClasses, "text-fg", isActive && activeRowClasses)
           }
         >
-          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]">
+          <span className="flex [&_svg]:h-[17px] [&_svg]:w-[17px]">
             <RotateCcw />
           </span>
           <span className="flex-1">{t("nav.reviewQueue", "Review queue")}</span>
@@ -541,7 +546,7 @@ export function Sidebar({
             cn(rowClasses, "text-fg", isActive && activeRowClasses)
           }
         >
-          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]">
+          <span className="flex [&_svg]:h-[17px] [&_svg]:w-[17px]">
             <FlipHorizontal2 />
           </span>
           <span className="flex-1">{t("nav.opposites", "Antonyms")}</span>
@@ -552,7 +557,7 @@ export function Sidebar({
             cn(rowClasses, "text-fg", isActive && activeRowClasses)
           }
         >
-          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]">
+          <span className="flex [&_svg]:h-[17px] [&_svg]:w-[17px]">
             <Combine />
           </span>
           <span className="flex-1">{t("nav.synonyms", "Synonyms")}</span>
@@ -563,7 +568,7 @@ export function Sidebar({
             cn(rowClasses, "text-fg", isActive && activeRowClasses)
           }
         >
-          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]">
+          <span className="flex [&_svg]:h-[17px] [&_svg]:w-[17px]">
             <Tags />
           </span>
           <span className="flex-1">{t("nav.wordTopics", "Words by topic")}</span>
@@ -574,7 +579,7 @@ export function Sidebar({
             cn(rowClasses, "text-fg", isActive && activeRowClasses)
           }
         >
-          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]">
+          <span className="flex [&_svg]:h-[17px] [&_svg]:w-[17px]">
             <Search />
           </span>
           <span className="flex-1">{t("nav.wordFinder", "Word finder")}</span>
@@ -676,7 +681,7 @@ export function Sidebar({
             cn(rowClasses, "text-fg", isActive && activeRowClasses)
           }
         >
-          <span className="flex text-fg [&_svg]:h-[17px] [&_svg]:w-[17px]">
+          <span className="flex [&_svg]:h-[17px] [&_svg]:w-[17px]">
             <Settings />
           </span>
           <span className="flex-1">{t("nav.settings", "Settings")}</span>

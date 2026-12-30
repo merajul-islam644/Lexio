@@ -824,21 +824,6 @@ export async function ensureDailyNotifications(userId: string, languageCode: str
 
 // --------------------------------------------------------------- data tools
 
-export async function exportAllData(): Promise<string> {
-  const out = {
-    exportedAt: new Date().toISOString(),
-    collections: {
-      profile: await readProfile(),
-      languages: await data.languages.list(''),
-      words: await data.words.list(''),
-      reviews: await data.reviews.list(''),
-      notifications: await data.notifications.list(''),
-      activity: await data.activity.list(''),
-      settings: await readSettings(),
-    },
-  };
-  return JSON.stringify(out, null, 2);
-}
 
 /** The DESTRUCTIVE "Delete everything" button was removed from Settings —
  *  there is intentionally no UI path left that wipes a user's account data. */

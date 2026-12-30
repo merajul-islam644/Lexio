@@ -92,7 +92,6 @@ interface AppState {
   updatePoolWord(id: string, patch: Partial<PoolWord>): Promise<void>;
   removePoolWord(id: string): Promise<void>;
   markAllNotificationsRead(): Promise<void>;
-  seedDemoData(): Promise<void>;
   /** Re-read Recent activity from the gateway — callers that log entries in
    *  bulk (lesson builder, batch imports) refresh so the list is never stale
    *  until the next full boot. */
@@ -480,17 +479,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!profile) return;
     const notifications = await db.markAllNotificationsRead(profile.id);
     set({ notifications });
-  },
-
-  async seedDemoData() {
-    const profile = get().profile;
-    if (!profile) return;
-    await db.seedDemoData(profile.id, profile.timeZone);
-    const words = await db.readWords(profile.id);
-    const languages = await db.readLanguages(profile.id);
-    const activity = await db.readActivity(profile.id, 500);
-    const active = languages.find((l) => l.isActive) ?? languages[0] ?? null;
-    set({ words, languages, activity, activeLanguageCode: active?.languageCode ?? get().activeLanguageCode });
   },
 
   setLessonRun(patch) {

@@ -21,7 +21,7 @@ import { z } from 'zod';
 import { getSupportLanguage } from '@/config/languages';
 import { blockerHint, blockerStory, computeLevelAccess, normalizeWordKey } from '@/lib/levels';
 import { lessonRunRefs, type LessonLetterStatus } from '@/lib/lessonRun';
-import { AiGatewayError, chatJson, useAiConfigured } from '@/lib/ai';
+import { AiGatewayError, chatJson, useAiConfigured, type ChatMessage } from '@/lib/ai';
 import { formatDateLong, todayInTZ } from '@/utils/dates';
 import { fmt } from '@/utils/format';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
@@ -190,11 +190,11 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     for (const w of todayWords) {
       todayCount.set(w.letterKey, (todayCount.get(w.letterKey) ?? 0) + 1);
     }
-    // My words first: captured words are the lesson's raw material. The AI
-    // decides which letter page each belongs on, fills any missing details
-    // and consumes the entry; leftovers (AI-rejected, full page) stay in the
-    // pool for a later day. Only then does the AI generate whatever is still
-    // missing on its own.
+    // My words feed the lesson letter by letter: when the worker reaches a
+    // letter it first checks the pool for level+letter-matched captures and
+    // pulls them up to the target — the placement ask also fills missing
+    // meanings and examples; leftovers (AI-rejected) stay in the pool. The
+    // AI then generates whatever the pool couldn't cover, for that letter.
     const poolWordsAll = pool.filter((p) => p.languageCode === language.code);
     // The capture-time level hint is a HARD filter here, not the model's
     // judgment: an entry captured for another level waits for THAT level's
@@ -206,80 +206,18 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     // maintained as saves land, so no phase (pool placement or letter
     // workers) can file the same word twice — across every level and letter.
     const vocabKeys = new Set(mine.map((w) => normalizeWordKey(w.word)));
-    // poolKeys spans ALL pool words (every level): a letter worker must not
-    // mint a word that is already waiting anywhere in My words — its own
-    // level's run will place that entry instead.
-    const poolKeys = new Set(poolWordsAll.map((p) => normalizeWordKey(p.word)));
+    // poolKeys is LEVEL-SCOPED (this level's pool words only): it blocks
+    // the letter worker from minting a word that is already waiting for
+    // THIS level's placement. Cross-level pool twins must NOT block — a
+    // Café captured at A2 sat in the pool while the A1 lesson was denied
+    // the word "Café" for letter C (live-proven: C settled at 2/3 because
+    // its third word's twin waited at another level).
+    const poolKeys = new Set(poolWords.map((p) => normalizeWordKey(p.word)));
     let poolAdded = 0;
-    if (poolWords.length > 0) {
-      setLessonRun({ making: true });
-      lessonRunRefs.cancel.current = false;
-      setLessonRun({ note: t('mywords.poolWorking', 'My words…') });
-      try {
-        const poolSchema = z.array(z.object({
-          word: z.string().min(1),
-          letterKey: z.string().min(1),
-          meaning: z.string().min(1),
-          exampleSentence: z.string(),
-          sentenceTranslation: z.string(),
-          accept: z.boolean(),
-        }));
-        // A logographic language files words by romanization (the catalog's
-        // script decides — never a language-code special case): the model
-        // must know the captured word is hanzi and the page letter is the
-        // pinyin's first letter.
-        const placementNote = language.script.startsWith('Han')
-          ? ' The word is written in hanzi; its letterKey is the first letter of its PINYIN romanization (爱 → A).'
-          : '';
-        const placements = await chatJson(poolSchema, [
-          { role: 'system', content: `You build daily vocabulary lessons for a ${language.name} learner. Support language for meanings and translations: ${support.name}. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
-          { role: 'user', content: `Today's lesson is for CEFR level ${level}. The learner captured these words in their "My words" list: ${poolWords.map((p) => `"${p.word}"${p.meaning.trim() ? ` (meaning: ${p.meaning.trim()})` : ''}`).join('; ')}. For each captured word decide accept=true if it is a real, common ${language.name} word that fits a level-${level} learner, otherwise accept=false. For accepted words: letterKey (exactly one character — the letter the word starts with, ignoring articles like der/die/das, from this alphabet: ${language.alphabet.map((l) => l.key).join('')}${placementNote}), meaning (in ${support.name}), exampleSentence (a SHORT natural sentence in ${language.name}, max 8 words), sentenceTranslation (of that sentence, in ${support.name}). For accept=false objects give only word and accept. Output ONLY a JSON array, one object per captured word, keys: word, letterKey, meaning, exampleSentence, sentenceTranslation, accept.` },
-        ], { maxTokens: 3000, temperature: 0.4, timeoutMs: 90000 });
-        const byWord = new Map(poolWords.map((p) => [normalizeWordKey(p.word), p]));
-        for (const pl of placements) {
-          if (!pl.accept) continue;
-          // Match by normalized key — the AI may drop or re-attach articles.
-          const entry = byWord.get(normalizeWordKey(pl.word));
-          if (!entry) continue;
-          const letter = language.alphabet.find((l) => l.key === pl.letterKey.trim().toUpperCase())
-            ?? (entry.letterKey ? language.alphabet.find((l) => l.key === entry.letterKey.toUpperCase()) : undefined)
-            ?? language.alphabet.find((l) => normalizeWordKey(entry.word).startsWith(l.key.toLowerCase()));
-          if (!letter) continue;
-          const wordText = pl.word.trim();
-          const meaning = pl.meaning.trim();
-          if (!wordText || !meaning) continue;
-          const dedupeKey = normalizeWordKey(wordText);
-          // Pool placement consumes a pool entry — only a word already
-          // living in the vocabulary blocks it here (pool keys can't: the
-          // entry being placed IS in the pool).
-          if (vocabKeys.has(dedupeKey) || (todayCount.get(letter.key) ?? 0) >= goal) continue;
-          vocabKeys.add(dedupeKey);
-          try {
-            await saveWord({
-              word: wordText,
-              meaning,
-              exampleSentence: pl.exampleSentence.trim(),
-              sentenceTranslation: pl.sentenceTranslation.trim(),
-              notes: '',
-              difficulty: 'medium',
-              isFrequentlyForgotten: false,
-              learningStatus: 'not_learned',
-              cefrLevel: level,
-              letterKey: letter.key,
-            }, { languageCode: language.code, level, letterKey: letter.key }, entry.source);
-            await removePoolWord(entry.id);
-            todayCount.set(letter.key, (todayCount.get(letter.key) ?? 0) + 1);
-            poolAdded += 1;
-          } catch { /* skip the failing word, keep the lesson going */ }
-        }
-        if (poolAdded > 0) setLessonRun({ note: t('overview.fromMyWords', '{n} from My words', { n: poolAdded }) });
-        else setLessonRun({ note: null });
-      } catch (poolErr) {
-        console.error('[My words] pool placement failed:', poolErr);
-        setLessonRun({ note: null });
-        toast(t('overview.poolSkipped', 'My words could not be placed — building the lesson without them'));
-      }
-    }
+    // The pool no longer places upfront: each letter, at its own turn in
+    // the worker below, checks My words for level+letter-matched words and
+    // pulls them up to the target before the AI generates the shortfall —
+    // exactly the capture contract, letter by letter.
     // Letters the AI already proved dry TODAY — it honestly answered []
     // because no word in this language starts with them — are carried, not
     // re-asked: they stay out of the plan and re-seed as 'empty' in the
@@ -309,13 +247,19 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     }
     setLessonRun({ making: true });
     lessonRunRefs.cancel.current = false;
-    // Carried dry letters re-seed as 'empty' so the rebuilt strip keeps
-    // their "–" and today's completion check still counts them.
-    lessonRunRefs.statuses.current = Object.fromEntries([
-      ...plan.map((p) => [p.letter, 'queued' as const]),
-      ...[...dryLetters].map((l) => [l, 'empty' as const]),
-    ]);
+    // Try again keeps the strip EXACTLY as it looked during lesson
+    // creation: finished letters keep their ✓, carried dry letters keep
+    // their "–", and only the letters being worked flip to queued — the
+    // merge updates the map, it never rebuilds it.
+    lessonRunRefs.statuses.current = {
+      ...lessonStatus,
+      ...Object.fromEntries(plan.map((p) => [p.letter, 'queued' as const])),
+      ...Object.fromEntries([...dryLetters].map((l) => [l, 'empty' as const])),
+    };
     setLessonRun({ day: today, statuses: lessonRunRefs.statuses.current, lang: language.code, level });
+    // The My words chip stays visible for the whole run (like the letter
+    // chips) and its count climbs as letters pull their pool words.
+    if (poolWords.length > 0) setLessonRun({ note: t('mywords.poolWorking', 'My words…') });
     toast.info(t('overview.lessonStarted', 'Building today’s {level} lesson for {n} letter pages — a few minutes…', { n: plan.length, level }));
     const lessonSchema = z.array(z.object({
       word: z.string().min(1),
@@ -329,6 +273,45 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     const setLetterStatus = (letter: string, st: LessonLetterStatus) => {
       lessonRunRefs.statuses.current = { ...lessonRunRefs.statuses.current, [letter]: st };
       setLessonRun({ statuses: lessonRunRefs.statuses.current });
+    };
+    // The schema mirrors the per-letter placement prompt exactly: an
+    // accepted word carries the content keys, a rejected word carries ONLY
+    // word + accept (the prompt tells the model to omit the rest).
+    // Requiring the omitted keys made every placement containing one
+    // rejected word fail as "malformed JSON" — live-proven.
+    const poolSchema = z.array(z.object({
+      word: z.string().min(1),
+      accept: z.boolean(),
+      meaning: z.string().optional(),
+      exampleSentence: z.string().optional(),
+      sentenceTranslation: z.string().optional(),
+    }));
+    // A logographic language files words by romanization (the catalog's
+    // script decides — never a language-code special case): the model
+    // must know the captured word is hanzi and the page letter is the
+    // pinyin's first letter.
+    const placementNote = language.script.startsWith('Han')
+      ? ' The word is written in hanzi; its page letter is the first letter of its PINYIN romanization (爱 → A).'
+      : '';
+    // The placement ask rides the same in-run retry ladder as the letter
+    // worker: status-carrying gateway errors (malformed-JSON stretches,
+    // upstream timeouts) get two short retries before that letter's pool
+    // words are set aside. Statusless drops pass untouched.
+    const place = async (messages: ChatMessage[]) => {
+      const call = () => chatJson(poolSchema, messages, { maxTokens: 3000, temperature: 0.4, timeoutMs: 90000 });
+      try {
+        return await call();
+      } catch (err) {
+        if (!(err instanceof AiGatewayError) || err.status === undefined) throw err;
+        await new Promise((r) => setTimeout(r, 2500));
+        try {
+          return await call();
+        } catch (err2) {
+          if (!(err2 instanceof AiGatewayError) || err2.status === undefined) throw err2;
+          await new Promise((r) => setTimeout(r, 5000));
+          return await call();
+        }
+      }
     };
     const worker = async () => {
       for (;;) {
@@ -348,6 +331,77 @@ export function TodayLearningCard({ language, level, empty = false, className }:
           const filingNote = language.script.startsWith('Han')
             ? ` The word is written in the language's own script (hanzi); "${job.letter}" means the word's PINYIN romanization begins with "${job.letter}" (letter B → 爸爸 bàba, letter A → 爱 ài).`
             : '';
+          // ===== THIS letter's My words first — the capture contract,
+          // letter by letter: at each letter's own turn the pool is checked
+          // for level+letter-matched words and they are pulled up to the
+          // target; the AI only fills what the pool couldn't. Placed words
+          // are consumed (they leave My words); the shortfall count is
+          // measured against the target as it stands NOW, after the pool.
+          const letterPool = poolWords.filter((p) => p.letterKey === job.letter);
+          if (letterPool.length > 0) {
+            setLessonRun({ note: t('mywords.poolWorking', 'My words…') });
+            const capacity = Math.max(0, goal - (todayCount.get(job.letter) ?? 0));
+            const take = letterPool.slice(0, capacity);
+            if (take.length > 0) {
+              const placementMessages: ChatMessage[] = [
+                { role: 'system', content: `You build daily vocabulary lessons for a ${language.name} learner. Support language for meanings and translations: ${support.name}. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
+                { role: 'user', content: `Today's lesson covers the letter "${job.letter}" at CEFR level ${level}. The learner captured these words for this letter: ${take.map((p) => `"${p.word}"${p.meaning.trim() ? ` (meaning: ${p.meaning.trim()})` : ''}`).join('; ')}. For each captured word decide accept=true if it is a real, common ${language.name} word that fits a level-${level} learner, otherwise accept=false. For accepted words: meaning (in ${support.name}), exampleSentence (a SHORT natural sentence in ${language.name}, max 8 words), sentenceTranslation (of that sentence, in ${support.name}). For accept=false objects give only word and accept.${filingNote} Output ONLY a JSON array, one object per captured word, keys: word, meaning, exampleSentence, sentenceTranslation, accept.` },
+              ];
+              try {
+                const placements = await place(placementMessages);
+                const byWord = new Map(take.map((p) => [normalizeWordKey(p.word), p]));
+                let placedFromPool = 0;
+                for (const pl of placements) {
+                  if (!pl.accept) continue;
+                  // Match by normalized key — the AI may drop or re-attach articles.
+                  const entry = byWord.get(normalizeWordKey(pl.word));
+                  if (!entry) continue;
+                  const wordText = pl.word.trim();
+                  const meaning = (pl.meaning ?? '').trim() || entry.meaning.trim();
+                  if (!wordText || !meaning) continue;
+                  const dedupeKey = normalizeWordKey(wordText);
+                  // Capacity: the page never takes more than today's target.
+                  if ((todayCount.get(job.letter) ?? 0) >= goal) continue;
+                  // A word already living in the vocabulary blocks it here;
+                  // the pool entry being placed IS the My words hit — that
+                  // one is bypassed via entry.id (the caller consumes it).
+                  if (vocabKeys.has(dedupeKey)) continue;
+                  vocabKeys.add(dedupeKey);
+                  try {
+                    await saveWord({
+                      word: wordText,
+                      meaning,
+                      exampleSentence: (pl.exampleSentence ?? '').trim(),
+                      sentenceTranslation: (pl.sentenceTranslation ?? '').trim(),
+                      notes: '',
+                      difficulty: 'medium',
+                      isFrequentlyForgotten: false,
+                      learningStatus: 'not_learned',
+                      cefrLevel: level,
+                      letterKey: job.letter,
+                    }, { languageCode: language.code, level, letterKey: job.letter }, entry.source, entry.id);
+                    await removePoolWord(entry.id);
+                    todayCount.set(job.letter, (todayCount.get(job.letter) ?? 0) + 1);
+                    poolAdded += 1;
+                    placedFromPool += 1;
+                  } catch { /* skip the failing word, keep the letter going */ }
+                }
+                // The chip shows the RUNNING TOTAL pulled from My words
+                // across every letter so far — it climbs as letters process.
+                setLessonRun({ note: t('overview.fromMyWords', '{n} from My words', { n: poolAdded }) });
+              } catch (poolErr) {
+                console.error('[My words] placement failed for letter ' + job.letter + ':', poolErr);
+              }
+            }
+          }
+          // The pool has said its word for this letter — the shortfall is
+          // the AI's to fill, measured against the target as it stands NOW.
+          const need = Math.max(0, goal - (todayCount.get(job.letter) ?? 0));
+          if (need === 0) {
+            // The pool alone met today's target for this letter.
+            setLetterStatus(job.letter, 'done');
+            continue;
+          }
           /** One small gateway ask — never more than 3 words. A short
            *  generation answers well inside the gateway's upstream window,
            *  where one big ask on a rare letter can grind past it and die
@@ -392,18 +446,23 @@ export function TodayLearningCard({ language, level, empty = false, className }:
           };
           let savedHere = 0;
           let dry = false;
-          let confirmedEmpty = false;
+          let confirmRounds = 0;
           // The page fills chunk by chunk; the loop stops at need or at an
           // honest empty chunk — the model returning nothing new is how a
           // letter with no more words to give says so, in ANY language,
-          // instantly, instead of grinding to a timeout. An empty chunk
-          // earns one confirm re-ask first: the model under-judges common
-          // letters occasionally (Urdu ہ did, live), and one explicit
-          // re-think sorts a real dry letter (answers [] again) from a
-          // shy one (finds the words).
-          while (savedHere < job.need && !dry) {
-            const ask = Math.min(3, job.need - savedHere);
-            const raw = await askChunk(ask, confirmedEmpty);
+          // instantly, instead of grinding to a timeout. How much benefit
+          // of the doubt a letter gets scales with what it already gave:
+          // a letter with no words at all is the ß case (one confirm and
+          // it is dry), but a letter that already produced words — placed
+          // from My words or generated — clearly has more to give, so it
+          // earns two extra nudged asks before a partial page settles.
+          while (savedHere < need && !dry) {
+            // Top-up asks never ask for exactly one — models flake on
+            // "give me exactly 1 more" (live-seen on C/H top-ups). The ask
+            // over-shoots by up to two candidates; the save cap below keeps
+            // the page at the target, never past it.
+            const ask = Math.min(3, Math.max(need - savedHere, 2));
+            const raw = await askChunk(ask, confirmRounds > 0);
             const batch: { word: string; meaning: string; example: string; translation: string }[] = [];
             for (const r of raw) {
               if (batch.length >= ask) break;
@@ -419,15 +478,20 @@ export function TodayLearningCard({ language, level, empty = false, className }:
               batch.push({ word, meaning, example: r.exampleSentence.trim(), translation: r.sentenceTranslation.trim() });
             }
             if (batch.length === 0) {
-              if (confirmedEmpty) {
-                // Confirmed twice — this language has no (more) common
-                // words starting with this letter. Shown as a neutral "–".
+              confirmRounds += 1;
+              // What the letter already holds decides how much doubt the
+              // model gets: placed My-words entries count too — counting
+              // only this worker's saves made a placed Buch look like an
+              // empty page, and the run settled for 2 of 3 (live-seen).
+              const haveAlready = (todayCount.get(job.letter) ?? 0) + savedHere;
+              const confirmLimit = haveAlready > 0 ? 3 : 1;
+              if (confirmRounds >= confirmLimit) {
                 dry = true;
                 break;
               }
-              confirmedEmpty = true;
               continue;
             }
+            confirmRounds = 0;
             const saveOne = (f: { word: string; meaning: string; example: string; translation: string }) =>
               saveWord({
                 word: f.word,
@@ -443,6 +507,9 @@ export function TodayLearningCard({ language, level, empty = false, className }:
               }, { languageCode: language.code, level, letterKey: job.letter }, 'ai');
             const before = savedHere;
             for (const f of batch) {
+              // The over-shooting ask never overfills the page: saves stop
+              // exactly at today's target for this letter.
+              if (savedHere >= need) break;
               try {
                 await saveOne(f);
                 added += 1;
@@ -469,13 +536,15 @@ export function TodayLearningCard({ language, level, empty = false, className }:
             // lesson hostage — partial fills stay on their page.
             emptyLetters += 1;
             setLetterStatus(job.letter, 'empty');
-          } else if (savedHere === 0) {
-            // The AI offered words but not one actually persisted — calling
-            // this letter "done" would lie about the workspace's contents.
+          } else if (savedHere >= need) {
+            setLetterStatus(job.letter, 'done');
+          } else {
+            // Short of the target: the letter is NOT done. Counting it done
+            // made the counter lie ("29/30" while pages sat below target —
+            // live-seen). Mark it failed so the counter tells the truth and
+            // "Try again" re-asks exactly the shortfall.
             failed += 1;
             setLetterStatus(job.letter, 'failed');
-          } else {
-            setLetterStatus(job.letter, 'done');
           }
         } catch {
           failed += 1;
@@ -517,7 +586,18 @@ export function TodayLearningCard({ language, level, empty = false, className }:
   // The strip belongs to the day it was built on: statuses that rode in
   // from an older day are stale (a new day's run may fill those letters
   // after all), so they never render on a fresh morning.
-  const progressStrip = (poolNote || (lessonRun.day === today && runIsMine && Object.keys(lessonStatus).length > 0)) ? (
+  // Letter chips are DERIVED from the real word counts, never from stored
+  // statuses alone: a letter shows ✓ only when it actually holds today's
+  // target number of words (a stale "done" over deleted words renders
+  // nothing). The run's statuses add the live markers (⟳ making / !
+  // failed / queued) and the honest "–" for letters proven dry — and all
+  // of those disappear with the words they describe when the workspace is
+  // wiped. The note chip tracks the My words pull.
+  const countByLetter = new Map<string, number>();
+  for (const w of todayWords) {
+    countByLetter.set(w.letterKey, (countByLetter.get(w.letterKey) ?? 0) + 1);
+  }
+  const progressStrip = (poolNote || (lessonRun.day === today && ((runIsMine && Object.keys(lessonStatus).length > 0) || countByLetter.size > 0))) ? (
     <div className="flex flex-wrap gap-1" aria-live="polite">
       {poolNote ? (
         <span className={cn(
@@ -527,8 +607,27 @@ export function TodayLearningCard({ language, level, empty = false, className }:
           {poolNote}
         </span>
       ) : null}
-      {language.alphabet.filter((l) => lessonStatus[l.key]).map((l) => {
+      {language.alphabet.map((l) => {
         const st = lessonStatus[l.key];
+        const count = countByLetter.get(l.key) ?? 0;
+        const met = settings.dailyGoal > 0 && count >= settings.dailyGoal;
+        // ✓ only from the real count — never from a status alone.
+        if (met) {
+          return (
+            <span
+              key={l.key}
+              className="inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold border-line bg-surface2 text-success-strong"
+            >
+              {l.key} ✓
+            </span>
+          );
+        }
+        if (!st) return null;
+        // A stale "done" over deleted words is not a tick; and the "–"/"!"
+        // chips die with the words they describe when the workspace is
+        // wiped.
+        if (st === 'done') return null;
+        if (levelWords.length === 0 && (st === 'empty' || st === 'failed')) return null;
         return (
           <span
             key={l.key}
@@ -536,14 +635,13 @@ export function TodayLearningCard({ language, level, empty = false, className }:
             className={cn(
               'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold',
               st === 'making' && 'animate-pulse border-accent bg-accent-soft text-accent-strong',
-              st === 'done' && 'border-line bg-surface2 text-success-strong',
               st === 'failed' && 'border-line bg-surface2 text-danger-strong',
               st === 'empty' && 'border-line bg-surface2 text-fg3',
               st === 'queued' && 'border-line bg-surface2 text-fg3',
             )}
           >
             {l.key}
-            {st === 'making' ? ' ⟳' : st === 'done' ? ' ✓' : st === 'failed' ? ' !' : st === 'empty' ? ' –' : ''}
+            {st === 'making' ? ' ⟳' : st === 'failed' ? ' !' : st === 'empty' ? ' –' : ''}
           </span>
         );
       })}

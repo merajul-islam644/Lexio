@@ -169,12 +169,17 @@ export function findExistingCapture(
   languageCode: string,
   words: LearningWord[],
   pool: PoolWord[],
+  /** When set, a pool hit only counts at the SAME level: a word captured
+   *  for another level waits for that level's lesson and must not block
+   *  this level's creation (live-proven: a Café captured at A2 kept
+   *  blocking the A1 lesson's Café for letter C). */
+  level?: string,
 ): ExistingCapture | null {
   const key = normalizeWordKey(text);
   if (!key) return null;
   const inLesson = words.find((w) => w.languageCode === languageCode && normalizeWordKey(w.word) === key);
   if (inLesson) return { where: 'lesson', word: inLesson };
   const inPool = pool.find((p) => p.languageCode === languageCode && normalizeWordKey(p.word) === key);
-  if (inPool) return { where: 'pool', word: inPool };
+  if (inPool && (!level || (inPool.cefrLevel ?? '') === level)) return { where: 'pool', word: inPool };
   return null;
 }

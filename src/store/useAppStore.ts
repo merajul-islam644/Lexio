@@ -84,7 +84,7 @@ interface AppState {
   switchLanguage(code: string): Promise<void>;
   openWordForm(target: WordFormTarget): void;
   closeWordForm(): void;
-  saveWord(values: WordFormValues, target: WordFormTarget, source?: 'ai' | 'user'): Promise<LearningWord>;
+  saveWord(values: WordFormValues, target: WordFormTarget, source?: 'ai' | 'user', ignorePoolId?: string): Promise<LearningWord>;
   editWord(id: string, patch: Partial<LearningWord> & Partial<WordFormValues>, opts?: { quiet?: boolean }): Promise<LearningWord>;
   deleteWord(id: string): Promise<void>;
   submitReview(word: LearningWord, rating: RecallRating): Promise<void>;
@@ -403,7 +403,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ wordForm: null });
   },
 
-  async saveWord(values, target, source: 'ai' | 'user' = 'user') {
+  async saveWord(values, target, source: 'ai' | 'user' = 'user', ignorePoolId?: string) {
     const profile = get().profile;
     if (!profile) throw new db.DataError('No profile');
     planGate(get());
@@ -411,8 +411,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     // through this action, so no caller — present or future — can file the
     // same normalized word twice, even by mistake. In-memory over the
     // already-loaded store: no gateway roundtrip.
-    const hit = findExistingCapture(values.word, target.languageCode, get().words, get().pool);
-    if (hit) {
+    const hit = findExistingCapture(values.word, target.languageCode, get().words, get().pool, target.level);
+    // The lesson's pool placement passes ignorePoolId: the entry it is
+    // placing is, by definition, still sitting in My words at that moment —
+    // that pool hit is the source, not a duplicate, and the caller removes
+    // the entry right after the save. Every OTHER pool hit (and any
+    // vocabulary hit) still throws.
+    if (hit && !(hit.where === 'pool' && ignorePoolId && hit.word.id === ignorePoolId)) {
       throw new db.DataError(hit.where === 'lesson'
         ? `"${hit.word.word}" already exists in the vocabulary (${hit.word.cefrLevel} · letter ${hit.word.letterKey})`
         : `"${hit.word.word}" is already waiting in My words`);

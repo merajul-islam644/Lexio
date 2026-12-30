@@ -224,9 +224,16 @@ export function TodayLearningCard({ language, level, empty = false, className }:
           sentenceTranslation: z.string(),
           accept: z.boolean(),
         }));
+        // A logographic language files words by romanization (the catalog's
+        // script decides — never a language-code special case): the model
+        // must know the captured word is hanzi and the page letter is the
+        // pinyin's first letter.
+        const placementNote = language.script.startsWith('Han')
+          ? ' The word is written in hanzi; its letterKey is the first letter of its PINYIN romanization (爱 → A).'
+          : '';
         const placements = await chatJson(poolSchema, [
           { role: 'system', content: `You build daily vocabulary lessons for a ${language.name} learner. Support language for meanings and translations: ${support.name}. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
-          { role: 'user', content: `Today's lesson is for CEFR level ${level}. The learner captured these words in their "My words" list: ${poolWords.map((p) => `"${p.word}"${p.meaning.trim() ? ` (meaning: ${p.meaning.trim()})` : ''}`).join('; ')}. For each captured word decide accept=true if it is a real, common ${language.name} word that fits a level-${level} learner, otherwise accept=false. For accepted words: letterKey (exactly one character — the letter the word starts with, ignoring articles like der/die/das, from this alphabet: ${language.alphabet.map((l) => l.key).join('')}), meaning (in ${support.name}), exampleSentence (a SHORT natural sentence in ${language.name}, max 8 words), sentenceTranslation (of that sentence, in ${support.name}). For accept=false objects give only word and accept. Output ONLY a JSON array, one object per captured word, keys: word, letterKey, meaning, exampleSentence, sentenceTranslation, accept.` },
+          { role: 'user', content: `Today's lesson is for CEFR level ${level}. The learner captured these words in their "My words" list: ${poolWords.map((p) => `"${p.word}"${p.meaning.trim() ? ` (meaning: ${p.meaning.trim()})` : ''}`).join('; ')}. For each captured word decide accept=true if it is a real, common ${language.name} word that fits a level-${level} learner, otherwise accept=false. For accepted words: letterKey (exactly one character — the letter the word starts with, ignoring articles like der/die/das, from this alphabet: ${language.alphabet.map((l) => l.key).join('')}${placementNote}), meaning (in ${support.name}), exampleSentence (a SHORT natural sentence in ${language.name}, max 8 words), sentenceTranslation (of that sentence, in ${support.name}). For accept=false objects give only word and accept. Output ONLY a JSON array, one object per captured word, keys: word, letterKey, meaning, exampleSentence, sentenceTranslation, accept.` },
         ], { maxTokens: 3000, temperature: 0.4, timeoutMs: 90000 });
         const byWord = new Map(poolWords.map((p) => [normalizeWordKey(p.word), p]));
         for (const pl of placements) {
@@ -335,6 +342,12 @@ export function TodayLearningCard({ language, level, empty = false, className }:
             .slice(0, 12)
             .map((w) => w.word);
           const freshHere: string[] = [];
+          // A logographic language files words by romanization (the
+          // catalog's script decides): the model must write the word in its
+          // own script and read the page letter as "pinyin begins with".
+          const filingNote = language.script.startsWith('Han')
+            ? ` The word is written in the language's own script (hanzi); "${job.letter}" means the word's PINYIN romanization begins with "${job.letter}" (letter B → 爸爸 bàba, letter A → 爱 ài).`
+            : '';
           /** One small gateway ask — never more than 3 words. A short
            *  generation answers well inside the gateway's upstream window,
            *  where one big ask on a rare letter can grind past it and die
@@ -358,7 +371,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
                 lessonSchema,
                 [
                   { role: 'system', content: `You build daily vocabulary lessons for a ${language.name} learner collecting words under CEFR levels and alphabet letters. Support language for meanings and translations: ${support.name}. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
-                  { role: 'user', content: `Today's lesson is for the letter "${job.letter}" ONLY. Create up to ${ask} common, useful ${language.name} words at CEFR level ${level}, every word starting with the letter "${job.letter}" (alphabet: ${language.alphabet.map((l) => l.key).join('')}), no articles like der/die/das/le/la in the word itself. Words already saved under "${job.letter}" — do NOT repeat them or close variants: ${avoid.length > 0 ? avoid.join(', ') : '(none)'}. For each NEW word: word (starts with "${job.letter}"), meaning (in ${support.name}), exampleSentence (a SHORT natural sentence in ${language.name}, max 8 words), sentenceTranslation (of that sentence, in ${support.name}). Reply with only real ${language.name} words. If the letter is rare, return the best real words it does have — well-known loanwords and slightly-above-level words are fine for a rare letter. Reply with [] ONLY if no real ${language.name} word starts with "${job.letter}" at all — do NOT invent or force words.${confirmNudge} JSON array with keys word, meaning, exampleSentence, sentenceTranslation.` },
+                  { role: 'user', content: `Today's lesson is for the letter "${job.letter}" ONLY. Create up to ${ask} common, useful ${language.name} words at CEFR level ${level}, every word starting with the letter "${job.letter}" (alphabet: ${language.alphabet.map((l) => l.key).join('')})${filingNote}, no articles like der/die/das/le/la in the word itself. Words already saved under "${job.letter}" — do NOT repeat them or close variants: ${avoid.length > 0 ? avoid.join(', ') : '(none)'}. For each NEW word: word (starts with "${job.letter}"), meaning (in ${support.name}), exampleSentence (a SHORT natural sentence in ${language.name}, max 8 words), sentenceTranslation (of that sentence, in ${support.name}). Reply with only real ${language.name} words. If the letter is rare, return the best real words it does have — well-known loanwords and slightly-above-level words are fine for a rare letter. Reply with [] ONLY if no real ${language.name} word starts with "${job.letter}" at all — do NOT invent or force words.${confirmNudge} JSON array with keys word, meaning, exampleSentence, sentenceTranslation.` },
                 ],
                 { maxTokens: 2000, temperature: 0.5, timeoutMs: 90000 },
               );

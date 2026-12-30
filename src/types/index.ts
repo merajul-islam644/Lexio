@@ -232,6 +232,10 @@ export interface LanguageCatalogEntry {
   mark: string;
   locale: string;
   dateLocale: string;
+  /** ISO 15924 script code from Intl.Locale().maximize() — drives which
+   *  alphabet the language gets and how words file (logographic scripts
+   *  file by romanization, not a native alphabet). */
+  script: string;
   description: string;
   alphabet: LetterConfig[];
 }

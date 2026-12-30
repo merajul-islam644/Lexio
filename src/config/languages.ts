@@ -53,7 +53,13 @@ const SCRIPT_ALPHABETS: Record<string, string[]> = {
     ...codePoints(0x092A, 0x0930),
     ...codePoints(0x0932, 0x0939, [0x0931, 0x0932, 0x0933]),
   ],
-  Kore: [...codePoints(0x3131, 0x314E), ...codePoints(0x3161, 0x3163)], // jamo
+  // Korean jamo — the consonant range sweeps in the cluster digraphs
+  // (ㄳ ㄵ ㄶ ㄺ …), which are letter combinations, not letters; the skip
+  // list keeps the 14 basics + 5 doubles, then all 21 vowels.
+  Kore: [
+    ...codePoints(0x3131, 0x314E, [0x3133, 0x3135, 0x3136, 0x313A, 0x313B, 0x313C, 0x313D, 0x313E, 0x313F, 0x3140, 0x3144]),
+    ...codePoints(0x314F, 0x3163),
+  ],
 };
 
 /** Latin-script languages keep their extra letters in teaching order. */
@@ -68,6 +74,9 @@ const LATIN_TAILS: Record<string, string[]> = {
   hu: ['Á', 'É', 'Í', 'Ó', 'Ö', 'Ő', 'Ú', 'Ü', 'Ű'],
   ro: ['Ă', 'Â', 'Î', 'Ș', 'Ț'],
   tr: ['Ç', 'Ğ', 'I', 'İ', 'Ö', 'Ş', 'Ü'],
+  // Vietnamese is Latin-script but its own letters (đ, ă, â, ê, ô, ơ, ư)
+  // carry whole pages of words — a plain A–Z would strand them.
+  vi: ['Đ', 'Ă', 'Â', 'Ê', 'Ô', 'Ơ', 'Ư'],
 };
 
 /** Script-specific alphabet orders that ranges cannot express. */
@@ -114,7 +123,10 @@ const SCRIPT_LABELS: Record<string, string> = {
 };
 
 function alphabetFor(code: string, script: string): string[] {
-  if (code === 'zh') return LATIN; // words file by pinyin romanization
+  // Han-family scripts (Hani/Hans/Hant) are logographic — no alphabet of
+  // their own exists, so words file by romanization and every such
+  // language gets the roman A–Z. A script rule, not a per-language case.
+  if (script.startsWith('Han')) return LATIN;
   if (ALPHABET_OVERRIDES[code]) return ALPHABET_OVERRIDES[code];
   const base = SCRIPT_ALPHABETS[script] ?? LATIN;
   if (code === 'es') return [...base.slice(0, 14), 'Ñ', ...base.slice(14)];
@@ -123,7 +135,7 @@ function alphabetFor(code: string, script: string): string[] {
 }
 
 function describe(code: string, script: string, alphabet: string[]): string {
-  if (code === 'zh') return 'Filed by pinyin romanization (A–Z)';
+  if (script.startsWith('Han')) return 'Filed by pinyin romanization (A–Z)';
   if (code === 'es') return 'Including Ñ after N';
   if (script !== 'Latn') return `${SCRIPT_LABELS[script] ?? script} script alphabet`;
   if (alphabet.length > 26) return `A–Z plus ${alphabet.length - 26} additional letters`;
@@ -156,6 +168,7 @@ function buildCatalog(): LanguageCatalogEntry[] {
       mark: code.toUpperCase(),
       locale: ownLocale,
       dateLocale: region ? `${code}-${region}` : code,
+      script,
       description: describe(code, script, alphabet),
       alphabet: letters(alphabet),
     };

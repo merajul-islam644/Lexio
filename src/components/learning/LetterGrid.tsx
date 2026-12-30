@@ -12,10 +12,15 @@ export function LetterGrid({ language, level, summary }: {
 }) {
   const { t } = useLocalization();
   return (
-    <div
-      aria-label={t('lettergrid.listAria', '{lang} alphabet, {level}', { lang: language.name, level })}
-      className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2.5 max-md:grid-cols-[repeat(auto-fill,minmax(74px,1fr))] max-md:gap-2"
-    >
+    <div>
+      {/* The catalog describes how each language files words — for Chinese
+          that is pinyin romanization, not an alphabet of its own, and the
+          caption is what keeps A–Z tiles from looking like a bug. */}
+      <p className="mb-2 text-[11.5px] text-fg3">{language.description}</p>
+      <div
+        aria-label={t('lettergrid.listAria', '{lang} alphabet, {level}', { lang: language.name, level })}
+        className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2.5 max-md:grid-cols-[repeat(auto-fill,minmax(74px,1fr))] max-md:gap-2"
+      >
       {language.alphabet.map((letter: LetterConfig) => {
         const entry = summary.letters[letter.key];
         const count = entry?.count ?? 0;
@@ -49,6 +54,7 @@ export function LetterGrid({ language, level, summary }: {
           </Link>
         );
       })}
+      </div>
     </div>
   );
 }

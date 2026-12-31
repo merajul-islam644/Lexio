@@ -32,7 +32,7 @@ function DialogContent({ className, children, size = 'md', ...props }: React.Com
 function DialogHeader({ title, onClose, className }: { title: React.ReactNode; onClose?: () => void; className?: string }) {
   return (
     <div className={cn('flex items-center justify-between gap-3 px-5 pb-3 pt-4', className)}>
-      <DialogPrimitive.Title className="text-[17px] font-semibold">{title}</DialogPrimitive.Title>
+      <DialogPrimitive.Title className="min-w-0 wrap-break-word text-[17px] font-semibold">{title}</DialogPrimitive.Title>
       {onClose ? (
         <DialogPrimitive.Close
           aria-label="Close dialog"

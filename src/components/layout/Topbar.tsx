@@ -1,4 +1,4 @@
-import { ChevronDown, PanelLeft } from 'lucide-react';
+import { Menu, PanelLeft } from 'lucide-react';
 import { NotificationsPanel } from '@/components/common/NotificationsPanel';
 import { ProfileMenu } from '@/components/common/ProfileMenu';
 import { UiLanguageSwitcher } from '@/components/common/UiLanguageSwitcher';
@@ -19,7 +19,7 @@ export function Topbar({ onOpenDrawer }: { onOpenDrawer: () => void }) {
             aria-label={t('nav.expandSidebar', 'Expand sidebar')}
             title={t('nav.expandSidebar', 'Expand sidebar')}
             onClick={toggleSidebarMinimized}
-            className="flex h-[38px] w-[38px] items-center justify-center rounded-btn text-fg2 hover:bg-surface2 hover:text-fg"
+            className="hidden h-[38px] w-[38px] items-center justify-center rounded-btn text-fg2 hover:bg-surface2 hover:text-fg lg:flex"
           >
             <PanelLeft className="h-[18px] w-[18px]" />
           </button>
@@ -28,9 +28,9 @@ export function Topbar({ onOpenDrawer }: { onOpenDrawer: () => void }) {
           type="button"
           aria-label={t('nav.openNavigation', 'Open navigation')}
           onClick={onOpenDrawer}
-          className="flex h-[38px] w-[38px] items-center justify-center rounded-btn text-fg hover:bg-surface2 hover:text-fg lg:hidden"
+          className="flex h-[44px] w-[44px] items-center justify-center rounded-btn text-fg hover:bg-surface2 hover:text-fg lg:hidden"
         >
-          <ChevronDown className="h-[18px] w-[18px] -rotate-90" />
+          <Menu className="h-[22px] w-[22px]" />
         </button>
       </div>
 

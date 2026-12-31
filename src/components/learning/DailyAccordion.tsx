@@ -65,15 +65,15 @@ export function DailyAccordion({
     if (count <= wordPageSize) return null;
     const { page: wPage, total } = wordPageOf(date, count);
     return (
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
-        <span className="text-[12.5px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: wPage, total })}</span>
-        <Button size="sm" variant="secondary" disabled={wPage <= 1} onClick={() => setWordPages((p) => ({ ...p, [date]: wPage - 1 }))}>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+        <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={wPage <= 1} onClick={() => setWordPages((p) => ({ ...p, [date]: wPage - 1 }))}>
           ‹ {t('search.prevPage', 'Previous')}
         </Button>
-        <Button size="sm" variant="secondary" disabled={wPage >= total} onClick={() => setWordPages((p) => ({ ...p, [date]: wPage + 1 }))}>
+        <span className="whitespace-nowrap px-1 text-[12.5px] text-fg2 tabular-nums">{t('search.pageOf', 'Page {page} of {total}', { page: wPage, total })}</span>
+        <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={wPage >= total} onClick={() => setWordPages((p) => ({ ...p, [date]: wPage + 1 }))}>
           {t('search.nextPage', 'Next')} ›
         </Button>
-        <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+        <label className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-fg2 max-md:w-full max-md:justify-center">
           {t('search.perPage', 'Per page')}
           <Select
             value={String(wordPageSize)}

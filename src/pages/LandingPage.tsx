@@ -361,7 +361,7 @@ export default function LandingPage() {
         <p className="mt-2.5 max-w-[62ch] text-[14.5px] leading-relaxed text-fg2">
           {t('targets.intro', 'CEFR describes what you can do at each level — it sets no official word counts. Lexio follows widely used curriculum estimates, so every level has a clear goal.')}
         </p>
-        <div className="mt-8 grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
+        <div className="mt-8 grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-4">
           {TARGET_ROWS.map((r) => (
             <div key={r.level} className="rounded-card border border-line bg-surface p-5 transition-transform hover:-translate-y-1">
               <div className="flex items-center gap-2.5">

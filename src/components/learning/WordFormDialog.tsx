@@ -341,7 +341,7 @@ export function WordFormDialog() {
               {aiBusy ? t('ai.thinking', 'Thinking…') : t('ai.fillAll', 'AI fill')}
             </Button>
             {aiBusy ? (
-              <span className="flex items-center gap-1" aria-live="polite">
+              <span className="flex flex-wrap items-center gap-1" aria-live="polite">
                 <span className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-bold', aiContentBusy ? 'animate-pulse border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface2 text-success-strong')}>
                   {t('ai.stageContent', 'Meaning & example')}{aiContentBusy ? ' ⟳' : ' ✓'}
                 </span>

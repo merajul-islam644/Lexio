@@ -11,7 +11,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import { BookOpen, BookOpenText, CheckCircle2, ChevronDown, Sparkles, Tags } from 'lucide-react';
+import { BookOpen, BookOpenText, CheckCircle2, ChevronDown, SlidersHorizontal, Sparkles, Tags, X } from 'lucide-react';
 import { getLanguage, getSupportLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { chatJson, useAiConfigured, useAiOutputLanguage } from '@/lib/ai';
@@ -100,6 +100,7 @@ export default function TopicsPage() {
   // the organizer's targets all read the filtered list, so "filter to A1,
   // then Organize" sorts only A1's unsorted words.
   const [levelFilter, setLevelFilter] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   // Topic rows paginate like My words — 10 per page by default, the
   // selector growing to 20/50/100. The unsorted tail keeps its place
   // below the rows on every page: it is the organizer's queue.
@@ -370,15 +371,15 @@ export default function TopicsPage() {
     if (count <= wordPageSize) return null;
     const { page: wPage, total } = wordPageOf(rowKey, count);
     return (
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
-        <span className="text-[12.5px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: wPage, total })}</span>
-        <Button size="sm" variant="secondary" disabled={wPage <= 1} onClick={() => setWordPages((p) => ({ ...p, [rowKey]: wPage - 1 }))}>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+        <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={wPage <= 1} onClick={() => setWordPages((p) => ({ ...p, [rowKey]: wPage - 1 }))}>
           ‹ {t('search.prevPage', 'Previous')}
         </Button>
-        <Button size="sm" variant="secondary" disabled={wPage >= total} onClick={() => setWordPages((p) => ({ ...p, [rowKey]: wPage + 1 }))}>
+        <span className="whitespace-nowrap px-1 text-[12.5px] text-fg2 tabular-nums">{t('search.pageOf', 'Page {page} of {total}', { page: wPage, total })}</span>
+        <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={wPage >= total} onClick={() => setWordPages((p) => ({ ...p, [rowKey]: wPage + 1 }))}>
           {t('search.nextPage', 'Next')} ›
         </Button>
-        <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+        <label className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-fg2 max-md:w-full max-md:justify-center">
           {t('search.perPage', 'Per page')}
           <Select
             value={String(wordPageSize)}
@@ -564,12 +565,6 @@ export default function TopicsPage() {
     <section className="animate-page-in">
       <div className="mb-6 flex items-end justify-between gap-4 max-md:flex-col max-md:items-stretch">
         <div className="flex min-w-0 items-center gap-4 max-md:gap-3">
-          <div
-            aria-hidden="true"
-            className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-card bg-accent-soft text-accent-strong max-md:h-14 max-md:w-14"
-          >
-            <Tags className="h-8 w-8" strokeWidth={1.5} />
-          </div>
           <div className="min-w-0">
             <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">
               {t('topics.title', 'Words by topic')}
@@ -592,28 +587,56 @@ export default function TopicsPage() {
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2.5 self-end max-md:self-stretch">
+        <div className="flex flex-wrap items-center gap-2.5 self-end max-md:self-stretch max-md:w-full max-md:justify-between">
           {busy ? (
             <Button variant="ghostDanger" onClick={() => { cancelRef.current = true; }}>
               {t('overview.cancelLesson', 'Cancel')}
             </Button>
           ) : null}
           {organizeButton}
+          {/* Phone: the filters toggle rides this row's right edge — the card
+              below stays collapsed until it's tapped. */}
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((o) => !o)}
+            aria-expanded={filtersOpen}
+            className="flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-[13.5px] font-semibold text-fg2 md:hidden"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            {t('search.filters', 'Filters')}
+            <ChevronDown className={cn('h-4 w-4 text-fg3 transition-transform', filtersOpen && 'rotate-180')} />
+          </button>
         </div>
       </div>
 
       {err ? <p role="alert" className="mb-3 text-[13px] text-danger-strong">{err}</p> : null}
 
       {mine.length > 0 ? (
-        <Card className="mb-4 flex flex-wrap items-end gap-3 p-4">
-          <label className="flex min-w-[200px] flex-1 flex-col gap-1 sm:max-w-[280px]">
+        <Card className={cn('mb-4 p-4 max-md:hidden', filtersOpen && 'max-md:block')}>
+          {/* Phone-only panel header — the toggle sits up beside the organizer. */}
+          <div className="mb-1 flex items-center justify-between md:hidden">
+            <span className="text-[11.5px] font-bold uppercase tracking-[0.05em] text-fg3">
+              {t('search.filters', 'Filters')}
+            </span>
+            <button
+              type="button"
+              aria-label={t('action.close', 'Close')}
+              title={t('action.close', 'Close')}
+              onClick={() => setFiltersOpen(false)}
+              className="flex h-9 w-9 items-center justify-center rounded-btn text-fg3 transition-colors hover:bg-surface2 hover:text-fg"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="flex flex-wrap items-end gap-3 max-md:grid max-md:grid-cols-2 max-md:gap-x-1.5 max-md:gap-y-2">
+          <label className="flex min-w-[160px] flex-1 flex-col gap-1 max-md:min-w-0 sm:max-w-[280px]">
             <span className="text-[11.5px] font-semibold text-fg2">{t('filter.search', 'Search')}</span>
             <Input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('topics.searchPlaceholder', 'Topic or word…')}
-              className="px-2.5 py-1.5 text-[13px]"
+              className="px-2.5 py-1.5 text-[16px] md:text-[13px]"
             />
           </label>
           <label className="flex min-w-[130px] flex-col gap-1">
@@ -628,10 +651,11 @@ export default function TopicsPage() {
             </Select>
           </label>
           {searching || levelFilter ? (
-            <Button variant="ghost" size="sm" onClick={() => { setQuery(''); setLevelFilter(''); }}>
+            <Button variant="ghost" size="sm" className="max-md:col-span-2" onClick={() => { setQuery(''); setLevelFilter(''); }}>
               {t('review.clearFilters', 'Clear filters')}
             </Button>
           ) : null}
+          </div>
         </Card>
       ) : null}
 
@@ -670,15 +694,17 @@ export default function TopicsPage() {
             {noTopicRow}
           </div>
           {filteredGroups.length > pageSize ? (
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
-              <span className="text-[13px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
-              <Button size="sm" variant="secondary" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              {/* Word-finder pager — buttons flank the indicator; Per page drops
+                  to its own centered row on phones. */}
+              <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
                 ‹ {t('search.prevPage', 'Previous')}
               </Button>
-              <Button size="sm" variant="secondary" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+              <span className="whitespace-nowrap px-1 text-[13px] text-fg2 tabular-nums">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
+              <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
                 {t('search.nextPage', 'Next')} ›
               </Button>
-              <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+              <label className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-fg2 max-md:w-full max-md:justify-center">
                 {t('search.perPage', 'Per page')}
                 <Select
                   value={String(pageSize)}

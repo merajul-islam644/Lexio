@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronDown, Languages } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
@@ -21,9 +21,8 @@ export function UiLanguageSwitcher() {
           type="button"
           aria-label={t('lang.aria', 'Change interface language')}
           title={t('lang.menu', 'Interface language')}
-          className="inline-flex h-[38px] items-center gap-1.5 rounded-btn border border-line bg-surface px-2.5 text-fg2 transition-colors hover:bg-surface2 hover:text-fg"
+          className="inline-flex h-[38px] w-[120px] items-center justify-between gap-1.5 rounded-btn border border-line bg-surface px-3 text-fg2 transition-colors hover:bg-surface2 hover:text-fg"
         >
-          <Languages className="h-4 w-4" />
           <span className="text-[12px] font-bold tracking-wide">{short}</span>
           <ChevronDown className="h-3.5 w-3.5 text-fg3" />
         </button>

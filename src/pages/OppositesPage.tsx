@@ -55,11 +55,11 @@ function PairBody({ pair, lang }: {
   return (
     <div>
       <div className="flex items-center gap-3">
-        <span className="shrink-0 text-[16px] font-bold text-fg" lang={lang.code}>{pair.word}</span>
+        <span className="min-w-0 wrap-break-word text-[16px] font-bold text-fg" lang={lang.code}>{pair.word}</span>
         <span aria-hidden="true" className="relative h-px min-w-10 flex-1 bg-line2">
           <Join className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 bg-surface px-px text-fg3" />
         </span>
-        <span className="shrink-0 text-[16px] font-bold text-fg" lang={lang.code}>{pair.opposite}</span>
+        <span className="min-w-0 wrap-break-word text-[16px] font-bold text-fg" lang={lang.code}>{pair.opposite}</span>
       </div>
       <div className="mt-0.5 flex items-center gap-3 text-[12.5px] text-fg2">
         <span className="min-w-0 truncate">{pair.wordMeaning}</span>
@@ -319,14 +319,8 @@ export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind })
 
   return (
     <section className="animate-page-in">
-      <div className="mb-6 flex items-end justify-between gap-4 max-md:flex-col max-md:items-stretch">
+      <div className="relative mb-6 flex items-end justify-between gap-4 max-md:flex-col max-md:items-stretch">
         <div className="flex min-w-0 items-center gap-4 max-md:gap-3">
-          <div
-            aria-hidden="true"
-            className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-card bg-accent-soft text-accent-strong max-md:h-14 max-md:w-14"
-          >
-            {mode === 'synonym' ? <Combine className="h-8 w-8" strokeWidth={1.5} /> : <FlipHorizontal2 className="h-8 w-8" strokeWidth={1.5} />}
-          </div>
           <div className="min-w-0">
             <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">
               {mode === 'synonym' ? t('nav.synonyms', 'Synonyms') : t('nav.opposites', 'Antonyms')}
@@ -336,7 +330,9 @@ export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind })
                 ? t('synonyms.subtitle', 'Synonym pairs the AI drafts for your level — generated pairs save here automatically as your own collection.')
                 : t('opposites.subtitle', 'Antonym pairs the AI drafts for your level — generated pairs save here automatically as your own collection.')}
             </p>
-            <div className="mt-2.5 flex flex-wrap gap-2">
+            {/* Phone: the stat chips ride the header's top-right corner (the
+                session badge pattern); desktop keeps them under the subtitle. */}
+            <div className="mt-2.5 flex flex-wrap gap-2 max-md:absolute max-md:right-0 max-md:top-0 max-md:mt-0">
               <span className="inline-flex h-[26px] items-center rounded-full bg-accent-soft px-2.5 text-[12.5px] font-semibold text-accent-strong">
                 {t('opposites.levelChip', 'Level {level}', { level: lessonLevel })}
               </span>
@@ -346,7 +342,8 @@ export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind })
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2.5 self-end max-md:self-stretch">
+        <div className="flex flex-wrap items-center gap-2.5 self-end max-md:self-stretch [&>button]:max-md:px-2 [&>button]:max-md:text-[12.5px] [&>button]:max-md:whitespace-nowrap">
+          {generateButton}
           {/* The reading page: the CURRENT page's pairs as a quiet book —
               whichever slice of the pagination you are on is the one it
               reads (page 1 by default). */}
@@ -363,7 +360,6 @@ export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind })
             <BookOpenText className="h-4 w-4" />
             {t('opposites.read', 'Read pairs')}
           </Button>
-          {generateButton}
         </div>
       </div>
 
@@ -448,15 +444,17 @@ export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind })
           </div>
         )}
         {filtered.length > pageSize ? (
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
-            <span className="text-[13px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
-            <Button size="sm" variant="secondary" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            {/* Word-finder pager — buttons flank the indicator; Per page drops
+                to its own centered row on phones. */}
+            <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
               ‹ {t('search.prevPage', 'Previous')}
             </Button>
-            <Button size="sm" variant="secondary" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+            <span className="whitespace-nowrap px-1 text-[13px] text-fg2 tabular-nums">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
+            <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
               {t('search.nextPage', 'Next')} ›
             </Button>
-            <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+            <label className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-fg2 max-md:w-full max-md:justify-center">
               {t('search.perPage', 'Per page')}
               <Select
                 value={String(pageSize)}

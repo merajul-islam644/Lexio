@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Search as SearchIcon } from 'lucide-react';
+import { ChevronDown, ChevronUp, Search as SearchIcon, SlidersHorizontal, X } from 'lucide-react';
 import { z } from 'zod';
 import { getLanguage, getSupportLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
 import { formatDateMedium, isValidDateStr } from '@/utils/dates';
 import { fmt } from '@/utils/format';
+import { cn } from '@/utils/cn';
 import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { chatJson, useAiConfigured, useAiOutputLanguage } from '@/lib/ai';
 import type { LearningWord } from '@/types';
-import { LangMark } from '@/components/ui/badge';
+import { LangMark, StatChip } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, EmptyState } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/input';
@@ -76,6 +77,7 @@ export default function SearchPage() {
   const aiOk = useAiConfigured();
   const outLang = useAiOutputLanguage();
   const [semantic, setSemantic] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMatches, setAiMatches] = useState<Record<string, string> | null>(null);
   const [aiTruncated, setAiTruncated] = useState(false);
@@ -182,48 +184,88 @@ export default function SearchPage() {
 
   return (
     <section className="animate-page-in">
-      <div className="mb-4">
+      <div className="relative mb-4">
         <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">{t('search.title', 'Word Finder')}</h1>
         <p className="mt-1 text-[14px] text-fg2">{t('search.subtitle', 'Across words, meanings, example sentences and notes.')}</p>
+        {/* Phone: the live result count rides top-right of the title — the
+            review page's queue-badge pattern. Desktop keeps the in-flow count
+            line below the filters card (one aria-live is ever visible, so
+            screen readers never hear the count twice). */}
+        <p aria-live="polite" className="max-md:absolute max-md:right-0 max-md:top-0 md:hidden">
+          <StatChip className="max-w-[230px] text-[12px] wrap-break-word">{countText}</StatChip>
+        </p>
       </div>
 
-      <div className="relative mb-3.5">
-        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fg3">
-          <SearchIcon className="h-[18px] w-[18px]" />
-        </span>
-        <Input
-          type="search"
-          aria-label={t('overview.searchAria', 'Search vocabulary')}
-          autoFocus
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t('search.placeholder', 'Search your {lang} vocabulary…', { lang: lang.name })}
-          className="rounded-xl py-3 pl-10 text-[15px]"
-        />
+      {/* Phone: search box and the filters toggle share one row (the review-page
+          header pattern); desktop keeps the full-width input, toggle hidden. */}
+      <div className="relative mb-3.5 flex items-center gap-2.5">
+        <div className="min-w-0 flex-1">
+          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fg3">
+            <SearchIcon className="h-[18px] w-[18px]" />
+          </span>
+          <Input
+            type="search"
+            aria-label={t('overview.searchAria', 'Search vocabulary')}
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t('search.placeholder', 'Search your {lang} vocabulary…', { lang: lang.name })}
+            className="rounded-xl py-3 pl-10 text-[15px]"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((o) => !o)}
+          aria-expanded={filtersOpen}
+          className="flex shrink-0 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-3 text-[13.5px] font-semibold text-fg2 md:hidden"
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+          {t('search.filters', 'Filters')}
+          <ChevronDown className={cn("h-4 w-4 text-fg3 transition-transform", filtersOpen && "rotate-180")} />
+        </button>
       </div>
-
-      <Card className="mb-3.5 p-4">
-        <div className="flex flex-wrap gap-3">
-          <Field label={t('search.scope', 'Language scope')}>
-            <Select value={scope} onChange={(e) => setScope(e.target.value)} className="py-1.5 text-[13px]">
+      <Card className={cn('mb-3.5 p-4 max-md:hidden', filtersOpen && 'max-md:block')}>
+        {/* Phone-only panel header: title + X — the toggle button sits above
+            and scrolls away, so the panel closes from inside too. */}
+        <div className="mb-2 flex items-center justify-between md:hidden">
+          <span className="text-[11.5px] font-bold uppercase tracking-[0.05em] text-fg3">
+            {t('search.filters', 'Filters')}
+          </span>
+          <button
+            type="button"
+            aria-label={t('action.close', 'Close')}
+            title={t('action.close', 'Close')}
+            onClick={() => setFiltersOpen(false)}
+            className="flex h-9 w-9 items-center justify-center rounded-btn text-fg3 transition-colors hover:bg-surface2 hover:text-fg"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {/* Phone: a 2-column grid — scope on its own full row, selects paired
+            (level/letter, difficulty/forgotten, status/per-page, from/to dates),
+            Semantic spanning both, Reset bottom-right under a divider. Desktop
+            keeps the free-flowing flex wrap; every mobile class is max-md-scoped. */}
+        <div className="flex flex-wrap gap-3 max-md:grid max-md:grid-cols-2">
+          <Field label={t('search.scope', 'Language scope')} className="max-md:col-span-2">
+            <Select value={scope} onChange={(e) => setScope(e.target.value)} className="min-h-[44px] py-1.5 text-[13px] md:min-h-0">
               <option value="active">{t('search.scopeActive', 'This language ({lang})', { lang: lang.name })}</option>
               <option value="all">{t('search.scopeAll', 'All languages')}</option>
             </Select>
           </Field>
           <Field label={t('filter.level', 'CEFR level')}>
-            <Select value={level} onChange={(e) => setLevel(e.target.value)} className="py-1.5 text-[13px]">
+            <Select value={level} onChange={(e) => setLevel(e.target.value)} className="min-h-[44px] py-1.5 text-[13px] md:min-h-0">
               <option value="">{t('filter.allLevels', 'All levels')}</option>
               {['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((l) => <option key={l} value={l}>{l}</option>)}
             </Select>
           </Field>
           <Field label={t('filter.letter', 'Letter')}>
-            <Select value={letter} onChange={(e) => setLetter(e.target.value)} className="py-1.5 text-[13px]">
+            <Select value={letter} onChange={(e) => setLetter(e.target.value)} className="min-h-[44px] py-1.5 text-[13px] md:min-h-0">
               <option value="">{t('filter.allLetters', 'All letters')}</option>
               {lang.alphabet.map((l) => <option key={l.key} value={l.key}>{l.display}</option>)}
             </Select>
           </Field>
           <Field label={t('filter.difficulty', 'Difficulty')}>
-            <Select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="py-1.5 text-[13px]">
+            <Select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="min-h-[44px] py-1.5 text-[13px] md:min-h-0">
               <option value="">{t('filter.anyDifficulty', 'Any difficulty')}</option>
               <option value="easy">{t('diff.easy', 'Easy')}</option>
               <option value="medium">{t('diff.medium', 'Medium')}</option>
@@ -231,27 +273,44 @@ export default function SearchPage() {
             </Select>
           </Field>
           <Field label={t('filter.forgotten', 'Forgotten flag')}>
-            <Select value={forgotten} onChange={(e) => setForgotten(e.target.value)} className="py-1.5 text-[13px]">
+            <Select value={forgotten} onChange={(e) => setForgotten(e.target.value)} className="min-h-[44px] py-1.5 text-[13px] md:min-h-0">
               <option value="">{t('filter.any', 'Any')}</option>
               <option value="yes">{t('queue.forgotten', 'Forgotten often')}</option>
               <option value="no">{t('filter.notMarked', 'Not marked')}</option>
             </Select>
           </Field>
           <Field label={t('filter.status', 'Learning status')}>
-            <Select value={status} onChange={(e) => setStatus(e.target.value)} className="py-1.5 text-[13px]">
+            <Select value={status} onChange={(e) => setStatus(e.target.value)} className="min-h-[44px] py-1.5 text-[13px] md:min-h-0">
               <option value="">{t('filter.anyStatus', 'Any status')}</option>
               <option value="not_learned">{t('status.notLearned', 'Not learned')}</option>
               <option value="learning">{t('status.learning', 'Learning')}</option>
               <option value="learned">{t('status.learned', 'Learned')}</option>
             </Select>
           </Field>
+          {/* Per page is a list setting, not a filter — but on phones the pager
+              row has no room for it, so it parks beside Learning status there
+              (mobile only; desktop keeps it beside the pager). Both selects
+              share the same state. DOM order matters: between status and the
+              dates, so the 2-column grid pairs correctly. */}
+          <div className="md:hidden">
+            <Field label={t('search.perPage', 'Per page')}>
+              <Select
+                value={String(pageSize)}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className="min-h-[44px] py-1.5 text-[13px]"
+                aria-label={t('search.perPage', 'Per page')}
+              >
+                {[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+              </Select>
+            </Field>
+          </div>
           <Field label={t('search.addedFrom', 'Added from')}>
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="py-1.5 text-[13px]" />
+            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="min-h-[44px] py-1.5 text-[13px] md:min-h-0" />
           </Field>
           <Field label={t('search.addedTo', 'Added to')}>
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="py-1.5 text-[13px]" />
+            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="min-h-[44px] py-1.5 text-[13px] md:min-h-0" />
           </Field>
-          <Field label={t('search.semantic', 'Semantic (AI)')}>
+          <Field label={t('search.semantic', 'Semantic (AI)')} className="max-md:col-span-2">
             <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-[13px]">
               <input
                 type="checkbox"
@@ -269,11 +328,11 @@ export default function SearchPage() {
               {t('search.semanticOn', 'Match by meaning')}
             </label>
           </Field>
-          <div className="flex items-end">
+          <div className="flex items-end max-md:col-span-2 max-md:justify-end max-md:border-t max-md:border-line max-md:pt-3">
             <button
               type="button"
               onClick={reset}
-              className="rounded-btn px-2.5 py-1.5 text-[13px] font-semibold text-fg2 hover:bg-surface2 hover:text-fg"
+              className="min-h-[44px] rounded-btn px-3 py-1.5 text-[13px] font-semibold text-fg2 hover:bg-surface2 hover:text-fg md:min-h-0 md:px-2.5"
             >
               {t('search.reset', 'Reset')}
             </button>
@@ -281,7 +340,7 @@ export default function SearchPage() {
         </div>
       </Card>
 
-      <p className="mb-2.5 px-0.5 text-[13px] text-fg2" aria-live="polite">{countText}</p>
+      <p className="mb-2.5 px-0.5 text-[13px] text-fg2 max-md:hidden" aria-live="polite">{countText}</p>
 
       {semantic ? (
         aiErr ? (
@@ -311,10 +370,10 @@ export default function SearchPage() {
             >
               <LangMark mark={getLanguage(w.languageCode)?.mark ?? '?'} small className="mt-0.5" />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-[15px] font-bold text-fg" lang={w.languageCode}>
+                <span className="min-w-0 wrap-break-word text-[15px] font-bold text-fg" lang={w.languageCode}>
                   <Highlight text={w.word} q={q.trim()} />
                 </span>
-                <span className="text-[13px] text-fg2">{w.meaning}</span>
+                <span className="wrap-break-word text-[13px] text-fg2 max-md:line-clamp-2">{w.meaning}</span>
                 {semantic && aiMatches?.[w.id] ? (
                   <span className="mt-0.5 block truncate text-xs text-accent-strong">✨ {t('search.matchedBy', 'AI match: {reason}', { reason: aiMatches[w.id] })}</span>
                 ) : null}
@@ -329,15 +388,18 @@ export default function SearchPage() {
       )}
 
       {results.length > pageSize ? (
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
-          <span className="text-[13px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
-          <Button size="sm" variant="secondary" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+        /* Phone: a real pager — [‹ Previous] [ Page 1 of 9 ] [ Next ›], equal-width
+           44px buttons flanking a centered indicator ("Per page" lives in the
+           filters card there). Desktop keeps its compact centered row. */
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
             ‹ {t('search.prevPage', 'Previous')}
           </Button>
-          <Button size="sm" variant="secondary" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+          <span className="whitespace-nowrap px-1 text-[13px] text-fg2 tabular-nums">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
+          <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
             {t('search.nextPage', 'Next')} ›
           </Button>
-          <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+          <label className="ml-auto flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-fg2 max-md:hidden">
             {t('search.perPage', 'Per page')}
             <Select
               value={String(pageSize)}
@@ -354,9 +416,9 @@ export default function SearchPage() {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <label className="flex min-w-[120px] flex-col gap-1">
+    <label className={cn('flex min-w-[120px] flex-col gap-1', className)}>
       <span className="text-[11.5px] font-semibold text-fg2">{label}</span>
       {children}
     </label>

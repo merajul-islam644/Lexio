@@ -77,7 +77,7 @@ export function PlansDialog() {
   };
 
   const periodToggle = (
-    <div className="mt-3 inline-flex rounded-full border border-line bg-surface p-1" role="group" aria-label={t('site.pToggleAria', 'Billing period')}>
+    <div className="mt-3 inline-flex max-w-full flex-wrap rounded-full border border-line bg-surface p-1" role="group" aria-label={t('site.pToggleAria', 'Billing period')}>
       {(['monthly', 'yearly', 'lifetime'] as const).map((p) => (
         <button
           key={p}
@@ -85,7 +85,7 @@ export function PlansDialog() {
           onClick={() => setPeriod(p)}
           aria-pressed={period === p}
           className={cn(
-            'rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors',
+            'rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors sm:px-4',
             period === p ? 'bg-accent text-on-accent' : 'text-fg2 hover:text-fg',
           )}
         >
@@ -211,7 +211,10 @@ export function PlansDialog() {
             </div>
           </div>
         </DialogBody>
-        <DialogFooter className="justify-center border-t-0 pt-0">
+        {/* Phone: restore the hairline + padding the borderless override kills —
+            mid-scroll the clipped body rows otherwise butt into the demo note.
+            Desktop never scrolls here, so it keeps the borderless look. */}
+        <DialogFooter className="justify-center border-t-0 pt-0 max-md:border-t max-md:border-line max-md:pt-3">
           <p className="text-center text-[12.5px] text-fg3">{t('site.pricingDemo', 'Demo pricing — billing is not wired up yet, nothing is charged.')}</p>
         </DialogFooter>
       </DialogContent>

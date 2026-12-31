@@ -108,27 +108,37 @@ export default function MyWordsPage() {
 
   return (
     <section className="animate-page-in">
-      <div className="mb-6 flex items-end justify-between gap-4 max-md:flex-col max-md:items-stretch">
+      <div className="relative mb-6 flex items-end justify-between gap-4 max-md:flex-col max-md:items-stretch">
         <div className="flex min-w-0 items-center gap-4 max-md:gap-3">
-          <div
-            aria-hidden="true"
-            className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-card bg-accent-soft text-accent-strong max-md:h-14 max-md:w-14"
-          >
-            <NotebookPen className="h-8 w-8" strokeWidth={1.5} />
-          </div>
           <div className="min-w-0">
             <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">{t('mywords.title', 'My words')}</h1>
             <p className="mt-0.5 text-[14px] text-fg2">
               {t('mywords.subtitle', 'Words you captured — your next lesson places them into your letter pages.')}
             </p>
-            <div className="mt-2.5 flex flex-wrap gap-2.5">
+            <div className="mt-2.5 flex flex-wrap gap-2.5 max-md:hidden">
               <span className="inline-flex h-[26px] items-center gap-1.5 rounded-full bg-surface2 px-2.5 text-[12.5px] font-semibold text-fg2">
                 {t('mywords.waiting', '{n} waiting', { n: mine.length })}
               </span>
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2.5 self-end max-md:self-stretch">
+        {/* Phone: the waiting count rides the header's top-right corner (the
+            session badge pattern); desktop keeps it under the subtitle. */}
+        <span className="absolute right-0 top-1.5 inline-flex h-[24px] items-center rounded-full bg-surface2 px-2.5 text-[11.5px] font-semibold text-fg2 md:hidden">
+          {t('mywords.waiting', '{n} waiting', { n: mine.length })}
+        </span>
+        <div className="flex flex-wrap items-center gap-2.5 self-end max-md:self-stretch max-md:justify-between">
+          <Button
+            onClick={() => openWordForm({
+              languageCode: lang.code,
+              level: lessonLevel,
+              letterKey: lang.alphabet[0]?.key ?? 'A',
+              pool: true,
+            })}
+          >
+            <Plus className="h-4 w-4" />
+            {t('letter.addWord', 'Add word')}
+          </Button>
           <Button
             variant="secondary"
             title={aiOk ? undefined : t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.')}
@@ -142,17 +152,6 @@ export default function MyWordsPage() {
           >
             <Sparkles className="h-4 w-4" />
             {t('mywords.topicPack', 'Topic pack')}
-          </Button>
-          <Button
-            onClick={() => openWordForm({
-              languageCode: lang.code,
-              level: lessonLevel,
-              letterKey: lang.alphabet[0]?.key ?? 'A',
-              pool: true,
-            })}
-          >
-            <Plus className="h-4 w-4" />
-            {t('letter.addWord', 'Add word')}
           </Button>
         </div>
       </div>
@@ -173,7 +172,7 @@ export default function MyWordsPage() {
                 ? p.difficulty.charAt(0).toUpperCase() + p.difficulty.slice(1)
                 : '';
               return (
-                <div key={p.id} className="flex items-center gap-3 px-3 py-2.5">
+                <div key={p.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
                   <span className={cn(
                     'inline-flex h-[22px] min-w-8 shrink-0 items-center justify-center rounded-md px-1.5 text-[11px] font-bold tracking-wide',
                     p.source === 'ai' ? 'bg-accent-soft text-accent-strong' : 'bg-surface2 text-fg2',
@@ -181,20 +180,25 @@ export default function MyWordsPage() {
                     {p.source === 'ai' ? <Sparkles className="h-3 w-3" /> : <NotebookPen className="h-3 w-3" />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-[14px] font-semibold">{p.word}</span>
+                    {/* Word + CEFR on line one (the word truncates, so the
+                        chips can never wrap onto the meaning); letter +
+                        difficulty park beside the meaning line below. */}
+                    <span className="flex items-center gap-1.5">
+                      <span className="min-w-0 truncate text-[14px] font-semibold">{p.word}</span>
                       {p.cefrLevel ? (
-                        <span className="inline-flex h-[18px] items-center rounded bg-accent-soft px-1.5 text-[10.5px] font-bold tracking-wide text-accent-strong">{p.cefrLevel}</span>
-                      ) : null}
-                      {p.letterKey ? (
-                        <span className="inline-flex h-[18px] items-center rounded bg-surface2 px-1.5 text-[10.5px] font-bold tracking-wide text-fg2">{p.letterKey}</span>
-                      ) : null}
-                      {difficultyLabel ? (
-                        <span className="inline-flex h-[18px] items-center rounded bg-surface2 px-1.5 text-[10.5px] font-semibold text-fg2">{difficultyLabel}</span>
+                        <span className="inline-flex h-[18px] shrink-0 items-center rounded bg-accent-soft px-1.5 text-[10.5px] font-bold tracking-wide text-accent-strong">{p.cefrLevel}</span>
                       ) : null}
                     </span>
-                    <span className="block truncate text-[12.5px] text-fg2">
-                      {pending ? t('mywords.pendingMeaning', 'Meaning pending — the lesson fills it in') : p.meaning}
+                    <span className="mt-0.5 flex items-center gap-1.5">
+                      <span className="min-w-0 flex-1 truncate text-[12.5px] text-fg2">
+                        {pending ? t('mywords.pendingMeaning', 'Meaning pending — the lesson fills it in') : p.meaning}
+                      </span>
+                      {p.letterKey ? (
+                        <span className="inline-flex h-[18px] shrink-0 items-center rounded bg-surface2 px-1.5 text-[10.5px] font-bold tracking-wide text-fg2">{p.letterKey}</span>
+                      ) : null}
+                      {difficultyLabel ? (
+                        <span className="inline-flex h-[18px] shrink-0 items-center rounded bg-surface2 px-1.5 text-[10.5px] font-semibold text-fg2">{difficultyLabel}</span>
+                      ) : null}
                     </span>
                     {p.notes ? (
                       <span className="block truncate text-[11.5px] text-fg3">{p.notes}</span>
@@ -215,15 +219,19 @@ export default function MyWordsPage() {
             })}
           </div>
           {mine.length > pageSize ? (
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
-              <span className="text-[13px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
-              <Button size="sm" variant="secondary" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              {/* Word-finder pager: the buttons flank the indicator with real
+                  tap targets; Per page (no filters card on this page to host
+                  it) drops to its own centered row on phones. Desktop keeps
+                  everything in one centered line. */}
+              <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
                 ‹ {t('search.prevPage', 'Previous')}
               </Button>
-              <Button size="sm" variant="secondary" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+              <span className="whitespace-nowrap px-1 text-[13px] text-fg2 tabular-nums">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
+              <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
                 {t('search.nextPage', 'Next')} ›
               </Button>
-              <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+              <label className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-fg2 max-md:w-full max-md:justify-center">
                 {t('search.perPage', 'Per page')}
                 <Select
                   value={String(pageSize)}

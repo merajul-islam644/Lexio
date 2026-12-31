@@ -170,6 +170,17 @@
   .animate-card-flash {
     animation: card-flash 2.2s cubic-bezier(0.2, 0.7, 0.3, 1);
   }
+
+  /* The Select primitive's dropdown chevron. Plain CSS on purpose: the data
+     URI's spaces/quotes cannot live inside a Tailwind arbitrary class — they
+     split the class attribute into garbage tokens, which ALSO made
+     tailwind-merge drop neighbouring inputBase classes app-wide. */
+  .select-chevron {
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 16px;
+  }
 }
 
 @keyframes page-in {

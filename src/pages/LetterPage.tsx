@@ -103,20 +103,17 @@ export default function LetterPage() {
 
   return (
     <section className="animate-page-in">
-      <div className="mb-6 flex items-end justify-between gap-4 max-md:flex-col max-md:items-stretch">
+      <div className="relative mb-6 flex items-end justify-between gap-4 max-md:flex-col max-md:items-stretch">
         <div className="flex min-w-0 items-center gap-4 max-md:gap-3">
-          <div
-            aria-hidden="true"
-            className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-card bg-accent-soft text-[36px] font-bold text-accent-strong max-md:h-14 max-md:w-14 max-md:text-[26px]"
-          >
-            {letterDisplay}
-          </div>
           <div className="min-w-0">
             <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">{letterKey} — {levelParam}</h1>
             <p className="mt-0.5 text-[14px] text-fg2">
               {t('letter.subtitle', 'Words beginning with {letter} · {lang}', { letter: letterDisplay, lang: lang.name })}
             </p>
-            <div className="mt-2.5 flex flex-wrap gap-2.5">
+            {/* Phone: the two stat chips ride the header's top-right corner
+                (the session badge pattern); desktop keeps them under the
+                subtitle. */}
+            <div className="mt-2.5 flex flex-wrap gap-2.5 max-md:absolute max-md:right-0 max-md:top-0 max-md:mt-0">
               <StatChip><strong>{fmt(letterWords.length)}</strong>&nbsp;{letterWords.length === 1 ? t('letter.savedCountOne', 'word saved') : t('letter.savedCountMany', 'words saved')}</StatChip>
               {letterWords.length > 0 ? (
                 <StatChip><strong>{fmt(learnedCount)}</strong>&nbsp;{t('letter.learnedTail', 'learned')}</StatChip>
@@ -161,15 +158,17 @@ export default function LetterPage() {
             )}
           />
           {groups.length > pageSize ? (
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
-              <span className="text-[13px] text-fg2">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
-              <Button size="sm" variant="secondary" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              {/* Word-finder pager — buttons flank the indicator; Per page drops
+                  to its own centered row on phones. */}
+              <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
                 ‹ {t('search.prevPage', 'Previous')}
               </Button>
-              <Button size="sm" variant="secondary" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+              <span className="whitespace-nowrap px-1 text-[13px] text-fg2 tabular-nums">{t('search.pageOf', 'Page {page} of {total}', { page: safePage, total: totalPages })}</span>
+              <Button size="sm" variant="secondary" className="max-md:min-h-[44px] max-md:flex-1" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
                 {t('search.nextPage', 'Next')} ›
               </Button>
-              <label className="ml-2 flex items-center gap-1.5 text-[12.5px] text-fg2">
+              <label className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-fg2 max-md:w-full max-md:justify-center">
                 {t('search.perPage', 'Per page')}
                 <Select
                   value={String(pageSize)}

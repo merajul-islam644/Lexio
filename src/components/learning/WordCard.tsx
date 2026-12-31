@@ -79,10 +79,10 @@ export function WordCard({ word, language, onEdit, onReview, flash = false, show
     >
       <div className="flex items-start justify-between gap-3.5 max-md:flex-col max-md:gap-2">
         <div className="min-w-0">
-          <h4 className="text-[18px] font-bold leading-[1.3] tracking-tight" lang={language?.code}>
+          <h4 className="wrap-break-word text-[18px] font-bold leading-[1.3] tracking-tight" lang={language?.code}>
             {word.word}
           </h4>
-          <p className="mt-0.5 text-[14px] text-fg2">{word.meaning}</p>
+          <p className="mt-0.5 wrap-break-word text-[14px] text-fg2">{word.meaning}</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-start justify-end gap-1.5 max-md:justify-start">
           <Badge variant={diff.variant} title={t('letter.badgeDifficultyTitle', 'Difficulty: {label}', { label: t(diff.labelKey, diff.fallback) })}>

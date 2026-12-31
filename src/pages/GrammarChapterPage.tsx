@@ -22,7 +22,7 @@ const MD_CLASS = cn(
   '[&_h2]:mt-7 [&_h2]:border-b [&_h2]:border-line [&_h2]:pb-1.5 [&_h2]:text-[20px] [&_h2]:font-bold',
   '[&_h3]:mt-5 [&_h3]:text-[16.5px] [&_h3]:font-bold [&_h4]:mt-4 [&_h4]:text-[14.5px] [&_h4]:font-bold',
   '[&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-3 [&_p]:text-[14.5px] [&_p]:leading-relaxed [&_strong]:text-fg',
-  '[&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_table]:text-[13.5px]',
+  '[&_table]:my-4 [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_table]:text-[13.5px]',
   '[&_td]:border [&_td]:border-line [&_td]:px-2.5 [&_td]:py-1.5',
   '[&_th]:border [&_th]:border-line [&_th]:bg-surface2 [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left',
   '[&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6',
@@ -250,7 +250,7 @@ export default function GrammarChapterPage() {
         {t(`grammar.topic.${topic.id}`, topic.label)}
       </Link>
 
-      <div className="mb-6 flex items-center gap-4 max-md:gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-4 max-md:gap-3">
         <div
           aria-hidden="true"
           className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-card bg-accent-soft text-[30px] font-bold tabular-nums text-accent-strong max-md:h-14 max-md:w-14 max-md:text-[24px]"
@@ -303,7 +303,7 @@ export default function GrammarChapterPage() {
             <Textarea
               id="grammar-content-md"
               rows={16}
-              className="font-mono text-[13px]"
+              className="font-mono text-[16px] md:text-[13px]"
               value={contentDraft}
               onChange={(e) => setContentDraft(e.target.value)}
               placeholder={t('grammar.contentPlaceholder', '## ব্যাখ্যা\n…')}

@@ -173,20 +173,24 @@ export default function Overview() {
 
   return (
     <section className="animate-page-in">
-      <div className="mb-5 flex items-end justify-between gap-4 max-md:flex-col max-md:items-start max-md:gap-2">
+      <div className="relative mb-5 flex items-end justify-between gap-4 max-md:flex-col max-md:items-start max-md:gap-2">
         <div>
-          <p className="text-[13px] font-semibold text-fg2">
+          <p className="text-[13px] font-semibold text-fg2 max-md:flex max-md:min-h-[30px] max-md:items-center">
             {formatDateLong(today, uiLanguage)}
           </p>
           <h1 className="mt-0.5 text-[28px] font-bold tracking-tight max-md:text-2xl">
             {greeting}, {profile.displayName.split(' ')[0]}
           </h1>
           <p className="mt-1.5 flex items-center gap-2 text-[14px] text-fg2">
-            <LangMark mark={lang.mark} small />
+            <span className="max-md:hidden"><LangMark mark={lang.mark} small /></span>
             {t('overview.learning', 'Learning {lang}', { lang: lang.name })} — {t(`overview.enc${(Math.abs(daysSinceEpoch(today)) % ENCOURAGEMENTS.length) + 1}`, ENCOURAGEMENTS[Math.abs(daysSinceEpoch(today)) % ENCOURAGEMENTS.length])}
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
+        {/* Desktop: parks bottom-right of the greeting block. On phones the
+            block stacks, so the switcher anchors to the date row's right
+            edge, lifted a touch so its taller pill never touches the
+            greeting line below. */}
+        <div className="flex items-center gap-1.5 max-md:absolute max-md:-top-1.5 max-md:right-0">
           <div className="relative">
             <LanguageSwitcher />
             <SwitcherHint />
@@ -392,7 +396,7 @@ export default function Overview() {
                   return (
                     <div key={a.id} className="flex items-center gap-2.5 border-b border-line px-1 py-1.5 text-[13.5px] last:border-b-0">
                       <span className="flex shrink-0 text-fg3">{meta.icon}</span>
-                      <span className="min-w-0 flex-1">{label}</span>
+                      <span className="min-w-0 flex-1 wrap-break-word">{label}</span>
                       <span className="shrink-0 text-xs text-fg3">{timeAgo(a.at, timeLabels)}</span>
                     </div>
                   );

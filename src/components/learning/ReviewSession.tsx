@@ -145,7 +145,10 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
 
   return (
     <div className="fixed inset-0 z-[95] overflow-y-auto bg-app" role="dialog" aria-modal="true" aria-label={t('review.sessionAria', 'Review session')}>
-      <div className="mx-auto flex min-h-screen w-full max-w-[720px] flex-col gap-6 px-5 py-6 pb-16 max-md:px-4">
+      {/* justify-center-safe: centers the session when it fits the viewport,
+          falls back to top-aligned (fully scrollable) when it doesn't — plain
+          justify-center would clip the header on small screens. */}
+      <div className="mx-auto flex min-h-screen w-full max-w-[720px] flex-col justify-center-safe gap-6 px-5 py-6 pb-16 max-md:px-4">
         <div className="flex items-center gap-3.5">
           <div className="flex items-center gap-2 text-fg2">
             <span className="flex text-accent-strong"><RotateCcw className="h-[18px] w-[18px]" /></span>
@@ -193,7 +196,7 @@ export function ReviewSession({ words, language, title = 'Review session', onDon
               <Badge variant="neutral">{language?.mark ?? ''} · {word.cefrLevel} / {word.letterKey}</Badge>
               {word.isFrequentlyForgotten ? <Badge variant="warning">{t('queue.forgotten', 'Forgotten often')}</Badge> : null}
             </div>
-            <p className="max-w-full text-[44px] font-bold leading-[1.15] tracking-tight max-md:text-[34px]" lang={language?.code}>
+            <p className="max-w-full wrap-break-word text-[44px] font-bold leading-[1.15] tracking-tight max-md:text-[34px]" lang={language?.code}>
               {word.word}
             </p>
             {!revealed ? (

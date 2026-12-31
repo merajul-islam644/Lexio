@@ -77,14 +77,22 @@ export default function LevelPage() {
           <LangMark mark={lang.mark} small />
           {t('levelPage.personal', '{lang} · personal vocabulary', { lang: lang.name })}
         </p>
-        <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">
-          {level} — {t(`level.${level}`, levelMeta?.label ?? level)}
-        </h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-[26px] font-bold tracking-tight max-md:text-[23px]">
+            {level} — {t(`level.${level}`, levelMeta?.label ?? level)}
+          </h1>
+          {/* Phone: the saved-count rides top-right of the title — the review /
+              word-finder header-badge pattern. Desktop keeps the chip in the
+              stat row below (hidden here so only one ever shows). */}
+          <StatChip className="shrink-0 text-[12.5px] md:hidden">
+            <strong>{summary.total}</strong>&nbsp;{summary.total === 1 ? t('letter.savedCountOne', 'word saved') : t('letter.savedCountMany', 'words saved')}
+          </StatChip>
+        </div>
         <p className="mt-1.5 max-w-[720px] text-[13px] leading-relaxed text-fg2">
           {t(`levelFocus.${level}`, LEVEL_FOCUS[level])}
         </p>
         <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
-          <StatChip><strong>{summary.total}</strong>&nbsp;{summary.total === 1 ? t('letter.savedCountOne', 'word saved') : t('letter.savedCountMany', 'words saved')}</StatChip>
+          <StatChip className="max-md:hidden"><strong>{summary.total}</strong>&nbsp;{summary.total === 1 ? t('letter.savedCountOne', 'word saved') : t('letter.savedCountMany', 'words saved')}</StatChip>
           <StatChip><strong>{summary.learned}</strong>&nbsp;{t('letter.learnedTail', 'learned')}</StatChip>
           {target > 0 && pct !== null ? (
             <StatChip className="min-w-[180px] max-md:min-w-0">
@@ -92,21 +100,24 @@ export default function LevelPage() {
               {t('levelPage.targetPct', '{pct}% of {target} target', { pct, target })}
             </StatChip>
           ) : null}
-          <button
-            type="button"
-            onClick={() => setTargetsInfoOpen(true)}
-            aria-label={t('targets.aboutLink', 'About these targets')}
-            title={t('targets.aboutLink', 'About these targets')}
-            className="inline-flex h-[38px] items-center gap-2 rounded-btn border border-line bg-surface px-3 text-[13.5px] font-medium text-fg2 transition-colors hover:bg-surface2 hover:text-fg"
-          >
-            <Info className="h-4 w-4" />
-            <span className="hidden md:inline">{t('targets.aboutLink', 'About these targets')}</span>
-          </button>
-          {dayOptions.length > 0 ? (
-            <div className="ml-auto">
+          {/* The two tools: a right-aligned labeled pair on desktop; on phones
+              they drop to their own full-width row as two equal halves — the
+              old icon-only + ml-auto build left them floating mid-air. */}
+          <div className="ml-auto flex items-center gap-2.5 max-md:ml-0 max-md:w-full">
+            <button
+              type="button"
+              onClick={() => setTargetsInfoOpen(true)}
+              aria-label={t('targets.aboutLink', 'About these targets')}
+              title={t('targets.aboutLink', 'About these targets')}
+              className="inline-flex h-[38px] max-md:flex-1 max-md:justify-center max-md:whitespace-nowrap items-center gap-2 rounded-btn border border-line bg-surface px-3 text-[13.5px] max-md:text-[12.5px] font-medium text-fg2 transition-colors hover:bg-surface2 hover:text-fg"
+            >
+              <Info className="h-4 w-4" />
+              <span>{t('targets.aboutLink', 'About these targets')}</span>
+            </button>
+            {dayOptions.length > 0 ? (
               <DayPicker dates={dayOptions} locale={locale} onPick={setReadingDate} />
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -160,10 +171,10 @@ function DayPicker({ dates, locale, onPick }: {
           type="button"
           aria-label={t('read.pickDate', 'Read a past day')}
           title={t('read.pickDate', 'Read a past day')}
-          className="inline-flex h-[38px] items-center gap-2 rounded-btn border border-line bg-surface px-3 text-[13.5px] font-medium text-fg2 transition-colors hover:bg-surface2 hover:text-fg"
+          className="inline-flex h-[38px] max-md:flex-1 max-md:justify-center max-md:whitespace-nowrap items-center gap-2 rounded-btn border border-line bg-surface px-3 text-[13.5px] max-md:text-[12.5px] font-medium text-fg2 transition-colors hover:bg-surface2 hover:text-fg"
         >
           <CalendarDays className="h-4 w-4" />
-          <span className="hidden md:inline">{t('read.pickDate', 'Read a past day')}</span>
+          <span>{t('read.pickDate', 'Read a past day')}</span>
           <ChevronDown className="h-3.5 w-3.5 text-fg3" />
         </button>
       </PopoverTrigger>

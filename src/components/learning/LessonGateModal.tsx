@@ -134,7 +134,7 @@ export function LessonGateModal({ variant, level, words = [], language, dateLabe
                 </DialogPrimitive.Close>
               }
             />
-            <DialogFooter className="justify-end">
+            <DialogFooter className="justify-end max-md:hidden">
               <Button variant="secondary" onClick={onClose}>
                 {t('action.cancel', 'Cancel')}
               </Button>

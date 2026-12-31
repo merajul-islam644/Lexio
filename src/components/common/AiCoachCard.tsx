@@ -206,7 +206,7 @@ function CoachMascot() {
   return (
     <div
       aria-hidden="true"
-      className="coach-mascot pointer-events-none absolute right-5 top-1/2 hidden -translate-y-1/2 select-none sm:block"
+      className="coach-mascot pointer-events-none absolute right-5 top-1/2 block -translate-y-1/2 select-none max-sm:top-auto max-sm:bottom-2 max-sm:right-2 max-sm:translate-y-0 max-sm:scale-[0.62] max-sm:origin-bottom-right"
     >
       <style>{`
         @keyframes coach-bob { from { transform: translateY(0); } to { transform: translateY(-6px); } }

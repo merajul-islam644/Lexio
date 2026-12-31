@@ -120,7 +120,7 @@ function ProfileSection() {
           </Label>
           <Input id="set-email" type="email" className="max-w-[520px] flex-1" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
-        <div>
+        <div className="flex justify-end">
           <Button
             disabled={saving}
             onClick={async () => {
@@ -182,7 +182,7 @@ function SubscriptionSection() {
     <Section title={t('settings.billingTitle', 'Subscription & billing')} desc={t('plan.sectionDesc', 'Your plan, renewal date, and payment status.')}>
       <div
         className={cn(
-          'flex max-w-[560px] flex-wrap items-center justify-between gap-3 rounded-btn border px-4 py-3.5',
+          'flex max-w-[560px] flex-wrap items-center justify-between gap-3 rounded-btn border px-4 py-3.5 max-md:grid max-md:grid-cols-[1fr_auto]',
           expired ? 'border-danger bg-danger-soft' : pro ? 'border-accent bg-accent-soft' : 'border-line bg-surface2',
         )}
       >

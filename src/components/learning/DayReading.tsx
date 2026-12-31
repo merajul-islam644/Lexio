@@ -17,6 +17,7 @@ import { useLocalization } from '@/lib/i18n/LocalizationProvider';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogPrimitive } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/card';
+import { cn } from '@/utils/cn';
 
 export interface DayReadingProps {
   open: boolean;
@@ -142,47 +143,59 @@ export function ReadingPage({ words, language, title, dateLabel, hint, showMarkL
     });
   }, [words, language]);
 
+  const controls = (
+    <>
+      <Button
+        size="xs"
+        variant={showMeanings ? 'secondary' : 'default'}
+        aria-pressed={!showMeanings}
+        title={showMeanings
+          ? t('read.hideTitle', 'Hide the meanings and read again — how many do you already know?')
+          : undefined}
+        onClick={() => setShowMeanings((v) => !v)}
+      >
+        {showMeanings ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+        {showMeanings
+          ? t('read.hide', 'Hide meanings')
+          : t('read.show', 'Show meanings')}
+      </Button>
+      <Button size="xs" onClick={openAddWord}>
+        <Plus className="h-3.5 w-3.5" />
+        {t('letter.addWord', 'Add word')}
+      </Button>
+    </>
+  );
+
   return (
     <>
-      <div className="relative px-7 pb-4 pt-5 text-center">
-        <div className="flex min-h-[30px] items-center justify-end gap-1.5">
-          <Button
-            size="xs"
-            variant={showMeanings ? 'secondary' : 'default'}
-            aria-pressed={!showMeanings}
-            title={showMeanings
-              ? t('read.hideTitle', 'Hide the meanings and read again — how many do you already know?')
-              : undefined}
-            onClick={() => setShowMeanings((v) => !v)}
-          >
-            {showMeanings ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            {showMeanings
-              ? t('read.hide', 'Hide meanings')
-              : t('read.show', 'Show meanings')}
-          </Button>
-          <Button size="xs" onClick={openAddWord}>
-            <Plus className="h-3.5 w-3.5" />
-            {t('letter.addWord', 'Add word')}
-          </Button>
-          {headerExtra}
+      <div className="relative px-7 pb-4 pt-5 text-center max-md:px-4 max-md:pt-3 max-md:pb-2.5">
+        {/* Desktop: the controls and the dialog's X live in this header row.
+            Phone: the row disappears — controls drop to a sticky bar at the
+            book's bottom edge, and the X pins to the corner on its own. */}
+        <div className="flex min-h-[30px] flex-wrap items-center justify-end gap-1.5 max-md:hidden">
+          {controls}
+          {headerExtra ? <div className="md:contents">{headerExtra}</div> : null}
         </div>
-        <DialogPrimitive.Title className="m-0 font-serif text-[26px] font-bold leading-[1.25] tracking-tight text-fg">
+        {headerExtra ? (
+          <div className="max-md:absolute max-md:right-3.5 max-md:top-2.5 md:hidden">{headerExtra}</div>
+        ) : null}
+        <DialogPrimitive.Title className="m-0 font-serif text-[26px] font-bold leading-[1.25] tracking-tight text-fg max-md:text-[17px] max-md:leading-tight">
           {title}
         </DialogPrimitive.Title>
-        <p className="mt-1.5 text-[11.5px] font-semibold uppercase tracking-[0.16em] text-fg3">
-          {language.name} · {dateLabel} · {words.length === 1
+        <p className="mt-1.5 text-[11.5px] font-semibold uppercase tracking-[0.16em] text-fg3 max-md:mt-1 max-md:text-[10px] max-md:tracking-[0.08em]">
+          <span className="whitespace-nowrap">{language.name} · {dateLabel}</span> ·{' '}
+          <span className="whitespace-nowrap">{words.length === 1
             ? t('letter.countOne', '{n} word', { n: words.length })
-            : t('letter.countMany', '{n} words', { n: words.length })}
-          {' · '}
-          {t('read.letters', '{n} letters', { n: groups.length })}
+            : t('letter.countMany', '{n} words', { n: words.length })}</span> ·{' '}
+          <span className="whitespace-nowrap">{t('read.letters', '{n} letters', { n: groups.length })}</span>
         </p>
-        <p className="mx-auto mt-3 max-w-[54ch] font-serif text-[13px] italic leading-relaxed text-fg2">
+        <p className="mx-auto mt-3 max-w-[54ch] font-serif text-[13px] italic leading-relaxed text-fg2 max-md:mt-1.5 max-md:line-clamp-1 max-md:text-[12px]">
           {hint ?? t('read.hint', 'Read everything top to bottom, a few times — say each word out loud before you memorize it.')}
         </p>
         {/* Learned / unlearned at a glance — the same numbers every learning
             surface speaks, so the page doubles as a progress check. */}
         {words.length > 0 ? (
-          <div className="mx-auto mt-3 flex w-full max-w-[54ch] flex-col items-center gap-1.5">
+          <div className="mx-auto mt-3 flex w-full max-w-[54ch] flex-col items-center gap-1.5 max-md:mt-2 max-md:flex-row max-md:justify-center max-md:gap-2.5">
             <div className="flex items-center gap-2 text-[12px] font-semibold">
               <span className={learnedCount === words.length ? 'text-success-strong' : 'text-fg2'}>
                 <CheckCircle2 className="mr-1 inline h-3.5 w-3.5 align-[-3px]" />
@@ -195,19 +208,19 @@ export function ReadingPage({ words, language, title, dateLabel, hint, showMarkL
                 </>
               ) : null}
             </div>
-            <Progress value={learnedCount} max={words.length} success={learnedCount === words.length} className="h-1.5 w-44" />
+            <Progress value={learnedCount} max={words.length} success={learnedCount === words.length} className="h-1.5 w-44 max-md:w-28" />
           </div>
         ) : null}
       </div>
       {/* Classic book double rule under the chapter heading. */}
-      <div aria-hidden="true" className="mx-7 border-b-[3px] border-double border-line2" />
+      <div aria-hidden="true" className="mx-7 border-b-[3px] border-double border-line2 max-md:mx-4" />
 
-      <DialogBody className="px-7 pb-7">
+      <DialogBody className="px-7 pb-7 max-md:px-4 max-md:pb-2">
         <article className="mx-auto max-w-[64ch] py-2">
           {groups.map((g, gi) => (
             <section key={g.letter} className="font-serif">
               {/* Book-style section break: rule — letter — rule. */}
-              <div className="flex items-center gap-4 pb-1 pt-6" aria-hidden="true">
+              <div className="flex items-center gap-4 pb-1 pt-6 max-md:pt-4" aria-hidden="true">
                 <span className="h-px flex-1 bg-line2" />
                 <span className="text-[16px] font-bold tracking-[0.3em] text-fg3">{g.letter}</span>
                 <span className="h-px flex-1 bg-line2" />
@@ -218,18 +231,18 @@ export function ReadingPage({ words, language, title, dateLabel, hint, showMarkL
               {g.words.map((w) => {
                 const learned = w.learningStatus === 'learned';
                 return (
-                  <div key={w.id} className="flex items-start justify-between gap-3 py-3 leading-[1.85]">
+                  <div key={w.id} className="flex items-start justify-between gap-3 py-3 leading-[1.85] max-md:py-2.5 max-md:leading-[1.6]">
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                        <span className="text-[20px] font-bold leading-[1.4] tracking-tight text-fg" lang={language.code}>
+                        <span className="min-w-0 wrap-break-word text-[20px] font-bold leading-[1.4] tracking-tight text-fg max-md:text-[18px]" lang={language.code}>
                           {w.word}
                         </span>
                         {showMeanings ? (
-                          <span className="text-[14px] italic text-fg2">— {w.meaning}</span>
+                          <span className="min-w-0 wrap-break-word text-[14px] italic text-fg2">— {w.meaning}</span>
                         ) : null}
                       </p>
                       {w.exampleSentence ? (
-                        <p className="mt-1 text-[15.5px] text-fg">
+                        <p className="mt-1 wrap-break-word text-[15.5px] text-fg max-md:text-[14px]">
                           <span className="italic" lang={language.code}>“{w.exampleSentence}”</span>
                           {showMeanings && w.sentenceTranslation ? (
                             <span className="text-fg2"> — {w.sentenceTranslation}</span>
@@ -240,25 +253,33 @@ export function ReadingPage({ words, language, title, dateLabel, hint, showMarkL
                         <p className="mt-0.5 text-[12.5px] italic text-fg3">{w.notes}</p>
                       ) : null}
                     </div>
-                    <div className="shrink-0 pt-0.5">
+                    <div className="shrink-0 pt-0.5 max-md:pt-1">
                       {showMarkLearned ? (
                         <Button
                           size="xs"
                           variant={learned ? 'ghost' : 'secondary'}
                           disabled={markingId === w.id || learned}
                           aria-pressed={learned}
-                          className={learned ? 'border border-success-soft bg-success-soft text-success-strong' : undefined}
                           title={learned
                             ? t('status.learned', 'Learned')
                             : t('letter.markLearned', 'Mark as learned')}
+                          className={cn(
+                            'max-md:h-8 max-md:w-8 max-md:justify-center max-md:px-0',
+                            learned ? 'border border-success-soft bg-success-soft text-success-strong' : undefined,
+                          )}
                           onClick={() => void markLearned(w)}
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          {learned
-                            ? t('status.learned', 'Learned')
-                            : markingId === w.id
-                              ? t('words.saving', 'Saving…')
-                              : t('letter.markLearned', 'Mark as learned')}
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          {/* Phone: icon-only chip — the full label stole a
+                              third of the book column and mangled every
+                              sentence wrap. The title still names it. */}
+                          <span className="max-md:hidden">
+                            {learned
+                              ? t('status.learned', 'Learned')
+                              : markingId === w.id
+                                ? t('words.saving', 'Saving…')
+                                : t('letter.markLearned', 'Mark as learned')}
+                          </span>
                         </Button>
                       ) : learned ? (
                         <CheckCircle2 className="h-5 w-5 text-success-strong" aria-label={t('status.learned', 'Learned')} />
@@ -276,6 +297,12 @@ export function ReadingPage({ words, language, title, dateLabel, hint, showMarkL
           ))}
         </article>
       </DialogBody>
+      {/* Phone-only bottom bar — a flex row BELOW the scroller, so it sits at
+          the dialog's true bottom edge and nothing ever peeks beneath it.
+          Desktop keeps the controls in the header row instead. */}
+      <div className="md:hidden flex items-center justify-between gap-2 rounded-b-card border-t border-line bg-surface px-4 pt-2.5 pb-3">
+        {controls}
+      </div>
     </>
   );
 }
@@ -304,8 +331,10 @@ export function DayReading({ open, onOpenChange, words, language, title, dateLab
           }
         />
         {/* Same footer affordance as the lesson gate's reading page — the X
-            alone in the corner was easy to miss. */}
-        <DialogFooter className="justify-end">
+            alone in the corner was easy to miss. Phone: hidden — the sticky
+            controls bar below the book IS the footer now, and closing rides
+            the backdrop and Esc like the gate modal. */}
+        <DialogFooter className="justify-end max-md:hidden">
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
             {t('action.cancel', 'Cancel')}
           </Button>

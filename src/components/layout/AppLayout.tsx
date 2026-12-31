@@ -32,7 +32,7 @@ export function AppLayout() {
         Skip to content
       </a>
 
-      <Sidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} minimized={sidebarMinimized} onToggleMinimize={toggleSidebarMinimized} />
+      <Sidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} minimized={sidebarMinimized && !drawerOpen} onToggleMinimize={toggleSidebarMinimized} />
       {drawerOpen ? (
         <div
           className="fixed inset-0 z-[55] bg-[rgba(13,16,26,0.4)] backdrop-blur-[1px] lg:hidden"

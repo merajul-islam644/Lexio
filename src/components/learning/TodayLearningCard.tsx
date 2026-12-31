@@ -127,6 +127,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
   const readTodayBtn = (
     <Button
       variant="soft"
+      className={making ? 'max-md:order-2' : undefined}
       title={readReady
         ? undefined
         : t('read.lockedTitle', 'Make today’s lesson first')}
@@ -699,10 +700,12 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     completed: Object.values(lessonStatus).filter((s) => s === 'done').length,
     total: Object.keys(lessonStatus).length,
   });
-  const makeLabel = t('overview.makeMyLesson', 'Make my today’s lesson');
+  // "my" is dropped: the phone action row has no room for it, and one
+  // shorter label keeps every surface naming the same action.
+  const makeLabel = t('overview.makeMyLesson', 'Make my today’s lesson').replace(/\bmy\s+/i, '');
   const hasFailed = runIsMine && Object.values(lessonStatus).includes('failed');
   const makeButton = making ? (
-    <Button onClick={() => void makeMyLesson()} disabled>
+    <Button onClick={() => void makeMyLesson()} disabled className="max-md:col-span-2">
       <Sparkles className="h-4 w-4" />
       {makingLabel}
     </Button>
@@ -723,7 +726,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     </Button>
   );
   const cancelButton = making ? (
-    <Button variant="ghostDanger" onClick={cancelLesson}>
+    <Button variant="ghostDanger" className="max-md:order-3 border border-danger-soft bg-danger-soft/40" onClick={cancelLesson}>
       {t('overview.cancelLesson', 'Cancel')}
     </Button>
   ) : null;
@@ -731,7 +734,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
    *  what is still missing, exactly like the sidebar's explainer. */
   const lockedHint = (
     <span
-      className="flex items-center gap-2 text-[13px] text-fg2"
+      className="flex items-center gap-2 text-[13px] text-fg2 max-md:col-span-2"
       title={blocker ? blockerHint(blocker, t) : undefined}
     >
       <Lock className="h-4 w-4 shrink-0 text-fg3" />
@@ -741,7 +744,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
   const builderAction = locked || targetMet
     ? (targetMet
       ? (
-        <span className="flex items-center gap-2 text-[13px] text-fg2">
+        <span className="flex items-center gap-2 text-[13px] text-fg2 max-md:col-span-2">
           <Sparkles className="h-4 w-4 shrink-0 text-fg3" />
           {t('overview.levelTargetMet', 'Level target reached — every target word learned')}
         </span>
@@ -751,7 +754,10 @@ export function TodayLearningCard({ language, level, empty = false, className }:
 
   return (
     <Card className={className}>
-      <CardHeader>
+      {/* Phones stack the header: the squeezed justify-between pair wrapped
+          the title mid-phrase; stacked, the title breathes and the target/date
+          read as one tidy meta line under it. */}
+      <CardHeader className="max-md:flex-col max-md:items-start max-md:gap-1.5">
         <CardTitle className="flex flex-wrap items-center gap-2">
           {t('overview.todayTitle', 'Today’s learning')}
           <span
@@ -770,7 +776,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
             ) : null}
           </span>
         </CardTitle>
-        <span className="flex flex-wrap items-center justify-end gap-x-3 text-[13px] text-fg2">
+        <span className="flex flex-wrap items-center justify-end gap-x-3 text-[13px] text-fg2 max-md:justify-start max-md:gap-x-2">
           {target > 0 ? (
             <span title={t('overview.levelTargetTitle', 'The word target set for this level in Settings')}>
               {t('overview.levelTargetLabel', 'Level Target')}: <strong className="font-semibold text-fg">{fmt(target)}</strong>
@@ -796,13 +802,13 @@ export function TodayLearningCard({ language, level, empty = false, className }:
       ) : (
         <>
           <div className="flex flex-col gap-2 pb-2.5">
-            <div className="flex items-baseline gap-2.5 text-[14.5px]">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-[14.5px]">
               <strong>
                 {todayWords.length === 1
                   ? t('overview.wordTodayOne', '{n} word added today', { n: fmt(todayWords.length) })
                   : t('overview.wordTodayMany', '{n} words added today', { n: fmt(todayWords.length) })}
               </strong>
-              <span className="text-fg2">
+              <span className="whitespace-nowrap text-fg2">
                 {totalGoal > 0 && todayWords.length >= totalGoal
                   ? t('overview.goalReached', 'Daily goal of {n} reached', { n: fmt(totalGoal) })
                   : t('overview.goal', 'Daily goal: {n}', { n: fmt(totalGoal) })}
@@ -811,7 +817,10 @@ export function TodayLearningCard({ language, level, empty = false, className }:
             <Progress value={todayWords.length} max={totalGoal} success={totalGoal > 0 && todayWords.length >= totalGoal} />
           </div>
           {progressStrip}
-          <div className="flex flex-wrap gap-2.5 border-t border-dashed border-line pt-2.5">
+          {/* Phone: the actions stack as full-width rows in EVERY state —
+              the created-state label ("Today's lesson created") overflowed
+              the 2-column tracks. Desktop keeps the free-flow row as-is. */}
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-dashed border-line pt-2.5 max-md:grid max-md:grid-cols-1 [&>button]:max-md:px-2 [&>button]:max-md:text-[12.5px] [&>button]:max-md:whitespace-nowrap [&>button>svg]:max-md:h-[14px] [&>button>svg]:max-md:w-[14px]">
             {builderAction}
             {readTodayBtn}
             {/* Compact analytics: the last 14 days of words learned, today's

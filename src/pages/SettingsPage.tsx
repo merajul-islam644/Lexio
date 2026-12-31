@@ -30,8 +30,8 @@ export default function SettingsPage() {
 
       <div className="flex flex-col gap-4">
         <GoalSection />
-        <ScheduleSection />
         <RegionSection />
+        <ScheduleSection />
         <AppearanceSection />
       </div>
     </section>
@@ -49,9 +49,9 @@ function GoalSection() {
     <Section title={t('settings.goalTitle', 'Daily goal')} desc={t('settings.goalDesc', 'Drives the progress bar on the Overview. Words counted per calendar day.')}>
       <div className="flex max-w-[520px] flex-col gap-1.5">
         <Label htmlFor="set-goal">{t('settings.wordsPerDay', 'Words per day')}</Label>
-        <Input id="set-goal" type="number" min={1} max={100} className="max-w-[120px]" value={goal} onChange={(e) => setGoal(e.target.value)} />
+        <Input id="set-goal" type="number" min={1} max={100} className="max-w-[120px] max-md:max-w-none" value={goal} onChange={(e) => setGoal(e.target.value)} />
       </div>
-      <div className="mt-3">
+      <div className="mt-3 flex justify-end">
         <Button
           disabled={saving}
           onClick={async () => {
@@ -69,7 +69,7 @@ function GoalSection() {
             }
           }}
         >
-          {saving ? t('words.saving', 'Saving…') : t('settings.saveGoal', 'Save goal')}
+          {saving ? t('words.saving', 'Saving…') : t('action.save', 'Save')}
         </Button>
       </div>
     </Section>
@@ -118,14 +118,29 @@ function ScheduleSection() {
               type="number"
               step={key === 'multiplier' ? '0.1' : '1'}
               min={0}
-              className="max-w-[160px]"
+              className="max-w-[160px] max-md:max-w-none"
               value={values[key]}
               onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
             />
           </div>
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap gap-2.5">
+      <div className="mt-3 flex flex-wrap justify-end gap-2.5">
+        {/* Restore sits left of Save — Save keeps the bottom-right slot in
+            every section. */}
+        <Button
+          variant="secondary"
+          onClick={() => setValues({
+            again: String(SRS_DEFAULTS.again),
+            hard: String(SRS_DEFAULTS.hard),
+            good: String(SRS_DEFAULTS.good),
+            easy: String(SRS_DEFAULTS.easy),
+            multiplier: String(SRS_DEFAULTS.multiplier),
+            maxInterval: String(SRS_DEFAULTS.maxInterval),
+          })}
+        >
+          {t('settings.restoreDefaults', 'Restore defaults')}
+        </Button>
         <Button
           disabled={saving}
           onClick={async () => {
@@ -147,20 +162,7 @@ function ScheduleSection() {
             }
           }}
         >
-          {saving ? t('words.saving', 'Saving…') : t('settings.saveSchedule', 'Save schedule')}
-        </Button>
-        <Button
-          variant="ghost"
-          onClick={() => setValues({
-            again: String(SRS_DEFAULTS.again),
-            hard: String(SRS_DEFAULTS.hard),
-            good: String(SRS_DEFAULTS.good),
-            easy: String(SRS_DEFAULTS.easy),
-            multiplier: String(SRS_DEFAULTS.multiplier),
-            maxInterval: String(SRS_DEFAULTS.maxInterval),
-          })}
-        >
-          {t('settings.restoreDefaults', 'Restore defaults')}
+          {saving ? t('words.saving', 'Saving…') : t('action.save', 'Save')}
         </Button>
       </div>
     </Section>
@@ -203,7 +205,7 @@ function RegionSection() {
             <Button variant="secondary" size="sm" onClick={() => setTz(localTimeZone())}>{t('settings.detect', 'Detect')}</Button>
           </div>
         </div>
-        <div>
+        <div className="mt-1 flex justify-end">
           <Button
             disabled={saving}
             onClick={async () => {
@@ -221,7 +223,7 @@ function RegionSection() {
               }
             }}
           >
-            {saving ? t('words.saving', 'Saving…') : t('settings.saveRegion', 'Save region & language')}
+            {saving ? t('words.saving', 'Saving…') : t('action.save', 'Save')}
           </Button>
         </div>
       </div>
@@ -244,7 +246,7 @@ function AppearanceSection() {
     <Section title={t('settings.appearanceTitle', 'Appearance')}>
       <div className="flex max-w-[520px] flex-col gap-1.5">
         <span className="text-[13.5px] font-semibold">{t('theme.label', 'Theme')}</span>
-        <div role="radiogroup" aria-label={t('theme.label', 'Theme')} className="flex gap-1.5">
+        <div role="radiogroup" aria-label={t('theme.label', 'Theme')} className="flex flex-wrap gap-1.5">
           {options.map((o) => (
             <label
               key={o.value}

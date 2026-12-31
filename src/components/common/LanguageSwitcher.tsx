@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Check, ChevronDown, Plus } from 'lucide-react';
+import { Check, ChevronDown, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { LANGUAGE_CATALOG, getLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
@@ -69,17 +69,28 @@ export function LanguageSwitcher() {
         <button
           type="button"
           aria-label={t('lang.learningAria', 'Switch learning language')}
-          className="inline-flex h-[38px] items-center gap-2 rounded-btn border border-line bg-surface px-3 text-[13.5px] font-medium text-fg2 transition-colors hover:bg-surface2 hover:text-fg"
+          className="inline-flex h-[38px] items-center gap-2 rounded-btn border border-line bg-surface px-3 text-[13.5px] font-medium text-fg2 transition-colors hover:bg-surface2 hover:text-fg max-md:min-w-[120px] max-md:justify-between max-md:px-4"
         >
           <LangMark mark={lang?.mark ?? '?'} />
           <span className="hidden md:inline">{lang?.name ?? 'Language'}</span>
           <ChevronDown className="h-3.5 w-3.5 text-fg3" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="min-w-[240px]">
-        <p className="px-2 pb-1.5 pt-1.5 text-[11.5px] font-bold uppercase tracking-[0.05em] text-fg3">
-          {t('lang.learningTitle', 'Learning languages')}
-        </p>
+      <PopoverContent collisionPadding={16} className="min-w-[240px] max-sm:w-[calc(100vw-32px)]">
+        <div className="flex items-center justify-between gap-2 pl-2 pr-1.5 pt-1.5">
+          <p className="text-[11.5px] font-bold uppercase tracking-[0.05em] text-fg3">
+            {t('lang.learningTitle', 'Learning languages')}
+          </p>
+          <button
+            type="button"
+            aria-label={t('action.close', 'Close')}
+            title={t('action.close', 'Close')}
+            onClick={() => setOpen(false)}
+            className="flex h-6 w-6 items-center justify-center rounded-btn text-fg3 transition-colors hover:bg-surface2 hover:text-fg"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
         <div role="menu" className="max-h-[min(60vh,380px)] overflow-y-auto overscroll-contain">
           {LANGUAGE_CATALOG.map((entry) => {
             const isActive = entry.code === activeLanguageCode;

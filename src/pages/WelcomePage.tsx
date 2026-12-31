@@ -111,7 +111,7 @@ function WelcomeBack() {
 
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
-      <div className="flex w-full max-w-[420px] flex-col items-center gap-2.5 rounded-card border border-line bg-surface p-10 text-center shadow-pop">
+      <div className="flex w-full max-w-[420px] flex-col items-center gap-2.5 rounded-card border border-line bg-surface p-10 text-center shadow-pop max-sm:p-6">
         <span className="mb-1 flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-on-accent">
           <BookOpen className="h-[22px] w-[22px]" />
         </span>

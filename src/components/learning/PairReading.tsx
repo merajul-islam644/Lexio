@@ -53,7 +53,7 @@ export function PairReading({ open, onOpenChange, pairs, language, title }: Pair
           the theme; the book feel comes from the typesetting alone. */}
       <DialogContent size="lg">
         <div className="relative px-7 pb-4 pt-5 text-center">
-          <div className="flex min-h-[30px] items-center justify-end gap-1.5">
+          <div className="flex min-h-[30px] flex-wrap items-center justify-end gap-1.5">
             <Button
               size="xs"
               variant={showMeanings ? 'secondary' : 'default'}
@@ -104,13 +104,13 @@ export function PairReading({ open, onOpenChange, pairs, language, title }: Pair
                     connector carrying the eye between them. */}
                 <div className="pt-6">
                   <div className="flex items-center gap-3">
-                    <span className="shrink-0 text-[18px] font-bold tracking-tight text-fg" lang={language.code}>{pair.word}</span>
+                    <span className="min-w-0 wrap-break-word text-[18px] font-bold tracking-tight text-fg" lang={language.code}>{pair.word}</span>
                     <span aria-hidden="true" className="relative h-px min-w-10 flex-1 bg-line2">
                       {pair.kind === 'synonym'
                         ? <Equal className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 bg-surface px-px text-fg3" />
                         : <ArrowLeftRight className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 bg-surface px-px text-fg3" />}
                     </span>
-                    <span className="shrink-0 text-[18px] font-bold tracking-tight text-fg" lang={language.code}>{pair.opposite}</span>
+                    <span className="min-w-0 wrap-break-word text-[18px] font-bold tracking-tight text-fg" lang={language.code}>{pair.opposite}</span>
                   </div>
                   {showMeanings ? (
                     <div className="mt-0.5 flex items-center gap-3 text-[13px] italic text-fg2">

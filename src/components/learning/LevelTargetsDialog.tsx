@@ -65,7 +65,7 @@ export function LevelTargetsDialog({ onClose }: { onClose: () => void }) {
                     {t(`levelFocus.${r.level}`, r.focus)}
                   </p>
                 </div>
-                <div className="shrink-0 text-right">
+                <div className="shrink-0 text-right max-w-[45%]">
                   <p className="text-[14px] font-bold tabular-nums">{fmt(r.target)}</p>
                   <p className="text-[11px] text-fg3">{t('targets.newAtLevel', 'new words at this level')}</p>
                   <p className="mt-0.5 text-[11.5px] tabular-nums text-fg2">

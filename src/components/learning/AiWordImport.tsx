@@ -305,7 +305,7 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
       <DialogContent size="lg">
         <DialogHeader title={t('ai.batchTitle', 'AI words')} onClose={close} />
         <DialogBody>
-          <div className="mb-3 flex gap-1">
+          <div className="mb-3 flex flex-wrap gap-1">
             {(pool ? (['paste', 'topic'] as const) : (['suggest', 'paste', 'topic'] as const)).map((m) => (
               <button
                 key={m}
@@ -409,7 +409,7 @@ export function AiWordImport({ open, onOpenChange, languageCode, level = null, l
                   />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
-                      <span className="text-[14.5px] font-bold" lang={language.code}>{it.word}</span>
+                      <span className="min-w-0 wrap-break-word text-[14.5px] font-bold" lang={language.code}>{it.word}</span>
                       {it.saved ? (
                         <span className="rounded-full bg-surface2 px-2 py-px text-[10.5px] font-semibold text-fg2">{it.savedWhere ?? t('ai.batchSaved', 'Already saved')}</span>
                       ) : null}

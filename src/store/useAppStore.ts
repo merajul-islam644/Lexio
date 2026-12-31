@@ -66,7 +66,7 @@ interface AppState {
     lang: string;
     level: string;
   };
-  setLessonRun(patch: Partial<{ making: boolean; statuses: Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>; note: string | null; day: string; lang: string; level: string }>): void;
+  setLessonRun(patch: Partial<{ making: boolean; statuses: Record<string, 'queued' | 'making' | 'done' | 'empty' | 'failed'>; note: string | null; day: string; lang: string; level: string }>): Promise<void>;
 
   // Word form dialog (UI state)
   wordForm: (WordFormTarget & { open: boolean }) | null;
@@ -481,7 +481,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ notifications });
   },
 
-  setLessonRun(patch) {
+  async setLessonRun(patch) {
+    let logged: Promise<void> | null = null;
     set((s) => {
       const next = { ...s.lessonRun, ...patch };
       // Run ended: mirror the day's outcome to the gateway as one internal
@@ -492,7 +493,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (patch.making === false && next.day) {
         const userId = s.profile?.id;
         if (userId) {
-          void db.logActivity(userId, {
+          // Returned to the caller: the run-ender awaits this write BEFORE
+          // refreshing the activity list. Fire-and-forget here once let the
+          // list read race the write and come back without the boundary
+          // row, which dead-ended "Make another lesson" (live-seen).
+          logged = db.logActivity(userId, {
             type: 'lesson_run_state',
             languageCode: s.activeLanguageCode ?? '',
             detail: JSON.stringify({ day: next.day, statuses: next.statuses, lang: next.lang, level: next.level }),
@@ -501,6 +506,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
       return { lessonRun: next };
     });
+    if (logged) await logged;
   },
 
   async refreshActivity() {

@@ -31,7 +31,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, EmptyState, Progress } from '@/components/ui/card';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { AnalyticsStrip } from '@/components/common/AnalyticsStrip';
-import { LessonFirstCartoon, LessonReadyCartoon } from '@/components/common/ModalCartoons';
+import { LessonCompleteCartoon, LessonFirstCartoon } from '@/components/common/ModalCartoons';
 import { DayReading } from '@/components/learning/DayReading';
 import { LessonGateModal, buildGateQuiz, type GateQuestion } from '@/components/learning/LessonGateModal';
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -67,7 +67,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
   const [gate, setGate] = useState<null | { variant: 'incomplete'; words: LearningWord[] } | { variant: 'quiz'; questions: GateQuestion[] }>(null);
   const [reading, setReading] = useState(false);
   const [readLockedOpen, setReadLockedOpen] = useState(false);
-  const [todayReadyOpen, setTodayReadyOpen] = useState(false);
+  const [celebrateOpen, setCelebrateOpen] = useState(false);
 
   const making = lessonRun.making;
   const lessonStatus = lessonRun.statuses;
@@ -133,6 +133,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
         : t('read.lockedTitle', 'Make today’s lesson first')}
       onClick={() => {
         if (readReady) {
+          ensureReaderBatch(today, todayWords);
           setReading(true);
           return;
         }
@@ -140,7 +141,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
       }}
     >
       {readReady ? <BookOpenText className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-      {t('read.button', 'Read today’s lesson')}
+      {t('read.button', 'Read today’s words')}
     </Button>
   );
 
@@ -171,26 +172,41 @@ export function TodayLearningCard({ language, level, empty = false, className }:
       toast.error(t('ai.notConfigured', 'AI assist is off — set a gateway under Settings → AI Gateway.'));
       return;
     }
-    // Gate: the PREVIOUS day's lesson must be finished before a new one
-    // builds — its unlearned words get marked learned first; once they are
-    // all learned, the quick check stands between the learner and the build
-    // (once per lesson, per session). Today's own words never block
-    // today's build.
+    // Gate: the PREVIOUS lesson must be finished before a new one builds —
+    // whenever it was made (yesterday's, or one built earlier today). Its
+    // unlearned words get marked learned first; once they are all learned,
+    // the quick check stands between the learner and the build (once per
+    // lesson-date, per session). Several lessons in one day are possible:
+    // each build unlocks when the lesson before it is completed.
     if (gateWords.length > 0) {
-      setGate({ variant: 'incomplete', words: gateList });
+      ensureReaderBatch(lastLessonDate, gateLesson);
+      setGate({ variant: 'incomplete', words: gateWords });
       return;
     }
     const quizWords = gateLesson.filter((w) => w.learningStatus === 'learned');
-    if (quizWords.length > 0 && lessonRunRefs.gatePassed.current[level] !== lastLessonDate) {
+    // The last run for this language+level ended with failed letters: its
+    // delivery was broken, so the quick check steps aside for this retry —
+    // the learner is completing a broken lesson, not proving mastery of a
+    // finished one. Learning the delivered words (the incomplete gate
+    // above) stays required. The check returns for the next properly
+    // delivered lesson — a clean run overwrites these statuses.
+    const retryingFailedRun = runIsMine && levelWords.length > 0
+      && Object.values(lessonStatus).includes('failed');
+    if (quizWords.length > 0 && !retryingFailedRun && lessonRunRefs.gatePassed.current[level] !== lastLessonDate) {
       setGate({ variant: 'quiz', questions: buildGateQuiz(quizWords, quizWords) });
       return;
     }
     const goal = settings.dailyGoal;
     setLessonRun({ note: null });
+    // The page budget ALWAYS starts from zero here: the gate above
+    // guarantees every word of the latest lesson is already learned, so
+    // nothing of today is unfinished work — a new lesson is a fresh full
+    // batch on every letter page. (The earlier timestamp-boundary basis
+    // counted a finished lesson into the budget whenever its run-state row
+    // was missing or had not ended cleanly, and dead-ended the build with
+    // "already complete" — live-seen 2026-12-31. The gate state is the
+    // completion proof; no timestamp can say it better.)
     const todayCount = new Map<string, number>();
-    for (const w of todayWords) {
-      todayCount.set(w.letterKey, (todayCount.get(w.letterKey) ?? 0) + 1);
-    }
     // My words feed the lesson letter by letter: when the worker reaches a
     // letter it first checks the pool for level+letter-matched captures and
     // pulls them up to the target — the placement ask also fills missing
@@ -574,7 +590,10 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     } catch (err) {
       toast.error(`${t('review.aiErr', 'AI request failed')} — ${err instanceof Error ? err.message : 'unknown error'}`);
     } finally {
-      setLessonRun({ making: false });
+      // Awaited so the run-state row is committed before the refresh —
+      // fire-and-forget once let the list read race the write and miss the
+      // row that restores the letter chips on reload.
+      await setLessonRun({ making: false });
       // The run logged dozens of activity entries — pull the fresh list so
       // Recent activity tells the real story without a page refresh.
       void refreshActivity();
@@ -612,8 +631,15 @@ export function TodayLearningCard({ language, level, empty = false, className }:
         const st = lessonStatus[l.key];
         const count = countByLetter.get(l.key) ?? 0;
         const met = settings.dailyGoal > 0 && count >= settings.dailyGoal;
-        // ✓ only from the real count — never from a status alone.
-        if (met) {
+        // During THIS card's live run the run statuses outrank the counts:
+        // a previous lesson's full pages must not paint settled ✓ over
+        // letters this run is queued on or still filling (live-seen — every
+        // chip ticked through a whole second build and the progress
+        // animation vanished). The run's own ✓ lands as each letter's batch
+        // completes; once the run ends, the real counts rule again.
+        const live = making && runIsMine ? st : undefined;
+        const ticked = live ? live === 'done' : met;
+        if (ticked) {
           return (
             <span
               key={l.key}
@@ -623,70 +649,58 @@ export function TodayLearningCard({ language, level, empty = false, className }:
             </span>
           );
         }
-        if (!st) return null;
-        // A stale "done" over deleted words is not a tick; and the "–"/"!"
-        // chips die with the words they describe when the workspace is
-        // wiped.
-        if (st === 'done') return null;
-        if (levelWords.length === 0 && (st === 'empty' || st === 'failed')) return null;
+        if (live) {
+          // The "–"/"!" chips die with the words they describe when the
+          // workspace is wiped.
+          if (levelWords.length === 0 && (live === 'empty' || live === 'failed')) return null;
+        } else {
+          if (!st) return null;
+          // A stale "done" over deleted words is not a tick.
+          if (st === 'done') return null;
+          if (levelWords.length === 0 && (st === 'empty' || st === 'failed')) return null;
+        }
+        const chip = live ?? st;
         return (
           <span
             key={l.key}
-            title={st === 'empty' ? t('overview.noWordsForLetter', 'No common words available for this letter') : undefined}
+            title={chip === 'empty' ? t('overview.noWordsForLetter', 'No common words available for this letter') : undefined}
             className={cn(
               'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold',
-              st === 'making' && 'animate-pulse border-accent bg-accent-soft text-accent-strong',
-              st === 'failed' && 'border-line bg-surface2 text-danger-strong',
-              st === 'empty' && 'border-line bg-surface2 text-fg3',
-              st === 'queued' && 'border-line bg-surface2 text-fg3',
+              chip === 'making' && 'animate-pulse border-accent bg-accent-soft text-accent-strong',
+              chip === 'failed' && 'border-line bg-surface2 text-danger-strong',
+              chip === 'empty' && 'border-line bg-surface2 text-fg3',
+              chip === 'queued' && 'border-line bg-surface2 text-fg3',
             )}
           >
             {l.key}
-            {st === 'making' ? ' ⟳' : st === 'failed' ? ' !' : st === 'empty' ? ' –' : ''}
+            {chip === 'making' ? ' ⟳' : chip === 'failed' ? ' !' : chip === 'empty' ? ' –' : ''}
           </span>
         );
       })}
     </div>
   ) : null;
 
-  // The lesson is "made" once every letter page holds its full "Words per
-  // day" count of today's words — counted at THIS card's level, not mixed
-  // across levels. Then the build button turns into "Today's lesson
-  // created" and opens today's reading modal: nothing left to build today,
-  // so a click hands the learner the lesson instead.
-  const todayByLetter = new Map<string, number>();
-  for (const w of todayWords) {
-    todayByLetter.set(w.letterKey, (todayByLetter.get(w.letterKey) ?? 0) + 1);
-  }
-  // A letter the builder proved has no common words TODAY (the AI came back
-  // with nothing for it) counts as satisfied: a page that cannot be filled
-  // must not hold today's lesson hostage — the letter reads as a neutral
-  // "–", the lesson counts as made, and the button hands over the reading
-  // instead of re-asking the AI forever. The statuses are only honored on
-  // their own day: after midnight they are stale (the new day's run may
-  // fill those letters after all), so the strict count rules again.
-  const noWordLetters = new Set(
-    lessonRun.day === today && runIsMine
-      ? Object.entries(lessonStatus).filter(([, st]) => st === 'empty').map(([letter]) => letter)
-      : [],
-  );
-  const allAtGoal = settings.dailyGoal > 0
-    && language.alphabet.every((l) =>
-      (todayByLetter.get(l.key) ?? 0) >= settings.dailyGoal || noWordLetters.has(l.key));
+  // The build button never dead-ends: once the current lesson is complete
+  // (its gate passes), the next build is "Make another lesson" — the
+  // builder budgets only the current batch (words since the last cleanly
+  // completed run), so a fresh full set lands on every letter page. Until
+  // then the gate stands: an unfinished lesson must be completed first.
   // Today's goal as a TOTAL: the per-letter daily goal summed across the
   // whole alphabet — the same sum the lesson builder works toward. The old
   // headline compared the day's count against ONE letter's goal and read
   // "reached" while most letters were still empty.
   const totalGoal = settings.dailyGoal * language.alphabet.length;
-  // The gate anchors to the PREVIOUS day's lesson only — the latest
-  // learning day BEFORE today at this level. Today's own words never stand
-  // in the gate: while today's lesson is being built (or extended) they are
-  // the work in progress, not homework, and once the day rolls over they
-  // simply become the previous lesson the gate asks about. Stray unlearned
-  // words from older days stay on their letter pages for manual learning
-  // instead of holding every future lesson hostage.
+  // The gate anchors to the PREVIOUS LESSON — the latest learning day at
+  // this level, INCLUDING today. The calendar no longer exempts the current
+  // day: once a lesson exists (built this morning or three days ago) it is
+  // the homework the next build must finish first — every word marked
+  // learned, then the quick check. That is what lets a learner run several
+  // lessons in one day: each build unlocks when the lesson before it is
+  // completed. Stray unlearned words from older days stay on their letter
+  // pages for manual learning instead of holding every future lesson
+  // hostage — only the latest lesson day gates.
   const lastLessonDate = levelWords.reduce<string>(
-    (m, w) => (w.learningDate < today && w.learningDate > m ? w.learningDate : m),
+    (m, w) => (w.learningDate <= today && w.learningDate > m ? w.learningDate : m),
     '',
   );
   const gateLesson = lastLessonDate
@@ -694,35 +708,73 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     : [];
   const gateWords = gateLesson.filter((w) => w.learningStatus !== 'learned');
   const gateBlocked = gateWords.length > 0;
-  const gateList = gateLesson;
+  // The stable worksheet: the ids of a lesson-day's still-unlearned words,
+  // captured at the FIRST open of the reader or the gate for that day and
+  // reused until the batch changes (new words land — the day's word count
+  // moves — or the day rolls over). Close-and-reopen then always shows the
+  // same list, learned badges included, instead of re-snapshooting to the
+  // unlearned remainder and making marked words vanish (live-seen).
+  // Session-scoped: a reload re-captures from the still-unlearned words.
+  const ensureReaderBatch = (day: string, dayWords: LearningWord[]) => {
+    const b = lessonRunRefs.readerBatch.current;
+    if (b && b.day === day && b.lang === language.code && b.level === level && b.count === dayWords.length) return b;
+    const fresh = {
+      day,
+      lang: language.code,
+      level,
+      count: dayWords.length,
+      ids: new Set(dayWords.filter((w) => w.learningStatus !== 'learned').map((w) => w.id)),
+    };
+    lessonRunRefs.readerBatch.current = fresh;
+    return fresh;
+  };
+  const batchFor = (day: string, dayWords: LearningWord[]) => {
+    const b = lessonRunRefs.readerBatch.current;
+    if (b && b.day === day && b.lang === language.code && b.level === level) {
+      return dayWords.filter((w) => b.ids.has(w.id));
+    }
+    return dayWords.filter((w) => w.learningStatus !== 'learned');
+  };
+  // The gate's reading page: the stable worksheet for the gate's lesson
+  // day, joined live by id so a just-marked word flips to its learned
+  // badge in place.
+  const gatePageWords = gate && gate.variant === 'incomplete'
+    ? batchFor(lastLessonDate, gateLesson)
+    : undefined;
   const makingLabel = t('overview.makingLesson', 'Making {level} lesson… ({completed}/{total})', {
     level,
     completed: Object.values(lessonStatus).filter((s) => s === 'done').length,
     total: Object.keys(lessonStatus).length,
   });
-  // "my" is dropped: the phone action row has no room for it, and one
-  // shorter label keeps every surface naming the same action.
-  const makeLabel = t('overview.makeMyLesson', 'Make my today’s lesson').replace(/\bmy\s+/i, '');
-  const hasFailed = runIsMine && Object.values(lessonStatus).includes('failed');
+  // The label is the cloud value verbatim — no runtime surgery on
+  // translated strings (the old "my"-stripping replace only worked for
+  // English and silently mangled every other culture).
+  const makeLabel = t('overview.makeMyLesson', 'Make my lesson');
+  // The gate anchor IS today's completed lesson: what comes next is a
+  // second (third, …) lesson of the day, and the label says so. On a fresh
+  // day the anchor is an older lesson and the everyday label stays.
+  const anotherLesson = lastLessonDate === today;
+  // "Failed" means the run's words are still here to retry — when the
+  // level holds no words (workspace wiped), the statuses are stale, the
+  // same rule that hides the "!" chips, and the button reads fresh again.
+  const hasFailed = runIsMine && levelWords.length > 0
+    && Object.values(lessonStatus).includes('failed');
   const makeButton = making ? (
     <Button onClick={() => void makeMyLesson()} disabled className="max-md:col-span-2">
       <Sparkles className="h-4 w-4" />
       {makingLabel}
     </Button>
-  ) : allAtGoal ? (
-    <Button onClick={() => setTodayReadyOpen(true)} title={t('overview.todayLessonCreated', 'Today’s lesson created')}>
-      <BookOpenText className="h-4 w-4" />
-      {t('overview.todayLessonCreated', 'Today’s lesson created')}
-    </Button>
   ) : gateBlocked ? (
-    <Button onClick={() => setGate({ variant: 'incomplete', words: gateList })}>
+    <Button onClick={() => { ensureReaderBatch(lastLessonDate, gateLesson); setGate({ variant: 'incomplete', words: gateWords }); }}>
       <Lock className="h-4 w-4" />
       {makeLabel}
     </Button>
   ) : (
     <Button onClick={() => void makeMyLesson()}>
       <Sparkles className="h-4 w-4" />
-      {hasFailed ? t('overview.tryAgain', 'Try again') : makeLabel}
+      {hasFailed
+        ? t('overview.tryAgain', 'Try again')
+        : anotherLesson ? t('overview.makeAnotherLesson', 'Make another lesson') : makeLabel}
     </Button>
   );
   const cancelButton = making ? (
@@ -843,7 +895,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
         <LessonGateModal
           variant={gate.variant}
           level={level}
-          words={gate.variant === 'incomplete' ? gateList : undefined}
+          words={gate.variant === 'incomplete' ? gatePageWords : undefined}
           language={language}
           dateLabel={t('overview.gateMeta', 'Previous lesson')}
           questions={gate.variant === 'quiz' ? gate.questions : undefined}
@@ -852,15 +904,19 @@ export function TodayLearningCard({ language, level, empty = false, className }:
             if (quizWords.length > 0) {
               setGate({ variant: 'quiz', questions: buildGateQuiz(quizWords, quizWords) });
             } else {
+              // Lesson finished with nothing to quiz — the pass is recorded
+              // and the celebration asks before the next build starts.
               lessonRunRefs.gatePassed.current[level] = lastLessonDate;
               setGate(null);
-              void makeMyLesson();
+              setCelebrateOpen(true);
             }
           }}
           onPass={() => {
+            // The quiz just passed — the gate stays passed (no re-check on
+            // the next click), and the celebration asks before building.
             lessonRunRefs.gatePassed.current[level] = lastLessonDate;
             setGate(null);
-            void makeMyLesson();
+            setCelebrateOpen(true);
           }}
           onClose={() => setGate(null)}
         />
@@ -870,7 +926,11 @@ export function TodayLearningCard({ language, level, empty = false, className }:
         <DayReading
           open={reading}
           onOpenChange={setReading}
-          words={todayWords}
+          // The reader is today's WORK: the stable worksheet captured at
+          // the first open of this batch — rows persist with live badges,
+          // finished lessons never enter, and close-and-reopen shows the
+          // same list until a new batch lands.
+          words={batchFor(today, todayWords)}
           language={language}
           title={t('read.title', 'Read today’s words')}
           dateLabel={formatDateLong(today, uiLanguage)}
@@ -904,28 +964,32 @@ export function TodayLearningCard({ language, level, empty = false, className }:
         </Dialog>
       ) : null}
 
-      {/* Lesson ready: the quiet "already built" note — the created-state
-          button lands here instead of the reading page, so the learner
-          learns the fact first; the Read button beside it opens the lesson
-          itself. "Got it" closes and the flow continues. */}
-      {todayReadyOpen ? (
-        <Dialog open={todayReadyOpen} onOpenChange={setTodayReadyOpen}>
+      {/* Lesson complete: the celebration — the quiz just passed, so the
+          gate asks before it builds instead of starting on its own. "Yes"
+          builds the next batch now; "Later" keeps the passed gate (no
+          re-check), so the make button builds straight away whenever they
+          come back to it. */}
+      {celebrateOpen ? (
+        <Dialog open={celebrateOpen} onOpenChange={(o) => { if (!o) setCelebrateOpen(false); }}>
           <DialogContent size="sm">
             <DialogHeader
-              title={t('read.readyTitle', 'Today’s lesson is ready')}
-              onClose={() => setTodayReadyOpen(false)}
+              title={t('overview.lessonCompleteTitle', 'Lesson complete!')}
+              onClose={() => setCelebrateOpen(false)}
             />
             <DialogBody>
               <div className="flex items-center gap-3.5">
-                <LessonReadyCartoon />
+                <LessonCompleteCartoon />
                 <p className="text-[13.5px] leading-relaxed text-fg2">
-                  {t('read.readyBody', 'Today’s words are already on their letter pages. Open “Read today’s lesson” any time to go through them word by word, with meanings and examples.')}
+                  {t('overview.lessonCompleteBody', 'You finished every word of your {level} lesson and passed the quick check. Want to make the next lesson now?', { level })}
                 </p>
               </div>
             </DialogBody>
-            <DialogFooter className="justify-end">
-              <Button onClick={() => setTodayReadyOpen(false)}>
-                {t('action.gotIt', 'Got it')}
+            <DialogFooter className="justify-end gap-2">
+              <Button variant="secondary" onClick={() => setCelebrateOpen(false)}>
+                {t('action.later', 'Later')}
+              </Button>
+              <Button onClick={() => { setCelebrateOpen(false); void makeMyLesson(); }}>
+                {t('overview.lessonCompleteMake', 'Yes, make it now')}
               </Button>
             </DialogFooter>
           </DialogContent>

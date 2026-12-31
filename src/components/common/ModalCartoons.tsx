@@ -8,11 +8,19 @@ const GOTIT_STYLE = `
   @keyframes gotit-shake { 0%, 86%, 100% { transform: rotate(0deg); } 88% { transform: rotate(-9deg); } 90% { transform: rotate(8deg); } 92% { transform: rotate(-6deg); } 94% { transform: rotate(4deg); } 96% { transform: rotate(-2deg); } }
   @keyframes gotit-climb { 0% { transform: translate(22px, 78px); opacity: 0; } 8% { opacity: 1; } 28% { transform: translate(30px, 58px); } 45% { transform: translate(58px, 58px); } 62% { transform: translate(66px, 40px); } 78% { transform: translate(92px, 40px); } 88% { opacity: 1; } 100% { transform: translate(92px, 40px); opacity: 0; } }
   @keyframes gotit-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.15); } }
+  @keyframes gotit-check-pop { 0% { transform: scale(0); } 55% { transform: scale(1.22); } 78% { transform: scale(0.94); } 100% { transform: scale(1); } }
+  @keyframes gotit-pop-a { 0% { transform: translate(0px, 0px) scale(0.3) rotate(0deg); opacity: 0; } 18% { opacity: 1; } 62% { opacity: 1; } 100% { transform: translate(15px, -15px) scale(1) rotate(150deg); opacity: 0; } }
+  @keyframes gotit-pop-b { 0% { transform: translate(0px, 0px) scale(0.3) rotate(0deg); opacity: 0; } 18% { opacity: 1; } 62% { opacity: 1; } 100% { transform: translate(-16px, -11px) scale(1) rotate(-130deg); opacity: 0; } }
+  @keyframes gotit-pop-c { 0% { transform: translate(0px, 0px) scale(0.3) rotate(0deg); opacity: 0; } 18% { opacity: 1; } 62% { opacity: 1; } 100% { transform: translate(13px, 13px) scale(1) rotate(110deg); opacity: 0; } }
   .gotit-bob { animation: gotit-bob 3s ease-in-out infinite alternate; }
   .gotit-flip { transform-box: fill-box; transform-origin: left center; animation: gotit-flip 4.8s ease-in-out infinite; }
   .gotit-shake { transform-box: fill-box; transform-origin: center; animation: gotit-shake 4.8s ease-in-out infinite; }
   .gotit-climb { animation: gotit-climb 3s ease-in-out infinite; }
   .gotit-twinkle { transform-box: fill-box; transform-origin: center; animation: gotit-twinkle 2.2s ease-in-out infinite; }
+  .gotit-check-pop { transform-box: fill-box; transform-origin: center; animation: gotit-check-pop 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+  .gotit-pop { transform-box: fill-box; transform-origin: center; animation: gotit-pop-a 2.4s ease-out infinite; }
+  .gotit-pop-b { animation-name: gotit-pop-b; }
+  .gotit-pop-c { animation-name: gotit-pop-c; }
   @media (prefers-reduced-motion: reduce) {
     .gotit-art, .gotit-art *, .gotit-art *::before, .gotit-art *::after { animation: none !important; }
   }
@@ -81,6 +89,46 @@ export function LessonReadyCartoon() {
           <circle cx="96" cy="38" r="11" fill="var(--accent-strong)" />
           <path d="M91 38 L95 42 L102 34" fill="none" stroke="var(--surface2)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           <path d="M60 28 L60 74" stroke="var(--fg3)" strokeWidth="2" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+/** The lesson-complete celebration: the finished book wearing a big check
+ *  badge that pops in while confetti drifts around it — "you finished;
+ *  go again right now?" */
+export function LessonCompleteCartoon() {
+  return (
+    <div aria-hidden="true" className="gotit-art shrink-0 select-none">
+      <style>{GOTIT_STYLE}</style>
+      <svg width="84" height="70" viewBox="0 0 120 100" fill="none" role="presentation">
+        <g className="gotit-bob" style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+          {/* the finished open book */}
+          <path d="M60 28 Q40 16 16 24 L16 70 Q40 62 60 74 Z" fill="var(--surface2)" stroke="var(--fg3)" strokeWidth="2" />
+          <path d="M60 28 Q80 16 104 24 L104 70 Q80 62 60 74 Z" fill="var(--surface2)" stroke="var(--fg3)" strokeWidth="2" />
+          <g stroke="var(--fg3)" strokeWidth="2.4" strokeLinecap="round">
+            <path d="M26 34 L50 40" />
+            <path d="M26 42 L50 48" />
+            <path d="M26 50 L44 55" />
+          </g>
+          <path d="M60 28 L60 74" stroke="var(--fg3)" strokeWidth="2" />
+          {/* the big check badge — pops in once as the dialog opens */}
+          <g transform="translate(96 38)">
+            <g className="gotit-check-pop" style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+              <circle r="12" fill="var(--success-strong)" />
+              <path d="M-5.5 0 L-1.5 4 L6 -4" fill="none" stroke="var(--surface2)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+          </g>
+          {/* confetti — six bits popping around the badge in turns; each
+              piece sits inside a positioned group so the CSS drift never
+              fights the SVG placement */}
+          <g transform="translate(84 20)"><rect className="gotit-pop" width="5" height="5" rx="1.4" fill="var(--warning-strong)" style={{ animationDelay: '0s' }} /></g>
+          <g transform="translate(110 26)"><circle className="gotit-pop gotit-pop-b" r="2.6" fill="var(--accent-strong)" style={{ animationDelay: '0.5s' }} /></g>
+          <g transform="translate(114 54)"><rect className="gotit-pop" width="4.6" height="4.6" rx="1.3" fill="var(--success-strong)" style={{ animationDelay: '1.1s' }} /></g>
+          <g transform="translate(78 58)"><circle className="gotit-pop gotit-pop-c" r="2.6" fill="var(--accent-strong)" style={{ animationDelay: '0.8s' }} /></g>
+          <g transform="translate(104 12)"><rect className="gotit-pop gotit-pop-b" width="4.6" height="4.6" rx="1.3" fill="var(--warning-strong)" style={{ animationDelay: '1.6s' }} /></g>
+          <g transform="translate(72 30)"><circle className="gotit-pop gotit-pop-c" r="2.4" fill="var(--success-strong)" style={{ animationDelay: '1.9s' }} /></g>
         </g>
       </svg>
     </div>

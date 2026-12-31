@@ -7,8 +7,8 @@
  * statuses (plus the making flag and pool note) lives in the app store's
  * `lessonRun`; these refs are what the workers themselves read and write.
  *
- * The yesterday-gate "passed" memory is keyed per CEFR level: passing one
- * level's quick check never unlocks another level's gate.
+ * The previous-lesson gate "passed" memory is keyed per CEFR level: passing
+ * one level's quick check never unlocks another level's gate.
  */
 export type LessonLetterStatus = 'queued' | 'making' | 'done' | 'empty' | 'failed';
 
@@ -17,6 +17,12 @@ export const lessonRunRefs = {
   cancel: { current: false },
   /** Letter -> run status for the letters of the current plan. */
   statuses: { current: {} as Record<string, LessonLetterStatus> },
-  /** CEFR level -> the 'YYYY-MM-DD' of the yesterday whose gate was passed. */
+  /** CEFR level -> the 'YYYY-MM-DD' of the lesson whose gate was passed. */
   gatePassed: { current: {} as Record<string, string> },
+  /** The "Read today's words" batch snapshot: the ids of the words still
+   *  unlearned when the reader FIRST opened for this day+language+level,
+   *  plus that day's word count. Kept until the batch changes — new words
+   *  land (the count grows) or the day rolls over — so close-and-reopen
+   *  always shows the same worksheet, learned badges included. */
+  readerBatch: { current: null as null | { day: string; lang: string; level: string; count: number; ids: Set<string> } },
 };

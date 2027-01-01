@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { ArrowLeftRight, BookOpen, BookOpenText, Combine, Equal, FlipHorizontal2, Sparkles, Trash2 } from 'lucide-react';
 import { getLanguage, getSupportLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
-import { chatJson, useAiConfigured } from '@/lib/ai';
+import { chatJson, AiGatewayError, useAiConfigured } from '@/lib/ai';
 import { computeLevelAccess, normalizeWordKey } from '@/lib/levels';
 import { createOppositePair, deleteOppositePair, readOppositePairs } from '@/services/db';
 import type { LanguageCatalogEntry, LearningWord, OppositePairRecord, PairKind } from '@/types';
@@ -23,6 +23,7 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { Card, CardHeader, CardTitle, EmptyState } from '@/components/ui/card';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 
 /** What the AI returns from a vocabulary scan: just the two words of each
  *  pair it found. Meanings, examples and translations are NOT asked for —
@@ -107,6 +108,11 @@ export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind })
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [err, setErr] = useState('');
+  // The "nothing to pair" explainer — a MODAL, not an inline line or a
+  // toast: it is the run's whole answer and deserves the weight (and it
+  // cannot auto-dismiss). 'vocab' = too few words saved at all; 'none' =
+  // words exist but the scan found no pairs of this kind among them.
+  const [noneOpen, setNoneOpen] = useState<'' | 'vocab' | 'none'>('');
   const [removing, setRemoving] = useState<OppositePairRecord | null>(null);
   const [reading, setReading] = useState(false);
   // Saved-list filters + pagination — the review queue's pattern.
@@ -178,7 +184,7 @@ export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind })
       // stays on the learner's own track.
       const vocab = words.filter((w) => w.languageCode === lang.code);
       if (vocab.length < 2) {
-        toast(t('opposites.vocabTooSmall', 'Save a few lesson words first — then search your vocabulary for pairs.'));
+        setNoneOpen('vocab');
         setBusy(false);
         return;
       }
@@ -186,34 +192,44 @@ export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind })
       const ask = mode === 'synonym'
         ? 'Find EVERY synonym pair among these words — ALL of them, as many as exist: two DIFFERENT words from the list that mean the same or nearly the same. Do not stop at a fixed count; the learner wants the complete set.'
         : 'Find EVERY antonym pair among these words — ALL of them, as many as exist: two DIFFERENT words from the list that are true opposites. Do not stop at a fixed count; the learner wants the complete set.';
-      // The scan runs in CHUNKS with parallel workers — the lesson builder's
-      // pattern. A 200+ word list in one call makes thinking models spend
-      // their whole token budget reasoning and cut the JSON short; small
-      // lists answer fast and clean, and N chunks overlap in wall time.
-      const CHUNK = 60;
+      // The scan runs SERIAL over small chunks — the lesson builder's and
+      // the topic organizer's proven pattern (a 60-word parallel ask once
+      // died at the gateway and surfaced as a raw "Failed to fetch",
+      // live-seen). Both status-carrying errors AND statusless network/WAF
+      // drops get two short retries; a chunk that still fails is recorded,
+      // never silently skipped.
+      const CHUNK = 12;
       const chunks: LearningWord[][] = [];
       for (let i = 0; i < vocab.length; i += CHUNK) chunks.push(vocab.slice(i, i + CHUNK));
       const found: { word: string; opposite: string }[] = [];
       let scanError: unknown = null;
-      const scanWorker = async () => {
-        for (;;) {
-          const chunk = chunks.shift();
-          if (!chunk || scanError) return;
-          const listText = chunk.map((w) => `"${w.word}" (${w.meaning.trim() || 'no meaning yet'})`).join('; ');
-          try {
-            const raw = await chatJson(pairSchema, [
-              { role: 'system', content: `You match word pairs inside a ${lang.name} learner's own vocabulary list. Only pair words that BOTH appear in the given list — never invent words, never use words outside the list. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
-              { role: 'user', content: `The learner's vocabulary in ${lang.name} (word — meaning): ${listText}\n\n${ask} If no such pairs exist in the list, reply with an empty array []. Copy each word EXACTLY as written in the list. JSON array of objects with keys word and opposite.` },
-            ], { maxTokens: 4000, temperature: 0.3, timeoutMs: 90000 });
-            found.push(...raw);
-          } catch (e) {
-            // One bad chunk must not sink the whole scan — record it, keep
-            // the other chunks' results.
-            scanError = scanError ?? e;
+      const askScan = async (chunk: LearningWord[]) => {
+        const call = () => chatJson(pairSchema, [
+          { role: 'system', content: `You match word pairs inside a ${lang.name} learner's own vocabulary list. Only pair words that BOTH appear in the given list — never invent words, never use words outside the list. Reply with ONLY the raw JSON array — no prose, no reasoning, no markdown fences.` },
+          { role: 'user', content: `The learner's vocabulary in ${lang.name} (word — meaning): ${chunk.map((w) => `"${w.word}" (${w.meaning.trim() || 'no meaning yet'})`).join('; ')}\n\n${ask} If no such pairs exist in the list, reply with an empty array []. Copy each word EXACTLY as written in the list. JSON array of objects with keys word and opposite.` },
+        ], { maxTokens: 2500, temperature: 0.3, timeoutMs: 90000 });
+        try {
+          return await call();
+        } catch (err) {
+          for (const delay of [2500, 5000]) {
+            await sleep(delay);
+            try {
+              return await call();
+            } catch { /* keep the ladder — the last error rethrows */ }
           }
+          throw err;
         }
       };
-      await Promise.all([scanWorker(), scanWorker(), scanWorker()]);
+      for (const chunk of chunks) {
+        if (scanError) break;
+        try {
+          found.push(...await askScan(chunk));
+        } catch (e) {
+          // One bad chunk must not sink the whole scan — record it, keep
+          // the other chunks' results.
+          scanError = scanError ?? e;
+        }
+      }
       if (scanError && found.length === 0) throw scanError;
       const raw = found;
       // Fail closed: BOTH sides must exist in the learner's vocabulary —
@@ -232,10 +248,7 @@ export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind })
       if (clean.length === 0) {
         // The honest "there isn't one" answer — no pairs in the learner's
         // own material, so nothing is saved and nothing is pretended.
-        setErr(t(mode === 'synonym' ? 'synonyms.noneFound' : 'opposites.noneFound',
-          mode === 'synonym'
-            ? 'No synonym pairs among your lesson words yet — save more words and search again.'
-            : 'No antonym pairs among your lesson words yet — save more words and search again.'));
+        setNoneOpen('none');
         return;
       }
       // Auto-save with the learner's OWN meanings and example sentences —
@@ -284,7 +297,11 @@ export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind })
       else if (failed > 0) toast.error(t('opposites.noneSavedToast', 'Could not save the pairs — try again'));
       else toast(t('opposites.nothingNewToast', 'All found pairs are already saved'));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : t('review.aiErr', 'AI request failed'));
+      // A statusless gateway drop (WAF/network) reads as a raw
+      // "Failed to fetch" — say what actually happened instead.
+      setErr(e instanceof AiGatewayError && e.status === undefined
+        ? t('opposites.scanFailed', 'The search could not reach the AI gateway — try again in a moment.')
+        : e instanceof Error ? e.message : t('review.aiErr', 'AI request failed'));
     } finally {
       setBusy(false);
       setProgress(null);
@@ -477,6 +494,35 @@ export default function OppositesPage({ mode = 'antonym' }: { mode?: PairKind })
         onOpenChange={(o) => { if (!o) setRemoving(null); }}
         onConfirm={async () => { if (removing) await removeSaved(removing); }}
       />
+
+      {/* The "nothing to pair" modal — honest, heavy, and it cannot
+          auto-dismiss like a toast. */}
+      {noneOpen ? (
+        <Dialog open onOpenChange={(o) => { if (!o) setNoneOpen(''); }}>
+          <DialogContent size="sm">
+            <DialogHeader
+              title={noneOpen === 'vocab'
+                ? t('overview.noWordsTitle', 'No words yet')
+                : t(mode === 'synonym' ? 'synonyms.noneTitle' : 'opposites.noneTitle',
+                    mode === 'synonym' ? 'No synonyms found' : 'No antonyms found')}
+              onClose={() => setNoneOpen('')}
+            />
+            <DialogBody>
+              <p className="text-[13.5px] leading-relaxed text-fg2">
+                {noneOpen === 'vocab'
+                  ? t('opposites.vocabTooSmall', 'Save a few lesson words first — then search your vocabulary for pairs.')
+                  : t(mode === 'synonym' ? 'synonyms.noneFound' : 'opposites.noneFound',
+                      mode === 'synonym'
+                        ? 'No synonym pairs among your lesson words yet — save more words and search again.'
+                        : 'No antonym pairs among your lesson words yet — save more words and search again.')}
+              </p>
+            </DialogBody>
+            <DialogFooter className="justify-end">
+              <Button onClick={() => setNoneOpen('')}>{t('action.gotIt', 'Got it')}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
 
       {reading ? (
         <PairReading

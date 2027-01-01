@@ -963,7 +963,10 @@ export const DEFAULT_DICTIONARY: Record<string, string> = {
   "synonyms.readTitle": "Read your synonym pairs",
   "synonyms.emptyText": "Search your own saved words for synonym pairs — every pair comes straight from your lessons.",
   "opposites.noneFound": "No antonym pairs among your lesson words yet — save more words and search again.",
+  "opposites.noneTitle": "No antonyms found",
+  "opposites.scanFailed": "The search could not reach the AI gateway — try again in a moment.",
   "synonyms.noneFound": "No synonym pairs among your lesson words yet — save more words and search again.",
+  "synonyms.noneTitle": "No synonyms found",
   "opposites.vocabTooSmall": "Save a few lesson words first — then search your vocabulary for pairs.",
 };
 

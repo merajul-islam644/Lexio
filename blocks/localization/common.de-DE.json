@@ -956,6 +956,9 @@
   "synonyms.readTitle": "Lies deine Synonym-Paare",
   "synonyms.emptyText": "Durchsuche deine gespeicherten Wörter nach Synonym-Paaren — jedes Paar kommt direkt aus deinen Lektionen.",
   "opposites.noneFound": "Noch keine Gegenteil-Paare in deinen Lektionswörtern — speichere mehr Wörter und suche erneut.",
+  "opposites.noneTitle": "Keine Gegenteile gefunden",
+  "opposites.scanFailed": "Die Suche konnte die KI-Gateway nicht erreichen — versuch es gleich nochmal.",
   "synonyms.noneFound": "Noch keine Synonym-Paare in deinen Lektionswörtern — speichere mehr Wörter und suche erneut.",
+  "synonyms.noneTitle": "Keine Synonyme gefunden",
   "opposites.vocabTooSmall": "Speichere zuerst ein paar Lektionswörter — dann durchsuche deinen Wortschatz nach Paaren."
 }

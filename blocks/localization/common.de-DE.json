@@ -604,6 +604,7 @@
   "topics.read": "Wörter lesen",
   "topics.readMeta": "Thema",
   "topics.doneToast": "{n} Wörter in {m} Themen geordnet",
+  "topics.doneToastOne": "{n} Wörter in ein Thema geordnet",
   "topics.partialToast": "{n} Wörter geordnet, {m} fehlgeschlagen — Ordnen erneut ausführen",
   "topics.noneSavedToast": "Die Themen konnten nicht gespeichert werden — nochmal versuchen",
   "topics.noneFound": "Die KI konnte diese Wörter nicht sortieren — nochmal versuchen",

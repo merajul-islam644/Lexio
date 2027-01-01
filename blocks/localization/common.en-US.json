@@ -604,6 +604,7 @@
   "topics.read": "Read words",
   "topics.readMeta": "Topic",
   "topics.doneToast": "{n} words organized into {m} topics",
+  "topics.doneToastOne": "{n} words organized into one topic",
   "topics.partialToast": "{n} words organized, {m} failed — run Organize again",
   "topics.noneSavedToast": "Could not save the topics — try again",
   "topics.noneFound": "The AI could not sort these words — try again",

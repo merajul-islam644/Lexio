@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { BookOpen, BookOpenText, CheckCircle2, ChevronDown, SlidersHorizontal, Sparkles, Tags, X } from 'lucide-react';
 import { getLanguage, getSupportLanguage } from '@/config/languages';
 import { useAppStore } from '@/store/useAppStore';
-import { chatJson, useAiConfigured, useAiOutputLanguage } from '@/lib/ai';
+import { chatJson, AiGatewayError, useAiConfigured, useAiOutputLanguage } from '@/lib/ai';
 import { normalizeWordKey } from '@/lib/levels';
 import { buildTopicGroups, normalizeTopicLabel, topicKey } from '@/lib/topics';
 import type { LearningWord } from '@/types';
@@ -27,7 +27,7 @@ import { useEntitlements } from '@/hooks/useEntitlements';
 import { useUiStore } from '@/store/useUiStore';
 import { cn } from '@/utils/cn';
 
-const CHUNK = 25;
+const CHUNK = 12;
 /** Words shown per expanded topic panel before its pager kicks in. */
 const WORDS_PER_PAGE = 10;
 const SAVE_PAUSE_MS = 400;
@@ -143,11 +143,6 @@ export default function TopicsPage() {
             w.word.toLowerCase().includes(needle) || w.meaning.toLowerCase().includes(needle)) })
       .filter((g) => g.topic.toLowerCase().includes(needle) || g.words.length > 0);
   }, [groups, searching, needle]);
-  const filteredUnorganized = useMemo(() => {
-    if (!searching) return unorganized;
-    return unorganized.filter((w) =>
-      w.word.toLowerCase().includes(needle) || w.meaning.toLowerCase().includes(needle));
-  }, [unorganized, searching, needle]);
   const totalPages = Math.max(1, Math.ceil(filteredGroups.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const visibleGroups = filteredGroups.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -201,38 +196,52 @@ export default function TopicsPage() {
       for (let i = 0; i < unorganized.length; i += CHUNK) chunks.push(unorganized.slice(i, i + CHUNK));
       const found: { word: string; topic: string }[] = [];
       let scanError: unknown = null;
-      const scanWorker = async () => {
-        for (;;) {
-          const chunk = chunks.shift();
-          if (!chunk || scanError) return;
-          const listText = chunk.map((w) => `"${w.word}" (${w.meaning.trim() || 'no meaning yet'})`).join('; ');
+      // One SERIAL worker, small chunks, and a retry ladder for
+      // status-carrying errors — the lesson builder's proven pattern. The
+      // first version scanned 25-word chunks on 3 parallel workers and a
+      // big chunk 504'd at the gateway's 22s upstream cap (live-seen:
+      // "26 words organized" while 25 stayed unsorted, the lost chunk
+      // silently skipped). Serial asks keep each under the cap; a 504
+      // gets two short retries before the chunk is recorded as failed.
+      // Cancel claims no further chunks.
+      const askScan = async (chunk: LearningWord[]) => {
+        const call = () => chatJson(topicSchema, [
+          { role: 'system', content: `You organize a ${lang.name} learner's own vocabulary list into topics. Only label words that appear in the given list — never invent words. Topic labels are 1-3 words, written in ${uiLang.name}. Prefer BROAD topics shared by many words over narrow ones. Reply with ONLY one raw JSON object mapping word to topic — no arrays, no prose, no reasoning, no markdown fences.` },
+          { role: 'user', content: `Assign each of these ${lang.name} words a short topic label (1-3 words, in ${uiLang.name}) — for example: Food, Travel, Family, Work, Feelings, School, Body, Weather, Money, Sports, Home, Nature. Reuse the SAME label for words about the same subject — and NEVER create two labels that differ only in capitalization or singular/plural form; pick one form and stick to it, so the list forms clean, few, broad groups. The list (word — meaning): ${chunk.map((w) => `"${w.word}" (${w.meaning.trim() || 'no meaning yet'})`).join('; ')}. If a word truly fits nothing, give it the broadest label that still fits. Reply with ONE JSON object: each key is a word from the list copied EXACTLY as written, each value is its topic label. No other keys, no nesting.` },
+        ], { maxTokens: 3500, temperature: 0.3, timeoutMs: 90000 });
+        try {
+          return await call();
+        } catch (err) {
+          if (!(err instanceof AiGatewayError) || err.status === undefined) throw err;
+          await sleep(2500);
           try {
-            const raw = await chatJson(topicSchema, [
-              { role: 'system', content: `You organize a ${lang.name} learner's own vocabulary list into topics. Only label words that appear in the given list — never invent words. Topic labels are 1-3 words, written in ${uiLang.name}. Prefer BROAD topics shared by many words over narrow ones. Reply with ONLY one raw JSON object mapping word to topic — no arrays, no prose, no reasoning, no markdown fences.` },
-              { role: 'user', content: `Assign each of these ${lang.name} words a short topic label (1-3 words, in ${uiLang.name}) — for example: Food, Travel, Family, Work, Feelings, School, Body, Weather, Money, Sports, Home, Nature. Reuse the SAME label for words about the same subject — and NEVER create two labels that differ only in capitalization or singular/plural form; pick one form and stick to it, so the list forms clean, few, broad groups. The list (word — meaning): ${listText}. If a word truly fits nothing, give it the broadest label that still fits. Reply with ONE JSON object: each key is a word from the list copied EXACTLY as written, each value is its topic label. No other keys, no nesting.` },
-            ], { maxTokens: 6000, temperature: 0.3, timeoutMs: 90000 });
-            for (const [wordText, label] of Object.entries(raw)) {
-              found.push({ word: wordText, topic: label });
-            }
-          } catch (e) {
-            // One bad chunk must not sink the whole scan — record it, keep
-            // the other chunks' results.
-            scanError = scanError ?? e;
+            return await call();
+          } catch (err2) {
+            if (!(err2 instanceof AiGatewayError) || err2.status === undefined) throw err2;
+            await sleep(5000);
+            return await call();
           }
         }
       };
-      await Promise.all([scanWorker(), scanWorker(), scanWorker()]);
+      for (const chunk of chunks) {
+        if (cancelRef.current || scanError) break;
+        try {
+          const raw = await askScan(chunk);
+          for (const [wordText, label] of Object.entries(raw)) {
+            found.push({ word: wordText, topic: label });
+          }
+        } catch (e) {
+          // One bad chunk must not sink the whole scan — record it, keep
+          // the other chunks' results.
+          scanError = scanError ?? e;
+        }
+      }
       if (cancelRef.current) {
         setBusy(false);
         setProgress(null);
         return;
       }
       if (scanError && found.length === 0) throw scanError;
-      if (scanError) {
-        // Some chunks failed but others produced labels — tell the learner
-        // honestly instead of leaving silent holes in the grouping.
-        toast(t('topics.someChunksFailed', 'Some batches failed — run Organize again for the rest'));
-      }
       // Fail closed: only words that exist in the unsorted list get a
       // label, and the label is clamped before anything is written. The
       // canonical map keeps casing consistent with topics the words
@@ -313,15 +322,28 @@ export default function TopicsPage() {
         setProgress({ done, total: jobs.length });
         await sleep(SAVE_PAUSE_MS);
       }
+      // The final message sorts honestly: "organized" counts the words
+      // that received a TOPIC (assignments), not the detail-only saves —
+      // a run that sorted 1 of 26 once claimed "26 words organized into
+      // 1 topics" (live-seen). A lost scan chunk is folded into the final
+      // message instead of a mid-run toast that auto-dismisses while the
+      // paced saves keep running for minutes.
       const distinct = new Set(assignments.map((a) => a.topic));
+      const chunkNote = scanError ? ` · ${t('topics.someChunksFailed', 'Some batches failed — run Organize again for the rest')}` : '';
       if (cancelRef.current) {
-        toast(t('topics.cancelled', 'Stopped — {n} words were organized', { n: saved }));
-      } else if (saved > 0 && failed === 0) {
-        toast.success(t('topics.doneToast', '{n} words organized into {m} topics', { n: saved, m: distinct.size }));
-      } else if (saved > 0) {
-        toast(t('topics.partialToast', '{n} words organized, {m} failed — run Organize again', { n: saved, m: failed }));
+        toast(t('topics.cancelled', 'Stopped — {n} words were organized', { n: assignments.length }) + chunkNote);
+      } else if (assignments.length === 0) {
+        if (saved > 0) {
+          toast(t('topics.noneFound', 'The AI could not sort these words — try again') + chunkNote);
+        } else {
+          toast.error(t('topics.noneSavedToast', 'Could not save the topics — try again'));
+        }
+      } else if (failed === 0) {
+        toast.success((distinct.size === 1
+          ? t('topics.doneToastOne', '{n} words organized into one topic', { n: assignments.length })
+          : t('topics.doneToast', '{n} words organized into {m} topics', { n: assignments.length, m: distinct.size })) + chunkNote);
       } else {
-        toast.error(t('topics.noneSavedToast', 'Could not save the topics — try again'));
+        toast(t('topics.partialToast', '{n} words organized, {m} failed — run Organize again', { n: assignments.length, m: failed }) + chunkNote);
       }
     } catch (e) {
       setErr(e instanceof Error ? e.message : t('review.aiErr', 'AI request failed'));
@@ -488,79 +510,6 @@ export default function TopicsPage() {
     );
   });
 
-  const noTopicRow = (() => {
-    if (unorganized.length === 0) return null;
-    if (searching && filteredUnorganized.length === 0) return null;
-    const listed = searching ? filteredUnorganized : unorganized;
-    const open = isRowOpen('__unorganized__');
-    const panelId = 'topic-panel-unorganized';
-    const count = listed.length;
-    const utPage = wordPageOf('__unorganized__', count);
-    return (
-      <section
-        className={cn(
-          'overflow-hidden rounded-card border border-dashed bg-surface transition-colors',
-          open ? 'border-line2' : 'border-line',
-        )}
-      >
-        <h3 className="m-0">
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={panelId}
-            onClick={() => toggleTopic('__unorganized__', !open)}
-            className="flex min-h-12 w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface2"
-          >            <span className={cn('flex shrink-0 text-fg3 transition-transform duration-150', open && 'rotate-180 text-accent-strong')}>
-              <ChevronDown className="h-4 w-4" />
-            </span>
-            <span className="min-w-0 truncate text-[14.5px] font-semibold text-fg2">
-              {t('topics.noTopicGroup', 'No topic yet')}
-            </span>
-            <span className="ml-auto shrink-0 text-[12.5px] tabular-nums text-fg2">
-              {t('letter.countMany', '{n} words', { n: count })}
-            </span>
-          </button>
-        </h3>
-        <div
-          id={panelId}
-          role="region"
-          aria-label={t('topics.noTopicGroup', 'No topic yet')}
-          className={cn(
-            'grid transition-[grid-template-rows] duration-300 ease-out',
-            open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-          )}
-        >
-          <div className="overflow-hidden">
-            <div
-              aria-hidden={!open}
-              className={cn('border-t border-line px-4 pb-3.5 max-md:px-3.5', !open && 'invisible')}
-            >
-              {listed.slice((utPage.page - 1) * wordPageSize, utPage.page * wordPageSize).map((w) => (
-                <div key={w.id} className="flex items-center gap-2.5 py-1.5">
-                  <span className="inline-flex h-[20px] min-w-7 shrink-0 items-center justify-center rounded-md bg-surface2 px-1.5 text-[10.5px] font-bold text-fg2">
-                    {w.letterKey}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-[13.5px] font-semibold" lang={lang.code}>{w.word}</span>
-                      <span className="inline-flex h-[18px] items-center rounded bg-accent-soft px-1.5 text-[10.5px] font-bold tracking-wide text-accent-strong">{w.cefrLevel}</span>
-                      <span className="inline-flex h-[18px] items-center rounded bg-surface2 px-1.5 text-[10.5px] font-semibold text-fg2">{difficultyLabel(w.difficulty)}</span>
-                    </span>
-                    <span className="block truncate text-[12px] text-fg2">{w.meaning}</span>
-                    {w.notes ? (
-                      <span className="block truncate text-[11.5px] text-fg3">{w.notes}</span>
-                    ) : null}
-                  </span>
-                </div>
-              ))}
-              {wordsPager('__unorganized__', count)}
-            </div>
-          </div>
-        </div>
-      </section>
-    );
-  })();
-
   return (
     <section className="animate-page-in">
       <div className="mb-6 flex items-end justify-between gap-4 max-md:flex-col max-md:items-stretch">
@@ -691,7 +640,6 @@ export default function TopicsPage() {
         <>
           <div className="flex flex-col gap-3" aria-label={t('topics.title', 'Words by topic')}>
             {topicRows}
-            {noTopicRow}
           </div>
           {filteredGroups.length > pageSize ? (
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">

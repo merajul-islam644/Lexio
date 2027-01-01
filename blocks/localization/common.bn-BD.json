@@ -604,6 +604,7 @@
   "topics.read": "শব্দ পড়ুন",
   "topics.readMeta": "বিষয়",
   "topics.doneToast": "{n}টি শব্দ {m}টি বিষয়ে সাজানো হয়েছে",
+  "topics.doneToastOne": "{n}টি শব্দ একটি বিষয়ে সাজানো হয়েছে",
   "topics.partialToast": "{n}টি শব্দ সাজানো হয়েছে, {m}টি ব্যর্থ — আবার Organize চালান",
   "topics.noneSavedToast": "বিষয়গুলো সেভ করা যায়নি — আবার চেষ্টা করুন",
   "topics.noneFound": "AI শব্দগুলো সাজাতে পারেনি — আবার চেষ্টা করুন",

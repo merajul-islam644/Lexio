@@ -178,7 +178,12 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     // the quick check stands between the learner and the build (once per
     // lesson-date, per session). Several lessons in one day are possible:
     // each build unlocks when the lesson before it is completed.
-    if (gateWords.length > 0) {
+    // A failed-letter retry skips the completion gate: the missing words
+    // belong to the CURRENT lesson (completing it), not a new one — the
+    // delivered words stay unlearned homework for after the retry.
+    const retryingFailedRun = runIsMine && levelWords.length > 0
+      && Object.values(lessonStatus).includes('failed');
+    if (gateWords.length > 0 && !retryingFailedRun) {
       ensureReaderBatch(lastLessonDate, gateLesson);
       setGate({ variant: 'incomplete', words: gateWords });
       return;
@@ -190,23 +195,27 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     // finished one. Learning the delivered words (the incomplete gate
     // above) stays required. The check returns for the next properly
     // delivered lesson — a clean run overwrites these statuses.
-    const retryingFailedRun = runIsMine && levelWords.length > 0
-      && Object.values(lessonStatus).includes('failed');
     if (quizWords.length > 0 && !retryingFailedRun && lessonRunRefs.gatePassed.current[level] !== lastLessonDate) {
       setGate({ variant: 'quiz', questions: buildGateQuiz(quizWords, quizWords) });
       return;
     }
     const goal = settings.dailyGoal;
     setLessonRun({ note: null });
-    // The page budget ALWAYS starts from zero here: the gate above
-    // guarantees every word of the latest lesson is already learned, so
-    // nothing of today is unfinished work — a new lesson is a fresh full
-    // batch on every letter page. (The earlier timestamp-boundary basis
-    // counted a finished lesson into the budget whenever its run-state row
-    // was missing or had not ended cleanly, and dead-ended the build with
-    // "already complete" — live-seen 2026-12-31. The gate state is the
-    // completion proof; no timestamp can say it better.)
+    // Two budget modes: a fresh lesson starts from zero (the gate above
+    // proves nothing of today is unfinished work); a RETRY of a run that
+    // ended with failed letters budgets ONLY those letters, counting the
+    // words they already hold (all learned, gate-proven) so "Try again"
+    // fills their exact shortfall instead of rebuilding the alphabet —
+    // the successful letters are never re-asked.
+    const retryLetters = retryingFailedRun
+      ? new Set(Object.entries(lessonStatus).filter(([, st]) => st === 'failed').map(([letter]) => letter))
+      : null;
     const todayCount = new Map<string, number>();
+    if (retryLetters) {
+      for (const w of todayWords) {
+        if (retryLetters.has(w.letterKey)) todayCount.set(w.letterKey, (todayCount.get(w.letterKey) ?? 0) + 1);
+      }
+    }
     // My words feed the lesson letter by letter: when the worker reaches a
     // letter it first checks the pool for level+letter-matched captures and
     // pulls them up to the target — the placement ask also fills missing
@@ -251,7 +260,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
       : new Set<string>();
     const plan = language.alphabet
       .map((l) => ({ letter: l.key, need: Math.max(0, goal - (todayCount.get(l.key) ?? 0)) }))
-      .filter((p) => p.need > 0 && !dryLetters.has(p.letter));
+      .filter((p) => p.need > 0 && !dryLetters.has(p.letter) && (!retryLetters || retryLetters.has(p.letter)));
     if (plan.length === 0) {
       setLessonRun({ making: false });
       setLessonRun({ note: null });
@@ -592,8 +601,10 @@ export function TodayLearningCard({ language, level, empty = false, className }:
     } finally {
       // Awaited so the run-state row is committed before the refresh —
       // fire-and-forget once let the list read race the write and miss the
-      // row that restores the letter chips on reload.
-      await setLessonRun({ making: false });
+      // row that restores the letter chips on reload. The pool note clears
+      // with the run: a pulsing "My words…" after the run ended read as
+      // still-generating (live-seen).
+      await setLessonRun({ making: false, note: null });
       // The run logged dozens of activity entries — pull the fresh list so
       // Recent activity tells the real story without a page refresh.
       void refreshActivity();
@@ -764,6 +775,15 @@ export function TodayLearningCard({ language, level, empty = false, className }:
       <Sparkles className="h-4 w-4" />
       {makingLabel}
     </Button>
+  ) : hasFailed ? (
+    // A failed delivery retries NOW: the failed letters are this lesson's
+    // missing words, not a new lesson — precedence over the completion
+    // gate, which is for starting the NEXT one (live-seen: a failed A with
+    // 28 unlearned words showed the locked button instead of Try again).
+    <Button onClick={() => void makeMyLesson()}>
+      <Sparkles className="h-4 w-4" />
+      {t('overview.tryAgain', 'Try again')}
+    </Button>
   ) : gateBlocked ? (
     <Button onClick={() => { ensureReaderBatch(lastLessonDate, gateLesson); setGate({ variant: 'incomplete', words: gateWords }); }}>
       <Lock className="h-4 w-4" />
@@ -772,9 +792,7 @@ export function TodayLearningCard({ language, level, empty = false, className }:
   ) : (
     <Button onClick={() => void makeMyLesson()}>
       <Sparkles className="h-4 w-4" />
-      {hasFailed
-        ? t('overview.tryAgain', 'Try again')
-        : anotherLesson ? t('overview.makeAnotherLesson', 'Make another lesson') : makeLabel}
+      {anotherLesson ? t('overview.makeAnotherLesson', 'Make another lesson') : makeLabel}
     </Button>
   );
   const cancelButton = making ? (
